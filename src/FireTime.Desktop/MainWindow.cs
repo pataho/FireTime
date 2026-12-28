@@ -121,7 +121,7 @@ internal sealed class MainWindow : Window
         state.Children.Add(phaseLabel);
         preparationLabel = Text("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
-        state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
+        state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
         if (!session.IsSimulation)
         {
             if (session.Connection != DeviceConnection.Connected)
@@ -277,7 +277,7 @@ internal sealed class MainWindow : Window
         foreach (var attempt in session.History.Reverse())
         {
             var row = Stack(6);
-            row.Children.Add(Text($"Pokus {attempt.Number}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
+            row.Children.Add(Text($"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
             row.Children.Add(Text($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Text, 20, true));
             row.Children.Add(Text($"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", palette.Good, 18, true));
             stack.Children.Add(Card(palette, row));

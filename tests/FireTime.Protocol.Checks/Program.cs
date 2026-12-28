@@ -11,10 +11,20 @@ foreach (var (b, seconds) in new (byte, int)[] { (0x2A,120), (0xAA,150), (0x3A,1
 foreach (var (b, mode) in new (byte, LaneMode)[] { (0x51,LaneMode.OneLane),(0x52,LaneMode.TwoLanes),(0x53,LaneMode.ThreeLanes),(0x54,LaneMode.FourLanes),(0x5A,LaneMode.OneAttack),(0x5C,LaneMode.TwoAttacks) })
     Check(Lcd466Decoder.TryDecodeConfiguration([0x5A,b], out var c) && c.Mode == mode && c.PreparationSeconds == 300, $"Mode {b:X2}");
 
-Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.OneAttack, out var pp) && pp == new AttackResult(AttackSide.Right,6808), "PP");
-Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,2,1,0x28,0x14], LaneMode.OneAttack, out var lp) && lp == new AttackResult(AttackSide.Left,12814), "LP");
-Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,0,0,0x40,0x73], LaneMode.OneAttack, out var firstLeft) && firstLeft == new AttackResult(AttackSide.Left,4073), "Observed first LP");
-Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,4,0,0x40,0x73], LaneMode.OneAttack, out _), "Unknown result ID");
+foreach (var (bytes, result) in new (byte[], AttackResult)[]
+{
+    ([0xBA, 0, 0, 0x40, 0x73], new(1, AttackSide.Left, 4073)),
+    ([0xBA, 0, 0, 0x12, 0x03], new(1, AttackSide.Left, 1203)),
+    ([0xBA, 1, 0, 0x68, 0x08], new(1, AttackSide.Right, 6808)),
+    ([0xBA, 2, 1, 0x28, 0x14], new(1, null, 12814)),
+    ([0xBA, 2, 0, 0x52, 0x10], new(1, null, 5210)),
+    ([0xBA, 3, 0, 0x34, 0x71], new(2, AttackSide.Left, 3471)),
+    ([0xBA, 5, 0, 0x68, 0x48], new(2, null, 6848)),
+    ([0xBA, 4, 0, 0x18, 0x50], new(2, AttackSide.Right, 1850)),
+    ([0xBA, 5, 0, 0x58, 0x44], new(2, null, 5844))
+})
+    Check(Lcd466Decoder.TryDecodeOneAttackResult(bytes, LaneMode.OneAttack, out var decoded) && decoded == result, $"Observed result {Convert.ToHexString(bytes)}");
+Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,6,0,0x40,0x73], LaneMode.OneAttack, out _), "Unknown result ID");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.TwoAttacks, out _), "Unverified mode");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x6A,0x08], LaneMode.OneAttack, out _), "Invalid BCD");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1], LaneMode.OneAttack, out _), "Truncated result");

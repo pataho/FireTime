@@ -12,7 +12,8 @@ public enum LaneMode : byte
 
 public enum AttackSide { Right, Left }
 public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
-public readonly record struct AttackResult(AttackSide Side, int Milliseconds);
+/// <summary>First-side or final attack time. A final message has no encoded side.</summary>
+public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int Milliseconds);
 public readonly record struct TargetStatus(bool L1Error, bool P1Error);
 
 /// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
@@ -35,7 +36,7 @@ public static class Lcd466Decoder
     public static bool TryDecodeOneAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
     {
         value = default;
-        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] is not (0 or 1 or 2))
+        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] > 5)
             return false;
         int ms = 0;
         foreach (byte b in message[2..])
@@ -45,7 +46,9 @@ public static class Lcd466Decoder
                 return false;
             ms = ms * 100 + high * 10 + low;
         }
-        value = new(message[1] == 1 ? AttackSide.Right : AttackSide.Left, ms);
+        int id = message[1];
+        AttackSide? firstSide = (id % 3) switch { 0 => AttackSide.Left, 1 => AttackSide.Right, _ => null };
+        value = new(id / 3 + 1, firstSide, ms);
         return true;
     }
 

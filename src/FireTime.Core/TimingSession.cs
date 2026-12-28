@@ -5,7 +5,7 @@ namespace FireTime.Core;
 public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError }
 public enum DeviceConnection { Disconnected, Opening, WaitingForConfiguration, Connected, Faulted }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
-public sealed record CompletedAttempt(int Number, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
+public sealed record CompletedAttempt(int Number, int Lane, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
 {
     public int ResultMilliseconds => Math.Max(LeftMilliseconds, RightMilliseconds);
 }
@@ -35,6 +35,8 @@ public class TimingSession
     public int? LeftMilliseconds { get; private set; }
     public int? RightMilliseconds { get; private set; }
     public int AttemptNumber { get; private set; }
+    public int? ActiveLane { get; private set; }
+    private AttackSide? firstSide;
     public event Action? Changed;
 
     public TimingSession(bool simulation, TimeProvider? clock = null)
@@ -132,8 +134,7 @@ public class TimingSession
                 // A bad result is not evidence that the serial port or configuration was lost.
                 if (Connection == DeviceConnection.Connected && Phase == AttemptPhase.Running)
                 {
-                    Phase = AttemptPhase.DataError;
-                    phaseStarted = null;
+                    MarkDataError();
                 }
                 Log(frame.Bytes, "Neplatná nebo neúplná zpráva výsledku");
             }
@@ -174,18 +175,7 @@ public class TimingSession
         }
         else if (Lcd466Decoder.TryDecodeOneAttackResult(message, Configuration?.Mode, out var result))
         {
-            description = result.Side == AttackSide.Left ? "Výsledek levého proudu" : "Výsledek pravého proudu";
-            if (Phase == AttemptPhase.Running)
-            {
-                if (result.Side == AttackSide.Left) LeftMilliseconds ??= result.Milliseconds;
-                else RightMilliseconds ??= result.Milliseconds;
-                if (LeftMilliseconds is int left && RightMilliseconds is int right)
-                {
-                    Phase = AttemptPhase.Complete;
-                    phaseStarted = null;
-                    history.Add(new(AttemptNumber, left, right, clock.GetLocalNow()));
-                }
-            }
+            description = ApplyAttackResult(result);
         }
         else if (message.Length == 1)
         {
@@ -231,6 +221,58 @@ public class TimingSession
         Log(message, description);
     }
 
+    private string ApplyAttackResult(AttackResult result)
+    {
+        string label = result.FirstSide switch
+        {
+            AttackSide.Left => $"První terč L{result.Lane}",
+            AttackSide.Right => $"První terč P{result.Lane}",
+            _ => $"Výsledný čas – dráha {result.Lane}"
+        };
+        if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
+        // In one-attack mode, the first observed target selects a single lane.
+        if (ActiveLane is int lane && lane != result.Lane)
+            return label + " (jiná dráha – ignorováno)";
+        if (result.FirstSide is AttackSide side)
+        {
+            if (firstSide is AttackSide previousSide)
+            {
+                int? previousTime = previousSide == AttackSide.Left ? LeftMilliseconds : RightMilliseconds;
+                if (previousSide == side && previousTime == result.Milliseconds)
+                    return label + " (opakovaná zpráva)";
+                MarkDataError();
+                return label + " (rozpor s prvním terčem)";
+            }
+            ActiveLane = result.Lane;
+            firstSide = side;
+            if (side == AttackSide.Left) LeftMilliseconds = result.Milliseconds;
+            else RightMilliseconds = result.Milliseconds;
+            return label;
+        }
+
+        // IDs 02 and 05 carry the final time, not an absolute side. Never guess
+        // a missing first side or assign a final time that predates the first.
+        if (ActiveLane is null || firstSide is not AttackSide first ||
+            (first == AttackSide.Left ? LeftMilliseconds : RightMilliseconds) is not int firstTime ||
+            result.Milliseconds < firstTime)
+        {
+            MarkDataError();
+            return label + " (chybí nebo nesouhlasí první čas)";
+        }
+        if (first == AttackSide.Left) RightMilliseconds = result.Milliseconds;
+        else LeftMilliseconds = result.Milliseconds;
+        Phase = AttemptPhase.Complete;
+        phaseStarted = null;
+        history.Add(new(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow()));
+        return label;
+    }
+
+    private void MarkDataError()
+    {
+        Phase = AttemptPhase.DataError;
+        phaseStarted = null;
+    }
+
     private void Log(ReadOnlySpan<byte> message, string description)
     {
         events.Add(new(clock.GetLocalNow(), description, Convert.ToHexString(message)));
@@ -241,6 +283,8 @@ public class TimingSession
     {
         phaseStarted = null;
         preparationDurationSeconds = null;
+        ActiveLane = null;
+        firstSide = null;
         LeftMilliseconds = null;
         RightMilliseconds = null;
     }

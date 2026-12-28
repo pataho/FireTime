@@ -18,8 +18,8 @@ Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide
 session.Apply([0xAA]);
 Check(session.Phase == AttemptPhase.Ready && session.RightMilliseconds is null && session.History.Count == 0, "Interrupted attempt");
 session.Apply([0xAB]);
-session.Apply([0xBA, 2, 1, 0x28, 0x14]);
 session.Apply([0xBA, 1, 0, 0x68, 0x08]);
+session.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(session.Phase == AttemptPhase.Complete && session.History.Count == 1, "Complete attempt");
 Check(session.History[0] is { LeftMilliseconds: 12814, RightMilliseconds: 6808, ResultMilliseconds: 12814 }, "Authoritative BCD and overall result");
 Check(session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Slower left current is the result regardless of arrival order");
@@ -38,7 +38,7 @@ Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide
 var reversed = new DemoSession();
 reversed.Apply([0xAB]);
 reversed.Apply([0xBA, 0, 0, 0x40, 0x73]);
-reversed.Apply([0xBA, 1, 1, 0x28, 0x14]);
+reversed.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(!reversed.IsResultSide(AttackSide.Left) && reversed.IsResultSide(AttackSide.Right), "Slower right current is the result");
 var tied = new DemoSession();
 tied.Apply([0xAB]);
@@ -103,6 +103,52 @@ for (int split = 0; split <= leftFirstCapture.Length; split++)
     live.Receive(parser.Feed(leftFirstCapture.AsSpan(split)));
     Check(live.Connection == DeviceConnection.Connected && live.Phase == AttemptPhase.Running && live.LeftMilliseconds == 4073 && live.RightMilliseconds is null && live.History.Count == 0, "L1-first frame at any split");
 }
+// Exact observed pairs: both physical lanes and both first-side orders.
+foreach (var (first, final, lane, left, right, side) in new (byte[], byte[], int, int, int, AttackSide)[]
+{
+    ([0xBA, 1, 0, 0x68, 0x08], [0xBA, 2, 1, 0x28, 0x14], 1, 12814, 6808, AttackSide.Left),
+    ([0xBA, 0, 0, 0x12, 0x03], [0xBA, 2, 0, 0x52, 0x10], 1, 1203, 5210, AttackSide.Right),
+    ([0xBA, 3, 0, 0x34, 0x71], [0xBA, 5, 0, 0x68, 0x48], 2, 3471, 6848, AttackSide.Right),
+    ([0xBA, 4, 0, 0x18, 0x50], [0xBA, 5, 0, 0x58, 0x44], 2, 5844, 1850, AttackSide.Left)
+})
+{
+    byte[] bytes = [.. startup, 0xAB, .. first, .. final];
+    for (int split = 0; split <= bytes.Length; split++)
+    {
+        var parser = new Lv470StreamDecoder();
+        var live = new TimingSession(false);
+        live.BeginConnection();
+        live.PortOpened();
+        live.Receive(parser.Feed(bytes.AsSpan(0, split)));
+        live.Receive(parser.Feed(bytes.AsSpan(split)));
+        Check(live.Connection == DeviceConnection.Connected && live.ActiveLane == lane && live.Phase == AttemptPhase.Complete, "Selected lane completes");
+        Check(live.LeftMilliseconds == left && live.RightMilliseconds == right && live.History.Count == 1 && live.History[0].Lane == lane && live.IsResultSide(side), "Exact pair and result side");
+        live.Receive(parser.Feed(final));
+        Check(live.History.Count == 1, "Duplicate final cannot add history");
+        live.Receive(parser.Feed([0xAA]));
+        Check(live.ActiveLane is null && live.LeftMilliseconds is null && live.RightMilliseconds is null, "Reset clears selected lane");
+    }
+}
+var laneSelection = new DemoSession();
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+laneSelection.Apply([0xBA, 1, 0, 0x40, 0x00]);
+laneSelection.Apply([0xBA, 2, 0, 0x50, 0x00]);
+Check(laneSelection.ActiveLane == 2 && laneSelection.LeftMilliseconds == 3471 && laneSelection.RightMilliseconds is null && laneSelection.Phase == AttemptPhase.Running, "Duplicate and foreign lane cannot finish selected lane");
+laneSelection.Apply([0xBA, 5, 0, 0x68, 0x48]);
+Check(laneSelection.History.Count == 1 && laneSelection.History[0].Lane == 2, "Selected lane final completes");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 5, 0, 0x58, 0x44]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1 && laneSelection.ActiveLane is null, "Final without first never guesses side");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
+laneSelection.Apply([0xBA, 5, 0, 0x10, 0x00]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Final earlier than first is inconsistent");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Conflicting first side cannot complete");
 var decoder = new Lv470StreamDecoder();
 var liveClock = new ManualClock();
 var sync = new TimingSession(false, liveClock);
