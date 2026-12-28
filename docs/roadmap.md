@@ -12,7 +12,7 @@
 
 ## 0.2 — hardware alpha
 - Serial transport and robust streaming decoder, reconnect and status handling.
-- Real LCD466/4 one-attack support. Safely report unsupported messages/modes.
+- Real LV 4.70 one-attack support. Safely report unsupported messages/modes.
 - Hardware test checklist and data fixtures; validate settings readout.
 
 ## 0.3 — results and displays
