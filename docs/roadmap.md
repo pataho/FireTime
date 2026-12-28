@@ -1,11 +1,11 @@
 # Roadmap
 
-## Foundation (current)
+## Foundation (implemented)
 - Repository conventions and evidence-based protocol documentation.
 - Pure configuration/result/target decoders and regression checks.
 - CI on Windows/Linux.
 
-## 0.1 — desktop preview (implementation awaiting build and runtime validation)
+## 0.1 — desktop preview (pre-release milestone; remaining manual validation tracked)
 - Avalonia shell and design system; Czech dashboard, settings, debug-only logs.
 - Demo/replay data and shared state; responsive layout, dark/light themes.
 - Independent virtual display windows (LP, PP, combined) with fullscreen and scale-aware rendering; manual monitor placement.
