@@ -1,0 +1,19 @@
+#!/bin/sh
+# Run as the desktop user, never as root: the app resolves that user's XDG config.
+set -eu
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Run firetime-uninstall as your regular desktop user, without sudo." >&2
+    exit 1
+fi
+if ! command -v sudo >/dev/null 2>&1; then
+    echo "Run firetime --purge-settings as your desktop user, then apt-get purge firetime as root." >&2
+    exit 1
+fi
+printf 'Odstranit FireTime včetně osobního nastavení? [a/N] '
+read -r answer
+case "$answer" in a|A|y|Y|ano|yes) ;; *) exit 0 ;; esac
+sudo -v
+# Do not remove the package if preferences cannot be removed (e.g. app running).
+firetime --purge-settings
+# Let APT show its normal transaction and ask for confirmation.
+sudo apt-get purge firetime

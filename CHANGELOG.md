@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — 0.2.0-alpha.1 hardware alpha
+
+- Passive LV 4.70 serial connection with port selection and configuration-based synchronization.
+- Separate live and simulated sessions; serial framing and countdown expiration regression checks.
+- Match the physical preparation display (configured duration minus one second).
+- Highlight the dashboard preparation card in yellow below 30 seconds until the timer ends or resets preparation.
+- Decode both physical lanes in one-attack mode (IDs 00–05): track first side and selected lane, assign final time to the opposite side, and show lane in dashboard/history.
+- Malformed or inconsistent results no longer clear valid device configuration or disconnect the session.
+- Show all four target states grouped by physical lane; decode the D0–DF error mask and name failed targets in diagnostics.
+- Persist local port/version, theme, diagnostics and normal window geometry (last display placement per kind); never auto-connect or auto-open scoreboards.
+- Versioned Windows per-user installer and universal Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS amd64 package, with preference cleanup on uninstall and automated installation lifecycle checks.
+- Export completed live or simulated attempts as Czech spreadsheet-compatible CSV (UTF-8, semicolons, exact three-decimal times).
+- Export the opt-in diagnostic buffer as UTF-8 text with timestamps and HEX; omit OS error details.
+- Detect enumerated serial adapter removal after two consecutive checks; invalidate incomplete live state, preserve completed attempts and guide manual resynchronization. No heartbeat or automatic reconnect assumption.
+- Automatically persist completed live results in an atomic local archive, restore history on launch, warn on save errors and protect against closing with unsaved results. Simulation stays in memory; uninstall preserves results.
+- Choose a connected monitor for each new virtual display, or reuse its saved placement; account for per-monitor scaling.
+- Persist independent virtual display options per kind: labels, branding, ordinary phase, fullscreen controls and combined layout. Required simulation and safety status remain visible.
+- Add an About section with actual assembly version/build, supported timer, OS and runtime.
+- Select and copy displayed timing values, history, diagnostic text, device settings and application details with Ctrl+C. Keep log/history selection stable during incoming traffic.
+- Select and copy a complete result card across all three lines (attempt, lane, timestamp, both currents and final result), retaining green result styling.
+- Clear the current result history only after confirmation and successful durable write; reset numbering for future attempts without transmitting or synthesizing a timer reset.
+- Create named competition or training sessions, archive previous nonempty live results, browse and export archives, and migrate existing result files without discarding history.
+- Delete a selected archived competition or training with explicit confirmation; preserve the active and other archived sessions.
+- Decode all four remaining observed LV 4.70 configuration settings (target LED count, first-target flash, external display info and bottom-row time); accept their alternate values without dropping synchronization. Virtual labels follow Info display; physical external display validation and bottom-row layout remain pending.
+- Keep the selected diagnostic log snapshot and scroll position stable across window activation changes; resume live presentation with Refresh without pausing serial capture.
+- Clamp PC-derived running display at 999.999 s without creating a result.
+- Persistent red warning for unrecognized communication; recognizable time frames before synchronization do not trigger it.
+- A5 recalls the last captured complete attempt without duplicating history; AA clears the display.
+- Quick listening from the dashboard using saved timer model and serial port.
+- Owner confirmed diagnostic focus/scroll fix and A5 recall; remaining hardware and physical desktop installation acceptance is pending. No transmit support.
+
 ## 0.1.0 — Desktop preview (pre-release)
 
 - First Czech Avalonia desktop dashboard for Windows and Linux.

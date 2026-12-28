@@ -11,19 +11,19 @@
 - Independent virtual display windows (LP, PP, combined) with fullscreen and scale-aware rendering; manual monitor placement.
 - In-memory demo result history; Windows/Linux desktop build and state checks in CI.
 
-## 0.2 — hardware alpha
-- Serial transport and robust streaming decoder, reconnect and status handling.
+## 0.2 — hardware alpha (initial RX implemented; hardware verification pending)
+- Passive serial transport, conservative streaming decoder and manual reconnect/status handling; validate on hardware. No heartbeat assumed.
 - Real LV 4.70 one-attack support. Safely report unsupported messages/modes.
 - Hardware test checklist and data fixtures; validate settings readout.
 
 ## 0.3 — results and displays
-- Additional display configuration, explicit monitor selection and persisted layout.
-- Attempt history and durable storage/export, verified additional modes as tests permit.
+- Additional display configuration, explicit monitor selection and persisted layout (implemented in hardware alpha; manual validation pending).
+- Durable live attempt history and CSV export (implemented in hardware alpha); verified additional modes as tests permit.
 - Integration design and local event API only after explicit security decisions.
 
 ## 0.4 — distribution
-- Windows installer and Debian .deb packaging, CI artifacts and versioning.
-- Real Windows/Debian installation, 4K/mixed-DPI tests and hardware smoke tests.
-- Release signing and update strategy to be decided.
+- Windows per-user installer and Debian/Ubuntu .deb packaging with CI artifacts, versioning and preference cleanup (implemented in hardware alpha; manual validation pending).
+- Real Windows/Debian/Ubuntu installation, 4K/mixed-DPI tests and hardware smoke tests.
+- Release signing to be decided. Update availability check deferred until the repository is public (issue #10).
 
 Vendor documentation may reorder these stages. No release promised until validated.

@@ -23,6 +23,9 @@ internal sealed class Palette(bool light)
     public IBrush ResultBorder { get; } = Brush(light ? "#21854C" : "#69DE9B");
     public IBrush ResultText { get; } = Brush(light ? "#104528" : "#F2FFF6");
     public IBrush Warning { get; } = Brush(light ? "#8F5408" : "#FFCE78");
+    public IBrush WarningBackground { get; } = Brush(light ? "#FFE3A5" : "#FFCE78");
+    public IBrush WarningBorder { get; } = Brush(light ? "#AB700D" : "#E4A536");
+    public IBrush WarningText { get; } = Brush("#30200A");
     public IBrush Error { get; } = Brush(light ? "#BA2937" : "#FF8D99");
 }
 
@@ -40,8 +43,8 @@ internal static class Presentation
     public static string DisplayTime(int? captured, TimingSnapshot timing) => captured.HasValue
         ? Time(captured) : timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—";
 
-    public static string TimeSource(int? captured, TimingSnapshot timing) => captured.HasValue
-        ? "Čas z časomíry (simulace)" : timing.ElapsedMilliseconds.HasValue ? "Průběžný čas" : "sekundy";
+    public static string TimeSource(int? captured, TimingSnapshot timing, bool simulation) => captured.HasValue
+        ? (simulation ? "Čas z časomíry (simulace)" : "Čas z časomíry") : timing.ElapsedMilliseconds.HasValue ? "Průběžný čas" : "sekundy";
 
     public static string LivePhase(AttemptPhase phase, TimingSnapshot timing) =>
         timing.StartHighlight ? "START!" : Phase(phase);
@@ -51,7 +54,28 @@ internal static class Presentation
         AttemptPhase.Preparation => "Příprava probíhá",
         AttemptPhase.Running => "Měření probíhá",
         AttemptPhase.Complete => "Pokus dokončen",
+        AttemptPhase.Recall => "Poslední časy – paměť",
+        AttemptPhase.DataError => "Chyba dat měření – čeká na reset nebo start",
+        AttemptPhase.Unknown => "Čeká na reset nebo start",
         _ => "Připraveno"
+    };
+
+    public static string ConnectionLabel(TimingSession session) => session.Connection switch
+    {
+        DeviceConnection.Opening => "Otevírání portu",
+        DeviceConnection.WaitingForConfiguration => "Poslouchám – čekám na časomíru",
+        DeviceConnection.Connected => "Časomíra synchronizována",
+        DeviceConnection.Faulted => "Chyba připojení",
+        _ => "Časomíra nepřipojena"
+    };
+
+    public static string ConnectionHint(TimingSession session) => session.Connection switch
+    {
+        DeviceConnection.Opening => "Otevírám sériový port.",
+        DeviceConnection.WaitingForConfiguration => "Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu.",
+        DeviceConnection.Connected => "Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení.",
+        DeviceConnection.Faulted => "Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program.",
+        _ => "Nejdřív vyber port a začni poslouchat. Potom zapni časomíru."
     };
 
     public static string Mode(LaneMode? mode) => mode switch
@@ -73,6 +97,22 @@ internal static class Presentation
         FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal,
         TextWrapping = TextWrapping.Wrap
     };
+
+    // Read-only, keyboard-accessible data. Do not make decorative labels tab stops.
+    public static SelectableTextBlock CopyText(string text, IBrush color, double size = 14, bool strong = false) => new()
+    {
+        Text = text, Foreground = color, FontSize = size, Focusable = true,
+        FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal,
+        TextWrapping = TextWrapping.Wrap,
+        SelectionBrush = new SolidColorBrush(Color.Parse("#2766B5")),
+        SelectionForegroundBrush = Brushes.White
+    };
+
+    // Avoid replacing a stable value on every 50 ms timing tick.
+    public static void SetDisplayText(TextBlock block, string text)
+    {
+        if (block.Text != text) block.Text = text;
+    }
 
     public static Border Card(Palette p, Control content, double padding = 20) => new()
     {

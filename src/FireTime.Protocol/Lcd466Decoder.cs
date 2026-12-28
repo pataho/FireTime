@@ -10,10 +10,13 @@ public enum LaneMode : byte
     TwoAttacks = 0xC
 }
 
+public enum InfoDisplayMode { SideAndOverall, SidesOnly }
+
 public enum AttackSide { Right, Left }
 public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
-public readonly record struct AttackResult(AttackSide Side, int Milliseconds);
-public readonly record struct TargetStatus(bool L1Error, bool P1Error);
+/// <summary>First-side or final attack time. A final message has no encoded side.</summary>
+public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int Milliseconds);
+public readonly record struct TargetStatus(bool L1Error, bool P1Error, bool L2Error, bool P2Error);
 
 /// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
 public static class Lcd466Decoder
@@ -35,7 +38,7 @@ public static class Lcd466Decoder
     public static bool TryDecodeOneAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
     {
         value = default;
-        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] is not (1 or 2))
+        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] > 5)
             return false;
         int ms = 0;
         foreach (byte b in message[2..])
@@ -45,19 +48,28 @@ public static class Lcd466Decoder
                 return false;
             ms = ms * 100 + high * 10 + low;
         }
-        value = new(message[1] == 1 ? AttackSide.Right : AttackSide.Left, ms);
+        int id = message[1];
+        AttackSide? firstSide = (id % 3) switch { 0 => AttackSide.Left, 1 => AttackSide.Right, _ => null };
+        value = new(id / 3 + 1, firstSide, ms);
         return true;
     }
 
     public static bool TryDecodeTargetStatus(byte b, out TargetStatus value)
     {
         value = default;
-        if (b is < 0xD0 or > 0xD3)
+        if (b is < 0xD0 or > 0xDF)
             return false;
-        value = new((b & 1) != 0, (b & 2) != 0);
+        value = new((b & 1) != 0, (b & 2) != 0, (b & 4) != 0, (b & 8) != 0);
         return true;
     }
 
     public static bool? DecodeSwitchingTargets(byte b) => b switch { 0xA1 => false, 0xA2 => true, _ => null };
     public static bool? DecodeTargetTime(byte b) => b switch { 0xAC => false, 0xAE => true, _ => null };
+    public static int? DecodeTargetLedCount(byte b) => b switch { 0xAD => 2, 0xAF => 4, _ => null };
+    public static bool? DecodeFirstTargetFlashes(byte b) => b switch { 0xA3 => false, 0xA4 => true, _ => null };
+    public static InfoDisplayMode? DecodeInfoDisplay(byte b) => b switch
+    {
+        0xA6 => InfoDisplayMode.SideAndOverall, 0xA7 => InfoDisplayMode.SidesOnly, _ => null
+    };
+    public static bool? DecodeBottomRowTime(byte b) => b switch { 0xA8 => false, 0xA9 => true, _ => null };
 }

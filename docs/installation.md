@@ -1,0 +1,53 @@
+# Installation and complete removal
+
+The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Packages are CI artifacts until a release is explicitly approved. They are currently unsigned; Windows SmartScreen may warn.
+
+## Windows
+
+Download and extract the Windows installer artifact from a successful GitHub Actions run. Run FireTime-<version>-win-x64-setup.exe. Installation is per Windows user, defaults to `%LOCALAPPDATA%\Programs\FireTime`, and does not require administrator privileges. The Start menu entry and optional desktop shortcut use FireTime's icon.
+
+Close FireTime before installing a newer version. Install over the existing installation; do **not** uninstall first if you want to keep preferences. The installer uses a stable product ID.
+
+To completely uninstall, close FireTime and select FireTime in **Settings → Apps → Installed apps → Uninstall**. This removes the installed application, shortcuts, uninstall registration, `%LOCALAPPDATA%\FireTime\settings.json` and orphaned preference-write temporary files, then removes the settings directory if empty. Other files (including manually saved exports and the live `results.json` archive) are not deleted.
+
+## Debian and Ubuntu (amd64)
+
+The same `.deb` targets Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04 LTS. The package declares alternative ICU and OpenSSL dependencies so APT selects the versions available in the distribution. No separate Ubuntu build is required.
+
+Install the package from the Linux installer artifact:
+
+```bash
+sudo apt install ./FireTime-0.2.0-alpha.1-linux-amd64.deb
+```
+
+APT resolves desktop and native .NET dependencies. Launch FireTime from the application menu or run `firetime`. Serial permissions may require membership in the dialout group; the package does not change account permissions. Install a newer .deb with APT to upgrade without losing preferences.
+
+### Complete uninstall
+
+Close all FireTime windows. Run as the regular desktop user, **without sudo**:
+
+```bash
+firetime-uninstall
+```
+
+The helper asks for confirmation, authenticates sudo, removes that user's preferences, then invokes APT purge with its normal transaction confirmation. If APT removal is cancelled or fails, preferences already removed are not restored. The helper does not autoremove shared dependencies or change group memberships.
+
+For installations where sudo is not available, or installations shared by several users, each user can run the following command before the administrator removes the package:
+
+```bash
+firetime --purge-settings
+# Then as administrator:
+sudo apt purge firetime
+```
+
+The cleanup command resolves exactly the same per-user configuration path as the application (normally `~/.config/FireTime/settings.json`, respecting XDG_CONFIG_HOME). It deletes only the settings file and orphaned atomic-write files, then removes the directory if empty. It refuses cleanup while another FireTime instance is detected. Exported files and the live `results.json` archive are not removed.
+
+Plain apt remove/purge removes the package, launcher and desktop integration, but deliberately does not walk users' homes. On a shared machine each user is responsible for their own preferences; the helper cannot erase another user's data or a different XDG profile. No system-wide configuration is currently created.
+
+## Validation
+
+CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover installation, reinstallation without changing settings, and uninstall removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Linux GUI installation or real hardware acceptance.
+
+## Local result sessions
+
+The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Existing schema-1 result files are imported as the default active history and upgraded to schema 2 on the next successful save. Older alpha builds cannot read schema 2; retain a backup before downgrading. Clearing current history preserves previous archived sessions; deleting a selected archived session requires confirmation and leaves other sessions unchanged; CSV exports remain independent of this archive.

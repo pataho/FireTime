@@ -1,15 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.1.0</Version>
+    <Version>0.2.0-alpha.1</Version>
     <AssemblyName>FireTime</AssemblyName>
+    <ApplicationIcon>Assets/firetime.ico</ApplicationIcon>
     <RootNamespace>FireTime.Desktop</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/firetime.png" />
+    <AvaloniaResource Include="Assets/firetime-logo.png" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.23" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
     <ProjectReference Include="../FireTime.Core/FireTime.Core.csproj" />
+    <ProjectReference Include="../FireTime.Devices/FireTime.Devices.csproj" />
   </ItemGroup>
 </Project>

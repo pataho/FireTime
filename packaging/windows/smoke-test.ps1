@@ -1,0 +1,23 @@
+param([Parameter(Mandatory=$true)][string]$Installer)
+$ErrorActionPreference = 'Stop'
+$install = Join-Path $env:LOCALAPPDATA 'Programs\FireTime'
+$prefs = Join-Path $env:LOCALAPPDATA 'FireTime'
+# Only run in an isolated CI user profile.
+if ((Test-Path $install) -or (Test-Path $prefs)) { throw 'Expected a clean CI profile' }
+function Invoke-Checked([string]$File, [string[]]$Arguments) {
+    $process = Start-Process -FilePath $File -ArgumentList $Arguments -Wait -PassThru
+    if ($process.ExitCode -ne 0) { throw "$File exited with $($process.ExitCode)" }
+}
+$setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
+Invoke-Checked $Installer $setupArgs
+if (!(Test-Path (Join-Path $install 'FireTime.exe'))) { throw 'Application missing' }
+New-Item -ItemType Directory -Path $prefs | Out-Null
+$settings = Join-Path $prefs 'settings.json'
+$orphan = Join-Path $prefs ('settings.json.' + [guid]::NewGuid().ToString('N') + '.tmp')
+Set-Content -Path $settings -Value '{"PreferredPort":"COM10"}'
+Set-Content -Path $orphan -Value 'temporary'
+$before = Get-Content -Raw $settings
+Invoke-Checked $Installer $setupArgs
+if ((Get-Content -Raw $settings) -ne $before) { throw 'Reinstallation changed preferences' }
+Invoke-Checked (Join-Path $install 'unins000.exe') @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+if ((Test-Path $install) -or (Test-Path $prefs)) { throw 'Uninstall left application or settings' }

@@ -8,7 +8,7 @@ static void Check(bool condition, string name)
 
 var session = new DemoSession();
 Check(session.Configuration is { Mode: LaneMode.OneAttack, PreparationSeconds: 180 }, "Initial configuration");
-Check(session.Targets is { L1Error: false, P1Error: false }, "Initial targets");
+Check(session.Targets is { L1Error: false, P1Error: false, L2Error: false, P2Error: false }, "Initial targets");
 session.Apply([0x55]);
 Check(session.Phase == AttemptPhase.Preparation, "Preparation");
 session.Apply([0xAB]);
@@ -18,15 +18,15 @@ Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide
 session.Apply([0xAA]);
 Check(session.Phase == AttemptPhase.Ready && session.RightMilliseconds is null && session.History.Count == 0, "Interrupted attempt");
 session.Apply([0xAB]);
-session.Apply([0xBA, 2, 1, 0x28, 0x14]);
 session.Apply([0xBA, 1, 0, 0x68, 0x08]);
+session.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(session.Phase == AttemptPhase.Complete && session.History.Count == 1, "Complete attempt");
 Check(session.History[0] is { LeftMilliseconds: 12814, RightMilliseconds: 6808, ResultMilliseconds: 12814 }, "Authoritative BCD and overall result");
 Check(session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Slower left current is the result regardless of arrival order");
 session.Apply([0xBA, 1, 0, 0x68, 0x08]);
 Check(session.History.Count == 1, "No duplicate completion");
 session.Apply([0xD3]);
-Check(session.Targets is { L1Error: true, P1Error: true }, "Target failure");
+Check(session.Targets is { L1Error: true, P1Error: true, L2Error: false, P2Error: false }, "Target failure");
 session.Apply([0xAA]);
 Check(session.History.Count == 1 && session.LeftMilliseconds is null, "Reset retains completed history");
 Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Reset clears result highlights");
@@ -37,8 +37,8 @@ Check(session.RightMilliseconds is null && session.History.Count == 1, "Unsuppor
 Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Unsupported mode never highlights");
 var reversed = new DemoSession();
 reversed.Apply([0xAB]);
-reversed.Apply([0xBA, 2, 0, 0x68, 0x08]);
-reversed.Apply([0xBA, 1, 1, 0x28, 0x14]);
+reversed.Apply([0xBA, 0, 0, 0x40, 0x73]);
+reversed.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(!reversed.IsResultSide(AttackSide.Left) && reversed.IsResultSide(AttackSide.Right), "Slower right current is the result");
 var tied = new DemoSession();
 tied.Apply([0xAB]);
@@ -49,13 +49,19 @@ var clock = new ManualClock();
 var timed = new DemoSession(clock);
 Check(timed.GetTimingSnapshot() == default, "Ready has no estimate");
 timed.Apply([0x55]);
-Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Preparation starts at configured duration");
-clock.Advance(1001);
-Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "Countdown rounds up");
-clock.Advance(180000);
-Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 0 && timed.Phase == AttemptPhase.Preparation && timed.History.Count == 0, "Countdown expiration does not invent a start");
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "Preparation starts at duration minus one second");
+clock.Advance(999);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "First countdown second");
+clock.Advance(1);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 178, "Countdown second boundary");
+clock.Advance(148000);
+Check(timed.GetTimingSnapshot() is { PreparationRemainingSeconds: 30, PreparationEndingSoon: false }, "No preparation warning at exactly 30 seconds");
+clock.Advance(1000);
+Check(timed.GetTimingSnapshot() is { PreparationRemainingSeconds: 29, PreparationEndingSoon: true }, "Preparation warning begins at 29 seconds");
+clock.Advance(29000);
+Check(timed.GetTimingSnapshot() is { PreparationRemainingSeconds: 0, PreparationEndingSoon: true } && timed.Phase == AttemptPhase.Preparation && timed.History.Count == 0, "Countdown expiration keeps warning without inventing a start");
 timed.Apply([0xAB]);
-Check(timed.GetTimingSnapshot() is { ElapsedMilliseconds: 0, StartHighlight: true }, "Start highlight");
+Check(timed.GetTimingSnapshot() is { ElapsedMilliseconds: 0, StartHighlight: true, PreparationEndingSoon: false }, "Start highlight clears preparation warning");
 clock.Advance(1199);
 Check(timed.GetTimingSnapshot().StartHighlight, "Highlight before expiry");
 clock.Advance(1);
@@ -69,9 +75,370 @@ Check(timed.GetTimingSnapshot() == default && timed.History[0] is { LeftMillisec
 timed.Apply([0xAA]);
 Check(timed.GetTimingSnapshot() == default && timed.LeftMilliseconds is null, "Reset clears estimates and results");
 timed.Apply([0x55]);
+clock.Advance(150000);
+Check(timed.GetTimingSnapshot().PreparationEndingSoon, "Warning is active before reset");
 timed.Apply([0xAA]);
-Check(timed.GetTimingSnapshot() == default, "Reset cancels countdown");
-Console.WriteLine("All FireTime session checks passed.");
+Check(timed.GetTimingSnapshot() == default && !timed.GetTimingSnapshot().PreparationEndingSoon, "Reset cancels countdown and warning");
+// The same capture can arrive in any partition of the serial read buffer.
+byte[] startup = [0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0];
+byte[] attemptBytes = [0xAB, 0xBA, 1, 0, 0x68, 0x08, 0xBA, 2, 1, 0x28, 0x14];
+byte[] capture = [.. startup, .. attemptBytes];
+for (int split = 0; split <= capture.Length; split++)
+{
+    var parser = new Lv470StreamDecoder();
+    var live = new TimingSession(false);
+    Check(live.Configuration is null && live.Connection == DeviceConnection.Disconnected, "Live mode does not start with simulated settings");
+    live.BeginConnection();
+    live.PortOpened();
+    live.Receive(parser.Feed(capture.AsSpan(0, split)));
+    live.Receive(parser.Feed(capture.AsSpan(split)));
+    Check(live.Connection == DeviceConnection.Connected && live.Configuration is { Mode: LaneMode.OneAttack, PreparationSeconds: 180 }, "Startup sync at any split");
+    Check(live.History.Count == 1 && live.History[0].ResultMilliseconds == 12814 && live.IsResultSide(AttackSide.Left), "Live authoritative result");
+    live.Disconnect();
+    Check(live.Connection == DeviceConnection.Disconnected && live.Configuration is null && live.GetTimingSnapshot() == default && live.LeftMilliseconds is null && live.History.Count == 1, "Disconnect clears stale state but retains history");
+}
+// Replay exact L1-first frame at every serial read boundary.
+byte[] leftFirstCapture = [.. startup, 0xAB, 0xBA, 0, 0, 0x40, 0x73];
+for (int split = 0; split <= leftFirstCapture.Length; split++)
+{
+    var parser = new Lv470StreamDecoder();
+    var live = new TimingSession(false);
+    live.BeginConnection();
+    live.PortOpened();
+    live.Receive(parser.Feed(leftFirstCapture.AsSpan(0, split)));
+    live.Receive(parser.Feed(leftFirstCapture.AsSpan(split)));
+    Check(live.Connection == DeviceConnection.Connected && live.Phase == AttemptPhase.Running && live.LeftMilliseconds == 4073 && live.RightMilliseconds is null && live.History.Count == 0, "L1-first frame at any split");
+}
+// Exact observed pairs: both physical lanes and both first-side orders.
+foreach (var (first, final, lane, left, right, side) in new (byte[], byte[], int, int, int, AttackSide)[]
+{
+    ([0xBA, 1, 0, 0x68, 0x08], [0xBA, 2, 1, 0x28, 0x14], 1, 12814, 6808, AttackSide.Left),
+    ([0xBA, 0, 0, 0x12, 0x03], [0xBA, 2, 0, 0x52, 0x10], 1, 1203, 5210, AttackSide.Right),
+    ([0xBA, 3, 0, 0x34, 0x71], [0xBA, 5, 0, 0x68, 0x48], 2, 3471, 6848, AttackSide.Right),
+    ([0xBA, 4, 0, 0x18, 0x50], [0xBA, 5, 0, 0x58, 0x44], 2, 5844, 1850, AttackSide.Left)
+})
+{
+    byte[] bytes = [.. startup, 0xAB, .. first, .. final];
+    for (int split = 0; split <= bytes.Length; split++)
+    {
+        var parser = new Lv470StreamDecoder();
+        var live = new TimingSession(false);
+        live.BeginConnection();
+        live.PortOpened();
+        live.Receive(parser.Feed(bytes.AsSpan(0, split)));
+        live.Receive(parser.Feed(bytes.AsSpan(split)));
+        Check(live.Connection == DeviceConnection.Connected && live.ActiveLane == lane && live.Phase == AttemptPhase.Complete, "Selected lane completes");
+        Check(live.LeftMilliseconds == left && live.RightMilliseconds == right && live.History.Count == 1 && live.History[0].Lane == lane && live.IsResultSide(side), "Exact pair and result side");
+        live.Receive(parser.Feed(final));
+        Check(live.History.Count == 1, "Duplicate final cannot add history");
+        live.Receive(parser.Feed([0xAA]));
+        Check(live.ActiveLane is null && live.LeftMilliseconds is null && live.RightMilliseconds is null, "Reset clears selected lane");
+    }
+}
+var laneSelection = new DemoSession();
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+laneSelection.Apply([0xBA, 1, 0, 0x40, 0x00]);
+laneSelection.Apply([0xBA, 2, 0, 0x50, 0x00]);
+Check(laneSelection.ActiveLane == 2 && laneSelection.LeftMilliseconds == 3471 && laneSelection.RightMilliseconds is null && laneSelection.Phase == AttemptPhase.Running, "Duplicate and foreign lane cannot finish selected lane");
+laneSelection.Apply([0xBA, 5, 0, 0x68, 0x48]);
+Check(laneSelection.History.Count == 1 && laneSelection.History[0].Lane == 2, "Selected lane final completes");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 5, 0, 0x58, 0x44]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1 && laneSelection.ActiveLane is null, "Final without first never guesses side");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
+laneSelection.Apply([0xBA, 5, 0, 0x10, 0x00]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Final earlier than first is inconsistent");
+laneSelection.Apply([0xAB]);
+laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
+laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
+Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Conflicting first side cannot complete");
+// Every target mask must reach the live session on the observed one-attack mode.
+var targetParser = new Lv470StreamDecoder();
+var targetSession = new TimingSession(false);
+targetSession.BeginConnection();
+targetSession.PortOpened();
+targetSession.Receive(targetParser.Feed(startup));
+for (byte b = 0xD0; b <= 0xDF; b++)
+{
+    targetSession.Receive(targetParser.Feed([b]));
+    Check(targetSession.Targets == new TargetStatus((b & 1) != 0, (b & 2) != 0, (b & 4) != 0, (b & 8) != 0) &&
+        targetSession.Connection == DeviceConnection.Connected && targetSession.Phase == AttemptPhase.Ready, $"Live target mask {b:X2}");
+}
+Check(targetSession.Events[^1].Description.Contains("L1, P1, L2, P2"), "Diagnostics names all failed targets");
+targetSession.Receive(targetParser.Feed([0xD0]));
+Check(targetSession.Targets == new TargetStatus(false, false, false, false), "All targets restored");
+var decoder = new Lv470StreamDecoder();
+var liveClock = new ManualClock();
+var sync = new TimingSession(false, liveClock);
+sync.BeginConnection();
+sync.PortOpened();
+sync.Receive(decoder.Feed([0xAB, 0xAA, 0xD0]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.Phase == AttemptPhase.Unknown && sync.Targets is null, "Traffic alone cannot declare device connected");
+sync.Receive(decoder.Feed([0x5A, 0xAA, 0xA1]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration, "Partial config does not synchronize");
+sync.Receive(decoder.Feed([0xAE, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.PreparationSeconds == 150 && sync.Phase == AttemptPhase.Unknown, "AA inside configuration is not reset");
+sync.Receive(decoder.Feed([0x5A, 0xBA, 0xA2, 0xFF, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Configuration?.PreparationSeconds == 210 && sync.SwitchingTargets == true && sync.TargetTime is null, "BA config payload; unknown FF setting remains unknown");
+sync.Receive(decoder.Feed([0x5A, 0x5A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0, 0x55]));
+Check(sync.Configuration?.PreparationSeconds == 300 && sync.GetTimingSnapshot().PreparationRemainingSeconds == 299, "5A configuration payload; five-minute preparation starts at 4:59");
+liveClock.Advance(298999);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 1, "Last nonzero second");
+liveClock.Advance(1);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 0 && sync.Phase == AttemptPhase.Preparation, "Zero for final second");
+liveClock.Advance(1000);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 0 && sync.Phase == AttemptPhase.Preparation, "No synthetic reset at zero");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready && sync.History.Count == 0, "Observed five-minute expiry AA resets preparation without result");
+sync.Receive(decoder.Feed([0xAB, 0xBA, 1, 0]));
+sync.Receive(decoder.FlushGap());
+Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.PreparationSeconds == 300 && sync.Phase == AttemptPhase.DataError && sync.History.Count == 0 && sync.GetTimingSnapshot() == default, "Truncated result marks attempt, not connection");
+sync.Receive(decoder.Feed([0xAA, 0xAB, 0xBA, 0, 0, 0x40, 0x73]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Phase == AttemptPhase.Running && sync.LeftMilliseconds == 4073 && sync.RightMilliseconds is null && sync.History.Count == 0, "Observed L1-first capture preserves connection");
+sync.Receive(decoder.Feed([0xBA, 1, 0, 0x6A, 0x08]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Phase == AttemptPhase.DataError && sync.LeftMilliseconds == 4073 && sync.History.Count == 0 && !sync.IsResultSide(AttackSide.Left), "Invalid BCD cannot complete attempt");
+sync.Receive(decoder.FlushGap());
+sync.Receive(decoder.Feed([0xBA, 1, 0, 0x68, 0x08]));
+Check(sync.Phase == AttemptPhase.DataError && sync.History.Count == 0, "Bad attempt cannot recover as a completed result");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready && sync.Connection == DeviceConnection.Connected, "Reset recovers from malformed result without power cycle");
+sync.Receive(decoder.Feed([0x5A, 0xDA, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.Configuration is null, "Invalid configuration still invalidates synchronization");
+sync.Receive(decoder.FlushGap());
+sync.Receive(decoder.Feed(startup));
+sync.Receive(decoder.Feed([0x5A, 0x54, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAB, 0xBA, 1, 0xAA, 0xAB, 0x55, 0xD0]));
+sync.Receive(decoder.FlushGap());
+Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.Running && sync.Targets is null, "Unknown multi-lane result payload cannot synthesize reset/start/target events");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
+sync.Disconnect("test fault");
+Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
+// Observed menu toggles from LV 4.70 with the external display disconnected.
+var settingsParser = new Lv470StreamDecoder();
+var settingsSession = new TimingSession(false);
+settingsSession.BeginConnection();
+settingsSession.PortOpened();
+byte[] baselineSettings = [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA9];
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.TargetLedCount == 2 && settingsSession.FirstTargetFlashes == false &&
+    settingsSession.InfoDisplay == InfoDisplayMode.SideAndOverall && settingsSession.BottomRowTime == true,
+    "Decode baseline settings");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAF,0xA3,0xA6,0xA9]));
+Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.TargetLedCount == 4, "Accept four LEDs");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.TargetLedCount == 2, "Return to two LEDs");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA6,0xA9]));
+Check(settingsSession.FirstTargetFlashes == true, "Accept flashing first target");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.FirstTargetFlashes == false, "Return to steady first target");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
+Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly,
+    "A7 no longer loses synchronization");
+settingsSession.Receive(settingsParser.Feed([0xAB,0xBA,0x00,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.Phase == AttemptPhase.Complete && settingsSession.History.Count == 1 &&
+    settingsSession.LeftMilliseconds == 2534 && settingsSession.RightMilliseconds == 5055 &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "P", "Observed A7 attack retained and side labels");
+settingsSession.Receive(settingsParser.Feed([0xAA]));
+Check(settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly && settingsSession.History.Count == 1,
+    "Do not synthesize A6 on reset");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+settingsSession.Receive(settingsParser.Feed([0xAB,0xBA,0x00,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.History.Count == 2 && settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "C", "A6 final right-side label");
+settingsSession.Receive(settingsParser.Feed([0xAA,0xAB,0xBA,0x01,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.ExternalDisplayLabel(AttackSide.Left) == "C" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "P", "A6 final left-side label");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA8]));
+Check(settingsSession.BottomRowTime == false && settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L",
+    "Accept bottom-row setting without changing timing semantics");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.BottomRowTime == true, "Return to enabled bottom-row time");
+settingsSession.Disconnect();
+Check(settingsSession.TargetLedCount is null && settingsSession.FirstTargetFlashes is null &&
+    settingsSession.InfoDisplay is null && settingsSession.BottomRowTime is null &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Left) is null && settingsSession.History.Count == 3,
+    "Disconnect clears all device settings but keeps history");
+// Local preferences never affect hardware connection state; test storage using a temporary path.
+var prefDir = Path.Combine(Path.GetTempPath(), "firetime-check-" + Guid.NewGuid().ToString("N"));
+var prefPath = Path.Combine(prefDir, "settings.json");
+try
+{
+    var store = new AppPreferenceStore(prefPath);
+    var initial = store.Load(out var loadError);
+    Check(loadError is null && initial.PreferredPort is null && !initial.LightTheme &&
+        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled, "Default preferences");
+    var configured = initial with
+    {
+        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true,
+        MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
+        DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
+        DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
+    };
+    Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
+    var restored = new AppPreferenceStore(prefPath).Load(out loadError);
+    Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
+        restored.DiagnosticsEnabled && restored.MainWindow == configured.MainWindow &&
+        restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
+        restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
+    Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false }, out _), "Replace settings atomically");
+    Check(new AppPreferenceStore(prefPath).Load(out _).PreferredPort == "/dev/ttyUSB0", "Updated settings");
+    Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
+    var sanitized = (configured with
+    {
+        TimerVersion = "unknown", PreferredPort = "\n", MainWindow = new(0, 0, -1, 0),
+        DisplayWindows = new() { ["Invalid"] = new(0,0,500,500), ["Right"] = new(0,0,500,500) },
+        DisplayOptions = new() { ["Invalid"] = new(), ["Right"] = new(SideBySide: true) }
+    }).Normalize();
+    Check(sanitized.TimerVersion == "LV 4.70" && sanitized.PreferredPort is null &&
+        sanitized.MainWindow is null && sanitized.DisplayWindows.Count == 1 &&
+        sanitized.DisplayWindows.ContainsKey("Right") && sanitized.DisplayOptions.Count == 1 && !sanitized.DisplayOptions["Right"].SideBySide, "Normalize invalid preferences");
+    foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
+    {
+        File.WriteAllText(prefPath, invalid);
+        var unusable = new AppPreferenceStore(prefPath);
+        var fallback = unusable.Load(out loadError);
+        Check(loadError is not null && fallback.PreferredPort is null, "Bad settings safely fall back");
+        Check(!unusable.TrySave(configured, out _) && File.ReadAllText(prefPath) == invalid, "Do not overwrite unreadable/newer settings");
+    }
+    string orphan = prefPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+    string unrelated = Path.Combine(prefDir, "results.csv");
+    File.WriteAllText(orphan, "orphan");
+    File.WriteAllText(unrelated, "user export");
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _) && !File.Exists(prefPath) &&
+        !File.Exists(orphan) && File.Exists(unrelated), "Cleanup preserves user exports");
+    File.Delete(unrelated);
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _) && !Directory.Exists(prefDir),
+        "Cleanup removes empty settings directory");
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _), "Cleanup is idempotent");
+}
+finally
+{
+    if (Directory.Exists(prefDir)) Directory.Delete(prefDir, recursive: true);
+}
+// CSV keeps authoritative millisecond precision and clearly marks simulation.
+var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
+var resultCsv = SessionExports.ResultsCsv([exported], false);
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace\r\n"), "CSV simulation source");
+Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
+var diagnosticText = SessionExports.DiagnosticsText([
+    new(DateTimeOffset.UnixEpoch, "Konfigurace LV 4.70", "5A3A"),
+    new(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "")
+], false);
+Check(diagnosticText.Contains("5A3A  Konfigurace LV 4.70") && diagnosticText.Contains("pouze příjem"), "Diagnostic export preserves HEX and source");
+Check(diagnosticText.Contains("Chyba sériového portu") && !diagnosticText.Contains("/private/test"), "Diagnostic export omits OS error details");
+Check(SessionExports.DiagnosticsText([], true).Contains("simulace"), "Diagnostic simulation source");
+// A transport failure during a second attempt retains only the authoritative earlier result.
+var unplugged = new TimingSession(false);
+var unplugParser = new Lv470StreamDecoder();
+unplugged.BeginConnection();
+unplugged.PortOpened();
+unplugged.Receive(unplugParser.Feed(capture));
+unplugged.Receive(unplugParser.Feed([0xAB, 0xBA, 0, 0, 0x40, 0x73]));
+unplugged.Disconnect("synthetic transport loss");
+Check(unplugged.History.Count == 1 && unplugged.Connection == DeviceConnection.Faulted &&
+    unplugged.ActiveLane is null && unplugged.LeftMilliseconds is null && unplugged.GetTimingSnapshot() == default, "Unplug discards incomplete attempt only");
+unplugged.BeginConnection();
+unplugged.PortOpened();
+unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
+Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
+// Clearing history is a local operation and never interrupts a physical attempt.
+var clearable = new DemoSession();
+clearable.Apply([0xAB]);
+Check(!clearable.TryClearHistory() && clearable.Phase == AttemptPhase.Running, "Cannot clear history while measuring");
+clearable.Apply([0xBA, 1, 0, 0x68, 0x08]);
+clearable.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(clearable.History.Count == 1 && clearable.TryClearHistory() && clearable.History.Count == 0 &&
+    clearable.Phase == AttemptPhase.Complete && clearable.LeftMilliseconds == 12814 && clearable.RightMilliseconds == 6808,
+    "Clearing history retains the physical completed state");
+clearable.Apply([0x55]);
+Check(!clearable.TryClearHistory() && clearable.Phase == AttemptPhase.Preparation, "Cannot clear history during preparation");
+clearable.Apply([0xAB]);
+clearable.Apply([0xBA, 1, 0, 0x68, 0x08]);
+clearable.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(clearable.History.Count == 1 && clearable.History[0].Number == 1, "After clear next attempt starts at one");
+var historyDir = Path.Combine(Path.GetTempPath(), "firetime-history-" + Guid.NewGuid().ToString("N"));
+var historyPath = Path.Combine(historyDir, "results.json");
+try
+{
+    var store = new AttemptHistoryStore(historyPath);
+    var initialArchive = store.Load(out var archiveError);
+    Check(initialArchive.Active.Attempts.Length == 0 && archiveError is null, "Missing archive starts empty");
+    Check(store.TrySave(initialArchive.WithAttempts([exported]), out _), "Save completed attempt");
+    var loaded = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && loaded.Active.Attempts.SequenceEqual([exported]), "Durable results round trip");
+    var restored = new TimingSession(false, restoredHistory: loaded.Active.Attempts);
+    Check(restored.History.Count == 1 && restored.AttemptNumber == 7 && restored.Phase == AttemptPhase.Unknown, "Restore history without live state");
+    restored.BeginConnection();
+    restored.PortOpened();
+    restored.Receive(new Lv470StreamDecoder().Feed(capture));
+    Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
+    Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    Check(store.TrySave(loaded.WithAttempts([]), out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
+        "Explicit history clear survives restart");
+
+    // A prior alpha's archive is imported before any replacement.
+    File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
+    var migrated = store.Load(out archiveError);
+    Check(archiveError is null && migrated.Active.Attempts.SequenceEqual([exported]) && migrated.Archived.Length == 0,
+        "Migrate version one without dropping results");
+    var now = DateTimeOffset.UtcNow;
+    var training = migrated.StartNew("Trénink", ResultSessionKind.Training, now, restored.History);
+    Check(training.Active.Attempts.Length == 0 && training.Active.Kind == ResultSessionKind.Training &&
+        training.Archived.Length == 1 && training.Archived[0].Attempts.SequenceEqual(restored.History) &&
+        training.Archived[0].EndedAt == now, "Archive current results, including unsaved attempts, on new training");
+    Check(store.TrySave(training, out _), "Atomically switch active session");
+    var reopened = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && reopened.Active.Id == training.Active.Id &&
+        reopened.Active.Name == "Trénink" && reopened.Archived[0].Attempts.SequenceEqual(restored.History),
+        "Named sessions and past results survive restart");
+    var competition = reopened.StartNew("Soutěž", ResultSessionKind.Competition, now, [exported]);
+    Check(competition.Active.Id != reopened.Active.Id && competition.Archived.Length == 2,
+        "Successive sessions retain all nonempty histories");
+    Check(store.TrySave(competition.WithAttempts([]), out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Archived.Length == 2,
+        "Clearing current session preserves earlier archives");
+    Check(competition.StartNew("Další", ResultSessionKind.Training, now, []).Archived.Length == 2,
+        "Empty sessions do not create archive entries");
+    var duplicateNames = competition with
+    {
+        Archived = [competition.Archived[0], competition.Archived[1] with { Name = competition.Archived[0].Name }]
+    };
+    var activeResults = duplicateNames.WithAttempts([exported]);
+    Check(!activeResults.TryRemoveArchived(activeResults.Active.Id, out var unchanged) &&
+        ReferenceEquals(unchanged, activeResults), "Cannot delete active session through archive removal");
+    Check(!activeResults.TryRemoveArchived(Guid.NewGuid(), out _), "Cannot delete unknown archived session");
+    Check(activeResults.TryRemoveArchived(activeResults.Archived[0].Id, out var removed) &&
+        removed.Archived.Length == 1 && removed.Archived[0].Id == activeResults.Archived[1].Id &&
+        removed.Active.Attempts.SequenceEqual([exported]) && activeResults.Archived.Length == 2,
+        "Delete only the selected archive by ID, even with duplicate names, and preserve active results");
+    Check(store.TrySave(removed, out _), "Persist archive deletion");
+    var afterDelete = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && afterDelete.Archived.Length == 1 &&
+        afterDelete.Archived[0].Id == activeResults.Archived[1].Id &&
+        afterDelete.Active.Id == activeResults.Active.Id && afterDelete.Active.Attempts.SequenceEqual([exported]),
+        "Archive deletion survives restart without changing active results or other archives");
+    Check(!HistoryArchive.ValidName(" ") && !HistoryArchive.ValidName("a\nb"), "Reject invalid names");
+    string before = File.ReadAllText(historyPath);
+    Check(!store.TrySave(competition with { Archived = [competition.Active] }, out _) &&
+        File.ReadAllText(historyPath) == before, "Reject invalid archive without altering durable results");
+    foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
+    {
+        File.WriteAllText(historyPath, invalid);
+        var brokenArchive = new AttemptHistoryStore(historyPath);
+        Check(brokenArchive.Load(out archiveError).Active.Attempts.Length == 0 && archiveError is not null &&
+            !brokenArchive.TrySave(competition, out _) && File.ReadAllText(historyPath) == invalid,
+            "Do not overwrite corrupt or unknown archive");
+    }
+    Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
+}
+finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
+Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
 
 sealed class ManualClock : TimeProvider
 {
