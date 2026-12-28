@@ -14,3 +14,5 @@
 - Do not commit proprietary EXEs, extracted assemblies, personal email, raw captures with personal data or credentials. Only include sanitized protocol examples.
 - Release plan: versioned self-contained Win x64 installer and universal Debian/Ubuntu amd64 .deb; CI build/test before packaging. Use scoped permissions, pin application dependencies, use explicit major tags for official GitHub Actions and avoid undocumented release changes.
 - Update docs and test evidence in the same change; explicitly mark unverified work. Do not introduce a public license or publish releases without owner agreement.
+
+- FireTime's original material is licensed under GPL-3.0-only with the section 7 terms in ADDITIONAL_TERMS.md. Preserve SPDX notices and original project attribution; do not modify the license or additional terms without owner agreement.

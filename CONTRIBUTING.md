@@ -27,4 +27,4 @@ dotnet run --project tests/FireTime.Core.Checks
 
 Add regression checks for newly observed protocol behavior. Keep the hardware connection receive-only unless a separately reviewed and verified change explicitly permits transmission. Never synthesize official results. Update the relevant documentation and identify untested behavior.
 
-Before submitting code for redistribution, review the repository's licensing status in [README.md](README.md). Only submit material you have the right to share.
+By submitting a contribution for inclusion in FireTime, you agree to license your contribution under [GPL-3.0-only](LICENSE) and the [additional terms](ADDITIONAL_TERMS.md), to the extent you have authority to do so. Only submit material you have the right to share, and preserve third-party notices where applicable.

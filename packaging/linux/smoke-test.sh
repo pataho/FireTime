@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 # Called inside a disposable Debian or Ubuntu container, not on a developer workstation.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive

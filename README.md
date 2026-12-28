@@ -144,7 +144,11 @@ Report reproducible bugs or request features through [GitHub Issues](https://git
 
 ## 📄 License
 
-No public license has been selected. Repository access does not imply permission to redistribute.
+FireTime's original project material is licensed under the **GNU General Public License v3.0 only** ([GPL-3.0-only](LICENSE)), with [additional terms under section 7](ADDITIONAL_TERMS.md).
+
+Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime.
+
+You may use, modify and redistribute the software, including commercially, in accordance with the license. Preserve the attribution to the original project and clearly identify modified versions. See [NOTICE](NOTICE) and [TRADEMARKS.md](TRADEMARKS.md) for attribution and project identity. Third-party components retain their own licenses.
 
 ---
 
