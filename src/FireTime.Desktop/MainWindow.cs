@@ -50,6 +50,7 @@ internal sealed partial class MainWindow : Window
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
     private Border? historyWarning, stateCard;
     private bool copyRefreshPending, diagnosticCopyHeld;
+    private Panel? resultRefreshActions;
     private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
@@ -249,6 +250,8 @@ internal sealed partial class MainWindow : Window
         if (page is "Výsledky" or "Diagnostika" && HoldingCopyView())
         {
             copyRefreshPending = true;
+            if (page == "Výsledky" && resultRefreshActions is not null)
+                resultRefreshActions.IsVisible = true;
             if (copyRefreshNotice is not null)
                 SetDisplayText(copyRefreshNotice, page == "Diagnostika" && diagnosticCopyHeld
                     ? "Výpis pozastaven – Ctrl+C / Obnovit." : "Nové záznamy čekají na obnovení.");
@@ -257,30 +260,20 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
-    private void AddCopyHint(StackPanel stack)
+    private void AddDiagnosticCopyHint(StackPanel stack)
     {
         copyRefreshNotice = Text("Označ text myší a použij Ctrl+C.", palette.Muted);
-        if (page == "Diagnostika")
-        {
-            // Keep the hint and button on a fixed-height row so a status change
-            // during selection cannot move the visible log.
-            copyRefreshNotice.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
-            copyRefreshNotice.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
-            var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            actions.Children.Add(copyRefreshNotice);
-            var refresh = Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet);
-            Grid.SetColumn(refresh, 1);
-            actions.Children.Add(refresh);
-            stack.Children.Add(actions);
-        }
-        else
-        {
-            var actions = Wrap();
-            AddWrapped(actions, copyRefreshNotice);
-            AddWrapped(actions, Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet));
-            stack.Children.Add(actions);
-        }
+        // Keep the hint and button on a fixed-height row so a status change
+        // during selection cannot move the visible log.
+        copyRefreshNotice.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+        copyRefreshNotice.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
+        var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        actions.Children.Add(copyRefreshNotice);
+        var refresh = Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet);
+        Grid.SetColumn(refresh, 1);
+        actions.Children.Add(refresh);
+        stack.Children.Add(actions);
     }
 
     private void Refresh()
@@ -290,6 +283,7 @@ internal sealed partial class MainWindow : Window
         diagnosticCopyHeld = false;
         diagnosticLog = null;
         copyRefreshNotice = null;
+        resultRefreshActions = null;
         lastReceivedLabel = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
@@ -611,7 +605,6 @@ internal sealed partial class MainWindow : Window
             stack.Children.Add(Text("Historii lze měnit až po skončení pokusu nebo resetu časomíry.", palette.Muted));
         HistoryActionStatus(stack);
         ExportStatus(stack, "Výsledky");
-        AddCopyHint(stack);
         if (shownAttempts.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in shownAttempts.Reverse())
@@ -630,6 +623,17 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(Card(palette, result));
         }
+
+        // Do not insert controls above selected results. Only expose manual
+        // refresh after a queued update, below the unchanged result cards.
+        var refreshActions = Wrap();
+        refreshActions.IsVisible = false;
+        var pending = Text("Výpis čeká na obnovení.", palette.Muted);
+        pending.VerticalAlignment = VerticalAlignment.Center;
+        AddWrapped(refreshActions, pending);
+        AddWrapped(refreshActions, Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet));
+        resultRefreshActions = refreshActions;
+        stack.Children.Add(refreshActions);
     }
 
     private void Displays(StackPanel stack)
@@ -993,7 +997,7 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(export);
         stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
         ExportStatus(stack, "Diagnostika");
-        AddCopyHint(stack);
+        AddDiagnosticCopyHint(stack);
         // A single read-only text surface allows selecting even several messages.
         string log = string.Join("\n\n", session.Events.Reverse()
             .Select(entry => $"{entry.Timestamp:HH:mm:ss.fff}   {entry.Description}\n{entry.Hex}"));
