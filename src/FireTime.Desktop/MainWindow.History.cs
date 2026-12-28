@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using FireTime.Core;
 using static FireTime.Desktop.Presentation;
 
 namespace FireTime.Desktop;
@@ -6,6 +7,8 @@ namespace FireTime.Desktop;
 internal sealed partial class MainWindow
 {
     private readonly FireTime.Core.AttemptHistoryStore historyStore = new();
+    private HistoryArchive archive;
+    private Guid? viewedArchiveId;
     private int savedCount;
     private string? historyError;
     private bool allowUnsavedClose, confirmingClose;
@@ -16,8 +19,12 @@ internal sealed partial class MainWindow
     private void PersistHistory()
     {
         if (!UnsavedResults) return;
-        if (historyStore.TrySave(liveSession.History, out historyError))
+        var next = archive.WithAttempts(liveSession.History);
+        if (historyStore.TrySave(next, out historyError))
+        {
+            archive = next;
             savedCount = liveSession.History.Count;
+        }
     }
 
     private void HistoryActionStatus(StackPanel stack)
@@ -35,7 +42,8 @@ internal sealed partial class MainWindow
 
     private async Task ClearHistoryAsync()
     {
-        if (historyDialogOpen || closing || !session.CanManageHistory || session.History.Count == 0) return;
+        if (historyDialogOpen || closing || !session.CanManageHistory || session.History.Count == 0 ||
+            (!session.IsSimulation && viewedArchiveId is not null)) return;
         var target = session;
         int count = target.History.Count;
         int number = target.AttemptNumber;
@@ -49,7 +57,7 @@ internal sealed partial class MainWindow
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(Text($"Opravdu chceš trvale vymazat {count} dokončených pokusů? Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV.", palette.Warning, 16, true));
+            content.Children.Add(Text($"Opravdu chceš trvale vymazat {count} dokončených pokusů z aktuální historie? Starší archivované soutěže zůstanou zachované. Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV.", palette.Warning, 16, true));
             var buttons = Wrap();
             AddWrapped(buttons, Button("Zrušit", () => dialog.Close(false), true));
             AddWrapped(buttons, Button("Vymazat historii", () => dialog.Close(true)));
@@ -66,15 +74,83 @@ internal sealed partial class MainWindow
             // The archive is replaced first. A failed write must never remove in-memory results.
             if (!target.IsSimulation)
             {
-                if (!historyStore.TrySave([], out historyError))
+                var next = archive.WithAttempts([]);
+                if (!historyStore.TrySave(next, out historyError))
                 {
                     HistoryActionResult("Historii nelze vymazat – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
                     return;
                 }
+                archive = next;
                 savedCount = 0;
             }
             target.TryClearHistory();
             HistoryActionResult("Historie byla vymazána. Další pokus začne číslem 1.", false);
+        }
+        finally { historyDialogOpen = false; }
+    }
+
+    private static string SessionLabel(ResultSession entry) =>
+        $"{entry.Name} · {entry.Kind switch { ResultSessionKind.Competition => "Soutěž", ResultSessionKind.Training => "Trénink", _ => "Historie" }} · {entry.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
+
+    private sealed record NewSessionRequest(string Name, ResultSessionKind Kind);
+
+    private async Task NewSessionAsync()
+    {
+        if (historyDialogOpen || closing || session.IsSimulation || !session.CanManageHistory) return;
+        var target = session;
+        int count = target.History.Count, number = target.AttemptNumber;
+        historyDialogOpen = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = "Nová soutěž / trénink", Width = 480, SizeToContent = SizeToContent.Height,
+                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var content = Stack(12);
+            content.Margin = new Avalonia.Thickness(24);
+            content.Children.Add(Text("Dosavadní dokončené výsledky se uloží do archivu. Nové pokusy začnou číslem 1.", palette.Muted));
+            content.Children.Add(Text("Typ", palette.Text, 14, true));
+            var kind = new ComboBox { ItemsSource = new[] { "Soutěž", "Trénink" }, SelectedIndex = 0 };
+            content.Children.Add(kind);
+            content.Children.Add(Text("Název", palette.Text, 14, true));
+            var name = new TextBox { Watermark = "Např. Trénink 28. 12.", MaxLength = 100 };
+            content.Children.Add(name);
+            var validation = Text("", palette.Error);
+            content.Children.Add(validation);
+            var buttons = Wrap();
+            AddWrapped(buttons, Button("Zrušit", () => dialog.Close(null)));
+            AddWrapped(buttons, Button("Založit", () =>
+            {
+                if (!HistoryArchive.ValidName(name.Text))
+                {
+                    validation.Text = "Zadej platný název.";
+                    return;
+                }
+                dialog.Close(new NewSessionRequest(name.Text!.Trim(),
+                    kind.SelectedIndex == 1 ? ResultSessionKind.Training : ResultSessionKind.Competition));
+            }, true));
+            content.Children.Add(buttons);
+            dialog.Content = content;
+            var request = await dialog.ShowDialog<NewSessionRequest?>(this);
+            if (request is null) return;
+            if (closing || session != target || !target.CanManageHistory ||
+                target.AttemptNumber != number || target.History.Count != count)
+            {
+                HistoryActionResult("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu.", true);
+                return;
+            }
+            var next = archive.StartNew(request.Name, request.Kind, DateTimeOffset.UtcNow, target.History);
+            if (!historyStore.TrySave(next, out historyError))
+            {
+                HistoryActionResult("Novou soutěž nebo trénink nelze založit – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
+                return;
+            }
+            archive = next;
+            savedCount = 0;
+            viewedArchiveId = null;
+            target.TryClearHistory();
+            HistoryActionResult($"Založeno: {request.Name}. Další pokus začne číslem 1.");
         }
         finally { historyDialogOpen = false; }
     }

@@ -56,9 +56,10 @@ internal sealed partial class MainWindow : Window
         palette = new Palette(light);
         if (Application.Current is { } app)
             app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-        var restoredHistory = historyStore.Load(out historyError);
+        archive = historyStore.Load(out historyError);
+        var restoredHistory = archive.Active.Attempts;
         liveSession = new TimingSession(false, restoredHistory: restoredHistory);
-        savedCount = restoredHistory.Count;
+        savedCount = restoredHistory.Length;
         liveSession.Changed += PersistHistory;
         session = liveSession;
         Title = "FireTime — LV 4.70";
@@ -144,7 +145,7 @@ internal sealed partial class MainWindow : Window
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
             session.TargetTime, session.ConnectionError, ListenerActive, historyError),
         "Displeje" => (session.Connection, historyError),
-        "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory),
+        "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
         "Diagnostika" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
         _ => null
     };
@@ -420,25 +421,59 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Dokončené pokusy z časomíry se automaticky ukládají do historie.", palette.Muted));
         if (!session.IsSimulation && UnsavedResults)
             stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true));
+        ResultSession? viewingArchive = null;
+        if (!session.IsSimulation)
+        {
+            var previous = archive.Archived.Reverse().ToArray();
+            int selected = Array.FindIndex(previous, entry => entry.Id == viewedArchiveId) + 1;
+            if (selected > 0) viewingArchive = previous[selected - 1];
+            stack.Children.Add(Text("Soutěž / trénink", palette.Text, 14, true));
+            var picker = new ComboBox
+            {
+                ItemsSource = new[] { $"Aktuální: {SessionLabel(archive.Active)}" }
+                    .Concat(previous.Select(entry => $"Archiv: {SessionLabel(entry)} ({entry.Attempts.Length})")).ToArray(),
+                SelectedIndex = selected
+            };
+            picker.SelectionChanged += (_, _) =>
+            {
+                int index = picker.SelectedIndex;
+                if (index < 0 || index > previous.Length) return;
+                Guid? next = index == 0 ? null : previous[index - 1].Id;
+                if (viewedArchiveId == next) return;
+                viewedArchiveId = next;
+                historyActionMessage = null;
+                Refresh();
+            };
+            stack.Children.Add(picker);
+            if (viewingArchive is not null)
+                stack.Children.Add(Text("Archivované výsledky jsou pouze pro čtení a export.", palette.Muted));
+        }
+        IReadOnlyList<CompletedAttempt> shownAttempts = viewingArchive is { } past ? past.Attempts : session.History;
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
-            SessionExports.ResultsCsv(session.History, session.IsSimulation), "csv",
+            SessionExports.ResultsCsv(shownAttempts, session.IsSimulation), "csv",
             $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
             "Výsledky CSV", "Výsledky"), true);
-        export.IsEnabled = session.History.Count > 0 && !exporting;
+        export.IsEnabled = shownAttempts.Count > 0 && !exporting;
         var actions = Wrap();
         AddWrapped(actions, export);
-        var clear = Button("Vymazat historii", () => _ = ClearHistoryAsync());
-        clear.IsEnabled = session.History.Count > 0 && session.CanManageHistory;
+        var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync());
+        clear.IsEnabled = viewingArchive is null && session.History.Count > 0 && session.CanManageHistory;
         AddWrapped(actions, clear);
+        if (!session.IsSimulation)
+        {
+            var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true);
+            start.IsEnabled = session.CanManageHistory;
+            AddWrapped(actions, start);
+        }
         stack.Children.Add(actions);
         if (!session.CanManageHistory)
             stack.Children.Add(Text("Historii lze měnit až po skončení pokusu nebo resetu časomíry.", palette.Muted));
         HistoryActionStatus(stack);
         ExportStatus(stack, "Výsledky");
         AddCopyHint(stack);
-        if (session.History.Count == 0)
+        if (shownAttempts.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
-        foreach (var attempt in session.History.Reverse())
+        foreach (var attempt in shownAttempts.Reverse())
         {
             // One text selection per attempt, including the green final result.
             // Use one font size so Avalonia's selection foreground does not alter layout.
@@ -664,6 +699,8 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation) ResetDemo();
         session.Changed -= RefreshOnSessionChanged;
         session = next;
+        viewedArchiveId = null;
+        historyActionMessage = null;
         session.Changed += RefreshOnSessionChanged;
         foreach (var display in displays) display.SetSession(next);
         BuildShell();

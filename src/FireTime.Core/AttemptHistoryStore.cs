@@ -2,35 +2,79 @@ using System.Text.Json;
 
 namespace FireTime.Core;
 
+public enum ResultSessionKind { General, Competition, Training }
+
+public sealed record ResultSession(Guid Id, string Name, ResultSessionKind Kind,
+    DateTimeOffset StartedAt, DateTimeOffset? EndedAt, CompletedAttempt[] Attempts);
+
+public sealed record HistoryArchive(int SchemaVersion, ResultSession Active, ResultSession[] Archived)
+{
+    internal static HistoryArchive Empty(CompletedAttempt[]? attempts = null)
+    {
+        attempts ??= [];
+        return new(2, new(Guid.NewGuid(), "Výchozí historie", ResultSessionKind.General,
+            attempts.Length > 0 ? attempts[0].FinishedAt : DateTimeOffset.UtcNow, null, attempts), []);
+    }
+
+    public static bool ValidName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 100 && !name.Any(char.IsControl);
+
+    public HistoryArchive WithAttempts(IReadOnlyList<CompletedAttempt> attempts) =>
+        this with { Active = Active with { Attempts = attempts.ToArray() } };
+
+    public HistoryArchive StartNew(string name, ResultSessionKind kind, DateTimeOffset now,
+        IReadOnlyList<CompletedAttempt> currentAttempts)
+    {
+        if (!ValidName(name) || kind is not (ResultSessionKind.Competition or ResultSessionKind.Training))
+            throw new ArgumentException("Invalid session name or kind.");
+        var previous = Active with { EndedAt = now, Attempts = currentAttempts.ToArray() };
+        return this with
+        {
+            Active = new(Guid.NewGuid(), name.Trim(), kind, now, null, []),
+            Archived = previous.Attempts.Length == 0 ? Archived : [.. Archived, previous]
+        };
+    }
+}
+
 /// <summary>Local durable live results; never stores simulation or incomplete attempts.</summary>
 public sealed class AttemptHistoryStore
 {
-    private const int Schema = 1;
-    private sealed record Archive(int SchemaVersion, CompletedAttempt[] Attempts);
+    private sealed record LegacyArchive(int SchemaVersion, CompletedAttempt[] Attempts);
     private readonly string path;
     private bool writeBlocked;
 
     public AttemptHistoryStore(string? filePath = null) =>
         path = filePath ?? Path.Combine(Path.GetDirectoryName(new AppPreferenceStore().FilePath)!, "results.json");
 
-    public IReadOnlyList<CompletedAttempt> Load(out string? error)
+    public HistoryArchive Load(out string? error)
     {
         error = null;
         try
         {
-            if (!File.Exists(path)) return [];
+            if (!File.Exists(path)) return HistoryArchive.Empty();
             using var stream = File.OpenRead(path);
-            var archive = JsonSerializer.Deserialize<Archive>(stream);
-            if (archive is null || archive.SchemaVersion != Schema || archive.Attempts is null ||
-                !Valid(archive.Attempts))
+            using var document = JsonDocument.Parse(stream);
+            if (document.RootElement.ValueKind != JsonValueKind.Object ||
+                !document.RootElement.TryGetProperty("SchemaVersion", out var version) ||
+                version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schema))
                 throw new JsonException("Invalid or unsupported results archive.");
-            return archive.Attempts;
+            if (schema == 1)
+            {
+                var old = document.RootElement.Deserialize<LegacyArchive>();
+                if (old?.Attempts is null || !Valid(old.Attempts))
+                    throw new JsonException("Invalid legacy results archive.");
+                return HistoryArchive.Empty(old.Attempts);
+            }
+            var archive = document.RootElement.Deserialize<HistoryArchive>();
+            if (archive is null || !ValidArchive(archive))
+                throw new JsonException("Invalid or unsupported results archive.");
+            return archive;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
             writeBlocked = true;
             error = ex.Message;
-            return [];
+            return HistoryArchive.Empty();
         }
     }
 
@@ -46,7 +90,19 @@ public sealed class AttemptHistoryStore
         return true;
     }
 
-    public bool TrySave(IReadOnlyList<CompletedAttempt> attempts, out string? error)
+    private static bool ValidArchive(HistoryArchive archive)
+    {
+        static bool ValidSession(ResultSession? session) =>
+            session is not null && session.Id != Guid.Empty && HistoryArchive.ValidName(session.Name) &&
+            Enum.IsDefined(session.Kind) && session.Attempts is not null && Valid(session.Attempts);
+        if (archive.SchemaVersion != 2 || !ValidSession(archive.Active) ||
+            archive.Active.EndedAt is not null || archive.Archived is null) return false;
+        var ids = new HashSet<Guid> { archive.Active.Id };
+        return archive.Archived.All(session => ValidSession(session) &&
+            session.EndedAt is not null && ids.Add(session.Id));
+    }
+
+    public bool TrySave(HistoryArchive archive, out string? error)
     {
         error = null;
         if (writeBlocked)
@@ -54,7 +110,7 @@ public sealed class AttemptHistoryStore
             error = "Existing results could not be loaded and will not be overwritten.";
             return false;
         }
-        if (!Valid(attempts))
+        if (!ValidArchive(archive))
         {
             error = "Invalid results.";
             return false;
@@ -67,7 +123,7 @@ public sealed class AttemptHistoryStore
             temp = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                JsonSerializer.Serialize(stream, new Archive(Schema, attempts.ToArray()));
+                JsonSerializer.Serialize(stream, archive);
                 stream.Flush(flushToDisk: true);
             }
             File.Move(temp, full, overwrite: true);

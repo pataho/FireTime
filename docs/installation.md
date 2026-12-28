@@ -47,3 +47,7 @@ Plain apt remove/purge removes the package, launcher and desktop integration, bu
 ## Validation
 
 CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover installation, reinstallation without changing settings, and uninstall removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Linux GUI installation or real hardware acceptance.
+
+## Local result sessions
+
+The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Existing schema-1 result files are imported as the default active history and upgraded to schema 2 on the next successful save. Older alpha builds cannot read schema 2; retain a backup before downgrading. Clearing current history preserves previous archived sessions; CSV exports remain independent of this archive.

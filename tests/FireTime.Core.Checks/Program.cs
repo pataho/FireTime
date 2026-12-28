@@ -319,24 +319,58 @@ var historyDir = Path.Combine(Path.GetTempPath(), "firetime-history-" + Guid.New
 var historyPath = Path.Combine(historyDir, "results.json");
 try
 {
-    var archive = new AttemptHistoryStore(historyPath);
-    Check(archive.Load(out var archiveError).Count == 0 && archiveError is null, "Missing archive starts empty");
-    Check(archive.TrySave([exported], out _), "Save completed attempt");
+    var store = new AttemptHistoryStore(historyPath);
+    var initialArchive = store.Load(out var archiveError);
+    Check(initialArchive.Active.Attempts.Length == 0 && archiveError is null, "Missing archive starts empty");
+    Check(store.TrySave(initialArchive.WithAttempts([exported]), out _), "Save completed attempt");
     var loaded = new AttemptHistoryStore(historyPath).Load(out archiveError);
-    Check(archiveError is null && loaded.SequenceEqual([exported]), "Durable results round trip");
-    var restored = new TimingSession(false, restoredHistory: loaded);
+    Check(archiveError is null && loaded.Active.Attempts.SequenceEqual([exported]), "Durable results round trip");
+    var restored = new TimingSession(false, restoredHistory: loaded.Active.Attempts);
     Check(restored.History.Count == 1 && restored.AttemptNumber == 7 && restored.Phase == AttemptPhase.Unknown, "Restore history without live state");
     restored.BeginConnection();
     restored.PortOpened();
     restored.Receive(new Lv470StreamDecoder().Feed(capture));
     Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
-    Check(archive.TrySave(restored.History, out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
-    Check(archive.TrySave([], out _) && new AttemptHistoryStore(historyPath).Load(out _).Count == 0,
+    Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    Check(store.TrySave(loaded.WithAttempts([]), out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
-    File.WriteAllText(historyPath, "{broken");
-    var brokenArchive = new AttemptHistoryStore(historyPath);
-    Check(brokenArchive.Load(out archiveError).Count == 0 && archiveError is not null &&
-        !brokenArchive.TrySave([exported], out _) && File.ReadAllText(historyPath) == "{broken", "Do not overwrite corrupt archive");
+
+    // A prior alpha's archive is imported before any replacement.
+    File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
+    var migrated = store.Load(out archiveError);
+    Check(archiveError is null && migrated.Active.Attempts.SequenceEqual([exported]) && migrated.Archived.Length == 0,
+        "Migrate version one without dropping results");
+    var now = DateTimeOffset.UtcNow;
+    var training = migrated.StartNew("Trénink", ResultSessionKind.Training, now, restored.History);
+    Check(training.Active.Attempts.Length == 0 && training.Active.Kind == ResultSessionKind.Training &&
+        training.Archived.Length == 1 && training.Archived[0].Attempts.SequenceEqual(restored.History) &&
+        training.Archived[0].EndedAt == now, "Archive current results, including unsaved attempts, on new training");
+    Check(store.TrySave(training, out _), "Atomically switch active session");
+    var reopened = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && reopened.Active.Id == training.Active.Id &&
+        reopened.Active.Name == "Trénink" && reopened.Archived[0].Attempts.SequenceEqual(restored.History),
+        "Named sessions and past results survive restart");
+    var competition = reopened.StartNew("Soutěž", ResultSessionKind.Competition, now, [exported]);
+    Check(competition.Active.Id != reopened.Active.Id && competition.Archived.Length == 2,
+        "Successive sessions retain all nonempty histories");
+    Check(store.TrySave(competition.WithAttempts([]), out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Archived.Length == 2,
+        "Clearing current session preserves earlier archives");
+    Check(competition.StartNew("Další", ResultSessionKind.Training, now, []).Archived.Length == 2,
+        "Empty sessions do not create archive entries");
+    Check(!HistoryArchive.ValidName(" ") && !HistoryArchive.ValidName("a\nb"), "Reject invalid names");
+    string before = File.ReadAllText(historyPath);
+    Check(!store.TrySave(competition with { Archived = [competition.Active] }, out _) &&
+        File.ReadAllText(historyPath) == before, "Reject invalid archive without altering durable results");
+    foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
+    {
+        File.WriteAllText(historyPath, invalid);
+        var brokenArchive = new AttemptHistoryStore(historyPath);
+        Check(brokenArchive.Load(out archiveError).Active.Attempts.Length == 0 && archiveError is not null &&
+            !brokenArchive.TrySave(competition, out _) && File.ReadAllText(historyPath) == invalid,
+            "Do not overwrite corrupt or unknown archive");
+    }
     Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
 }
 finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
