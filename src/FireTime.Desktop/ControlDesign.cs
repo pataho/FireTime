@@ -11,7 +11,7 @@ using Avalonia.Styling;
 
 namespace FireTime.Desktop;
 
-internal enum ActionStyle { Secondary, Primary, Quiet, Danger, Navigation, SelectedNavigation }
+internal enum ActionStyle { Secondary, Primary, Quiet, Danger, Navigation, SelectedNavigation, Segment, SelectedSegment }
 internal enum UiIcon { None, Dashboard, Trophy, Monitor, Settings, Terminal, Refresh, Download, Trash, Plus, Play, Plug, Stop, Close, Fullscreen, Warning, Check }
 
 internal static class ControlDesign
@@ -54,18 +54,19 @@ internal static class ControlDesign
             ActionStyle.Primary => light ? ("#1957BF", "#FFFFFF", "#1957BF", "#164AA3", "#123D87") : ("#2867CA", "#FFFFFF", "#2867CA", "#3476DC", "#2054A8"),
             ActionStyle.Danger => light ? ("#FDECEF", "#A12032", "#E6ADB6", "#F8D9DF", "#F2C2CB") : ("#38232D", "#FFB0B9", "#70404A", "#4A2C38", "#592F3A"),
             ActionStyle.SelectedNavigation => light ? ("#DCEAFF", "#153F8F", "#BFD6FA", "#D0E2FF", "#BDD4F8") : ("#233E5D", "#B0D5FF", "#34567A", "#2B486A", "#203850"),
-            ActionStyle.Navigation or ActionStyle.Quiet => light ? ("#00000000", "#4C6177", "#00000000", "#E9EFF8", "#DCE6F3") : ("#00000000", "#B9C9DB", "#00000000", "#202E40", "#293A50"),
+            ActionStyle.SelectedSegment => light ? ("#DCEAFF", "#153F8F", "#BFD6FA", "#D0E2FF", "#BDD4F8") : ("#294B72", "#E1EFFF", "#3B6189", "#325B87", "#254367"),
+            ActionStyle.Segment or ActionStyle.Navigation or ActionStyle.Quiet => light ? ("#00000000", "#4C6177", "#00000000", "#E9EFF8", "#DCE6F3") : ("#00000000", "#B9C9DB", "#00000000", "#202E40", "#293A50"),
             _ => light ? ("#F1F5FA", "#182839", "#CEDAEA", "#E4ECF6", "#D7E3F2") : ("#202E40", "#F2F6FB", "#364960", "#2A3D55", "#314761")
         };
         bool navigation = style is ActionStyle.Navigation or ActionStyle.SelectedNavigation;
         var button = new Button
         {
             Padding = navigation ? new Thickness(10, 10) : new Thickness(14, 9),
-            MinHeight = navigation ? 42 : 40,
+            MinHeight = style is ActionStyle.Segment or ActionStyle.SelectedSegment ? 44 : navigation ? 42 : 40,
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
             Background = Brush(colors.Item1), Foreground = Brush(colors.Item2), BorderBrush = Brush(colors.Item3),
-            FontWeight = style is ActionStyle.Primary or ActionStyle.SelectedNavigation ? FontWeight.SemiBold : FontWeight.Medium,
+            FontWeight = style is ActionStyle.Primary or ActionStyle.SelectedNavigation or ActionStyle.SelectedSegment ? FontWeight.SemiBold : FontWeight.Medium,
             HorizontalContentAlignment = navigation ? HorizontalAlignment.Left : HorizontalAlignment.Center
         };
 
@@ -102,6 +103,8 @@ internal static class ControlDesign
         AutomationProperties.SetName(button, label);
         if (style == ActionStyle.SelectedNavigation)
             AutomationProperties.SetHelpText(button, "Aktuální stránka");
+        else if (style == ActionStyle.SelectedSegment)
+            AutomationProperties.SetHelpText(button, "Aktuálně upravovaný typ displeje");
         button.Click += (_, _) => click();
         return button;
     }

@@ -55,6 +55,7 @@ internal sealed partial class MainWindow : Window
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
+    private Button? selectedDisplayKindButton;
 
     public MainWindow()
     {
@@ -279,6 +280,7 @@ internal sealed partial class MainWindow : Window
     private void Refresh()
     {
         preferenceToggles.Clear();
+        selectedDisplayKindButton = null;
         copyRefreshPending = false;
         diagnosticCopyHeld = false;
         diagnosticLog = null;
@@ -681,26 +683,53 @@ internal sealed partial class MainWindow : Window
             (Kind: DisplayKind.Right, Label: "Pravý proud")
         };
 
-        // These are independent settings pages, not a setting itself.
-        // Native tabs expose the selected page and support keyboard navigation.
-        var tabs = new TabControl
+        // A full-width segmented header, not another form field.
+        var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
+        void SelectKind(int index)
         {
-            ItemsSource = kinds.Select(entry => new TabItem
+            if (kinds[index].Kind == editedDisplayKind) return;
+            editedDisplayKind = kinds[index].Kind;
+            Refresh();
+            Dispatcher.UIThread.Post(() =>
             {
-                Header = entry.Label,
-                Content = DisplaySettings(entry.Kind)
-            }).ToArray(),
-            SelectedIndex = Array.FindIndex(kinds, entry => entry.Kind == editedDisplayKind),
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        AutomationProperties.SetName(tabs, "Typ displeje pro nastavení");
-        tabs.SelectionChanged += (_, e) =>
+                if (!closing && page == "Displeje") selectedDisplayKindButton?.Focus();
+            }, DispatcherPriority.Loaded);
+        }
+
+        for (int i = 0; i < kinds.Length; i++)
         {
-            // A ComboBox inside a tab can also raise SelectionChanged.
-            if (e.Source == tabs && tabs.SelectedIndex >= 0 && tabs.SelectedIndex < kinds.Length)
-                editedDisplayKind = kinds[tabs.SelectedIndex].Kind;
+            int index = i;
+            var entry = kinds[index];
+            bool selected = entry.Kind == editedDisplayKind;
+            var segment = ControlDesign.CreateButton(entry.Label, () => SelectKind(index),
+                selected ? ActionStyle.SelectedSegment : ActionStyle.Segment, lightTheme: light);
+            segment.HorizontalAlignment = HorizontalAlignment.Stretch;
+            segment.KeyDown += (_, e) =>
+            {
+                int next = e.Key switch
+                {
+                    Avalonia.Input.Key.Left => (index + kinds.Length - 1) % kinds.Length,
+                    Avalonia.Input.Key.Right => (index + 1) % kinds.Length,
+                    Avalonia.Input.Key.Home => 0,
+                    Avalonia.Input.Key.End => kinds.Length - 1,
+                    _ => -1
+                };
+                if (next < 0) return;
+                e.Handled = true;
+                SelectKind(next);
+            };
+            if (selected) selectedDisplayKindButton = segment;
+            Grid.SetColumn(segment, index);
+            segments.Children.Add(segment);
+        }
+        var header = new Border
+        {
+            Child = segments, Padding = new Thickness(4), CornerRadius = new CornerRadius(10),
+            Background = palette.Background, BorderBrush = palette.Border, BorderThickness = new Thickness(1)
         };
-        config.Children.Add(tabs);
+        AutomationProperties.SetName(header, "Typ displeje pro nastavení");
+        config.Children.Add(header);
+        config.Children.Add(DisplaySettings(editedDisplayKind));
         stack.Children.Add(Card(palette, config));
     }
 
