@@ -22,7 +22,7 @@
 - Integration design and local event API only after explicit security decisions.
 
 ## 0.4 — distribution
-- Windows installer and Debian .deb packaging, CI artifacts and versioning.
+- Windows per-user installer and Debian .deb packaging with CI artifacts, versioning and preference cleanup (implemented in hardware alpha; manual validation pending).
 - Real Windows/Debian installation, 4K/mixed-DPI tests and hardware smoke tests.
 - Release signing and update strategy to be decided.
 

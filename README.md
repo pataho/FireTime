@@ -42,7 +42,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
 | 🛠️ Opt-in diagnostics with received HEX traffic | Preview & hardware alpha |
 
-The hardware development branch saves local appearance, preferred serial port and last window placement. CSV export, multi-mode support, installation packages and external integrations remain planned.
+The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a Debian package for the hardware alpha. CSV export, multi-mode support and external integrations remain planned.
 
 ## 🚀 Getting started
 
@@ -53,7 +53,7 @@ Visit the [releases page](https://github.com/pataho/FireTime/releases) for avail
 - **Windows x64:** portable self-contained application.
 - **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
 
-These are portable previews, not installers. Windows installation packages and Debian packages are planned.
+The released v0.1.0 archives are portable. The hardware alpha builds versioned Windows installers and Debian packages as [GitHub Actions artifacts](https://github.com/pataho/FireTime/actions/workflows/ci.yml). Installation, updates and complete removal are explained in the [installation guide](docs/installation.md).
 
 ### Build from source
 
@@ -127,6 +127,7 @@ GitHub Actions runs build and regression checks on Windows and Linux.
 | [Roadmap](docs/roadmap.md) | Development priorities |
 | [Changelog](CHANGELOG.md) | Version history |
 | [Development guidelines](AGENTS.md) | Repository conventions |
+| [Installation and removal](docs/installation.md) | Windows setup, Debian package and local data cleanup |
 | [Brand assets](docs/branding.md) | FireTime logo, app icon and wordmarks |
 
 ## 🗺️ What's next?
@@ -134,7 +135,7 @@ GitHub Actions runs build and regression checks on Windows and Linux.
 - Validate persisted connection preferences, appearance and window placement on real multi-monitor setups.
 - Improve hardware fault handling, diagnostic export and result export.
 - Verify and implement additional timing modes.
-- Add native Windows installers and Debian packages.
+- Validate native Windows and Debian installers on physical desktops.
 - Prepare integrations with other competition systems.
 
 Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha is developed in [PR #6](https://github.com/pataho/FireTime/pull/6).

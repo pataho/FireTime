@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FireTime
+Comment=Fire sport timing and scoreboards
+Comment[cs]=Časomíra pro požární sport
+Exec=firetime
+Icon=firetime
+Terminal=false
+Categories=Utility;

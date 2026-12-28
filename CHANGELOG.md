@@ -9,7 +9,8 @@
 - Malformed or inconsistent results no longer clear valid device configuration or disconnect the session.
 - Show all four target states grouped by physical lane; decode the D0–DF error mask and name failed targets in diagnostics.
 - Persist local port/version, theme, diagnostics and normal window geometry (last display placement per kind); never auto-connect or auto-open scoreboards.
-- Hardware acceptance remains pending; no transmit support.
+- Versioned Windows per-user installer and Debian amd64 package, with preference cleanup on uninstall and automated installation lifecycle checks.
+- Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)
 

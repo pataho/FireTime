@@ -249,6 +249,16 @@ try
         Check(loadError is not null && fallback.PreferredPort is null, "Bad settings safely fall back");
         Check(!unusable.TrySave(configured, out _) && File.ReadAllText(prefPath) == invalid, "Do not overwrite unreadable/newer settings");
     }
+    string orphan = prefPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+    string unrelated = Path.Combine(prefDir, "results.csv");
+    File.WriteAllText(orphan, "orphan");
+    File.WriteAllText(unrelated, "user export");
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _) && !File.Exists(prefPath) &&
+        !File.Exists(orphan) && File.Exists(unrelated), "Cleanup preserves user exports");
+    File.Delete(unrelated);
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _) && !Directory.Exists(prefDir),
+        "Cleanup removes empty settings directory");
+    Check(new AppPreferenceStore(prefPath).TryDelete(out _), "Cleanup is idempotent");
 }
 finally
 {

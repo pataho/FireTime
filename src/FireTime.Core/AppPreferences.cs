@@ -82,6 +82,38 @@ public sealed class AppPreferenceStore
         }
     }
 
+    /// <summary>Remove only application-owned preferences and orphaned atomic-write files.</summary>
+    public bool TryDelete(out string? error)
+    {
+        error = null;
+        try
+        {
+            string full = Path.GetFullPath(path);
+            string directory = Path.GetDirectoryName(full)!;
+            if (!Directory.Exists(directory)) return true;
+            if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Refusing to clean a linked settings directory.");
+            File.Delete(full);
+            string prefix = Path.GetFileName(full) + ".";
+            foreach (string file in Directory.EnumerateFiles(directory, prefix + "*.tmp"))
+            {
+                string name = Path.GetFileName(file);
+                if (name.StartsWith(prefix, StringComparison.Ordinal) &&
+                    name.EndsWith(".tmp", StringComparison.Ordinal) &&
+                    Guid.TryParseExact(name[prefix.Length..^4], "N", out _))
+                    File.Delete(file);
+            }
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                Directory.Delete(directory);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
     public bool TrySave(AppPreferences preferences, out string? error)
     {
         error = null;

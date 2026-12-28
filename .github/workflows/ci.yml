@@ -52,3 +52,53 @@ jobs:
           name: FireTime-preview-${{ matrix.os }}
           path: artifacts/FireTime/
           if-no-files-found: error
+
+      - name: Read package version
+        id: version
+        shell: bash
+        run: |
+          version=$(dotnet msbuild src/FireTime.Desktop/FireTime.Desktop.csproj -getProperty:Version)
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          }
+          if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
+          $publish = (Resolve-Path artifacts/FireTime).Path
+          $out = Join-Path $PWD 'artifacts/installers'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          & $iscc "/DAppVersion=$env:APP_VERSION" "/DPublishDir=$publish" "/DOutputDir=$out" packaging/windows/FireTime.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer compilation failed" }
+      - name: Windows install, upgrade and uninstall smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem artifacts/installers/*.exe | Select-Object -First 1).FullName
+          & packaging/windows/smoke-test.ps1 -Installer $installer
+      - name: Build Debian package
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          APP_VERSION: ${{ steps.version.outputs.value }}
+        run: bash packaging/linux/build-deb.sh artifacts/FireTime "$APP_VERSION" artifacts/installers
+      - name: Debian 12 and 13 install and purge smoke tests
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for version in 12 13; do
+            docker run --rm -v "$PWD/artifacts/installers:/packages:ro" \
+              -v "$PWD/packaging/linux/smoke-test.sh:/smoke-test.sh:ro" \
+              "debian:$version-slim" bash /smoke-test.sh
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FireTime-installer-${{ matrix.os }}
+          path: artifacts/installers/
+          if-no-files-found: error
