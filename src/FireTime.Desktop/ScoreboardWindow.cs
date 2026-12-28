@@ -150,7 +150,7 @@ internal sealed class ScoreboardWindow : Window
         if (leftCaption is not null)
             SetDisplayText(leftCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Left) : null) ?? "LEVÝ PROUD");
         if (rightCaption is not null)
-            SetDisplayText(rightCaption, session.ExternalDisplayLabel(AttackSide.Right) ?? "PRAVÝ PROUD");
+            SetDisplayText(rightCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Right) : null) ?? "PRAVÝ PROUD");
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
