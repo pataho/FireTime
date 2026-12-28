@@ -2,7 +2,7 @@
 
 Desktop software for fire sport timing, virtual scoreboards and results integration.
 
-**Status:** early development; no production release yet. First supported hardware: LCD466/4. The physical timer remains authoritative.
+**Status:** early development; no production release yet. First target hardware: LV timing system (casomiry.com), version 4.70 as reported by the owner. The physical timer remains authoritative.
 
 ## Product direction
 - Native-style cross-platform desktop UI (Avalonia / C#, .NET 10).
@@ -24,7 +24,7 @@ The initial protocol library contains pure decoders for verified messages, not a
 
 ## Documentation
 - [Architecture and decisions](docs/architecture.md)
-- [LCD466/4 protocol](docs/protocol/lcd466-4.md)
+- [LV 4.70 protocol](docs/protocol/lcd466-4.md)
 - [Development roadmap](docs/roadmap.md)
 - [Contribution and development rules](AGENTS.md)
 
