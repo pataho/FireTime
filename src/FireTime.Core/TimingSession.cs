@@ -30,6 +30,10 @@ public class TimingSession
     public TargetStatus? Targets { get; private set; }
     public bool? SwitchingTargets { get; private set; }
     public bool? TargetTime { get; private set; }
+    public int? TargetLedCount { get; private set; }
+    public bool? FirstTargetFlashes { get; private set; }
+    public InfoDisplayMode? InfoDisplay { get; private set; }
+    public bool? BottomRowTime { get; private set; }
     public AttemptPhase Phase { get; private set; } = AttemptPhase.Unknown;
     public bool IsSimulation { get; }
     public DeviceConnection Connection { get; private set; }
@@ -86,6 +90,16 @@ public class TimingSession
         Phase == AttemptPhase.Complete && Configuration?.Mode == LaneMode.OneAttack &&
         LeftMilliseconds is int left && RightMilliseconds is int right &&
         (side == AttackSide.Left ? left >= right : side == AttackSide.Right && right >= left);
+
+    /// <summary>Virtual external display label. Physical display behavior is pending validation.</summary>
+    public string? ExternalDisplayLabel(AttackSide side)
+    {
+        if (InfoDisplay is null) return null;
+        if (InfoDisplay == InfoDisplayMode.SideAndOverall && Phase == AttemptPhase.Complete &&
+            firstSide is AttackSide first && first != side && IsResultSide(side))
+            return "C";
+        return side == AttackSide.Left ? "L" : "P";
+    }
 
     /// <summary>Read-only display estimate based on monotonic PC time; never records a result.</summary>
     public TimingSnapshot GetTimingSnapshot()
@@ -146,6 +160,10 @@ public class TimingSession
                 Configuration = config;
                 SwitchingTargets = Lcd466Decoder.DecodeSwitchingTargets(frame.Bytes[2]);
                 TargetTime = Lcd466Decoder.DecodeTargetTime(frame.Bytes[3]);
+                TargetLedCount = Lcd466Decoder.DecodeTargetLedCount(frame.Bytes[4]);
+                FirstTargetFlashes = Lcd466Decoder.DecodeFirstTargetFlashes(frame.Bytes[5]);
+                InfoDisplay = Lcd466Decoder.DecodeInfoDisplay(frame.Bytes[6]);
+                BottomRowTime = Lcd466Decoder.DecodeBottomRowTime(frame.Bytes[7]);
                 Connection = DeviceConnection.Connected;
                 Log(frame.Bytes, "Konfigurace LV 4.70");
             }
@@ -179,6 +197,10 @@ public class TimingSession
         Targets = null;
         SwitchingTargets = null;
         TargetTime = null;
+        TargetLedCount = null;
+        FirstTargetFlashes = null;
+        InfoDisplay = null;
+        BottomRowTime = null;
         Phase = AttemptPhase.Unknown;
     }
 
@@ -225,6 +247,27 @@ public class TimingSession
             {
                 TargetTime = targetTime;
                 description = "Čas na terči";
+            }
+            // The simulation uses delimited setting bytes. Live input accepts these only in a verified configuration burst.
+            else if (IsSimulation && Lcd466Decoder.DecodeTargetLedCount(b) is int leds)
+            {
+                TargetLedCount = leds;
+                description = "Počet LED terče";
+            }
+            else if (IsSimulation && Lcd466Decoder.DecodeFirstTargetFlashes(b) is bool flashes)
+            {
+                FirstTargetFlashes = flashes;
+                description = "První terč bliká";
+            }
+            else if (IsSimulation && Lcd466Decoder.DecodeInfoDisplay(b) is InfoDisplayMode display)
+            {
+                InfoDisplay = display;
+                description = "Info displej";
+            }
+            else if (IsSimulation && Lcd466Decoder.DecodeBottomRowTime(b) is bool bottom)
+            {
+                BottomRowTime = bottom;
+                description = "Čas spodní řádek";
             }
             else if (b == 0xAA)
             {

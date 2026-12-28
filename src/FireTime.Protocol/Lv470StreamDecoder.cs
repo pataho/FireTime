@@ -16,7 +16,10 @@ public sealed class Lv470StreamDecoder
         Lcd466Decoder.TryDecodeConfiguration(bytes[..2], out _) &&
         bytes[2] is 0xA1 or 0xA2 &&
         bytes[3] is 0xAC or 0xAE or 0xF4 or 0xFF &&
-        bytes[4] == 0xAD && bytes[5] == 0xA3 && bytes[6] == 0xA6 && bytes[7] == 0xA9;
+        Lcd466Decoder.DecodeTargetLedCount(bytes[4]).HasValue &&
+        Lcd466Decoder.DecodeFirstTargetFlashes(bytes[5]).HasValue &&
+        Lcd466Decoder.DecodeInfoDisplay(bytes[6]).HasValue &&
+        Lcd466Decoder.DecodeBottomRowTime(bytes[7]).HasValue;
 
     public IReadOnlyList<Lv470Frame> Feed(ReadOnlySpan<byte> bytes)
     {

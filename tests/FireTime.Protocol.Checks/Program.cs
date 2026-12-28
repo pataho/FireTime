@@ -49,4 +49,36 @@ Check(!Lcd466Decoder.TryDecodeTargetStatus(0xCF, out _) &&
     !Lcd466Decoder.TryDecodeTargetStatus(0xE0, out _), "Outside target mask");
 Check(Lcd466Decoder.DecodeSwitchingTargets(0xA1) == false && Lcd466Decoder.DecodeSwitchingTargets(0xA2) == true, "Target polarity");
 Check(Lcd466Decoder.DecodeTargetTime(0xAC) == false && Lcd466Decoder.DecodeTargetTime(0xAE) == true && Lcd466Decoder.DecodeTargetTime(0xFF) == null && Lcd466Decoder.DecodeTargetTime(0xF4) == null, "Target time / unknown");
+Check(Lcd466Decoder.DecodeTargetLedCount(0xAD) == 2 && Lcd466Decoder.DecodeTargetLedCount(0xAF) == 4 &&
+    Lcd466Decoder.DecodeTargetLedCount(0xA3) is null, "Observed target LED count");
+Check(Lcd466Decoder.DecodeFirstTargetFlashes(0xA3) == false && Lcd466Decoder.DecodeFirstTargetFlashes(0xA4) == true &&
+    Lcd466Decoder.DecodeFirstTargetFlashes(0xA5) is null, "Observed first-target flash");
+Check(Lcd466Decoder.DecodeInfoDisplay(0xA6) == InfoDisplayMode.SideAndOverall &&
+    Lcd466Decoder.DecodeInfoDisplay(0xA7) == InfoDisplayMode.SidesOnly &&
+    Lcd466Decoder.DecodeInfoDisplay(0xA8) is null, "Observed external display labels");
+Check(Lcd466Decoder.DecodeBottomRowTime(0xA8) == false && Lcd466Decoder.DecodeBottomRowTime(0xA9) == true &&
+    Lcd466Decoder.DecodeBottomRowTime(0xAA) is null, "Observed external bottom-row time");
+foreach (byte[] observed in new byte[][]
+{
+    [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA9],
+    [0x5A,0x2A,0xA1,0xAE,0xAF,0xA3,0xA6,0xA9],
+    [0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA6,0xA9],
+    [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9],
+    [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA8]
+})
+    for (int split = 0; split <= observed.Length; split++)
+    {
+        var parser = new Lv470StreamDecoder();
+        var frames = parser.Feed(observed.AsSpan(0, split)).Concat(parser.Feed(observed.AsSpan(split))).ToArray();
+        Check(frames.Length == 1 && frames[0].Kind == Lv470FrameKind.Configuration &&
+            frames[0].Bytes.SequenceEqual(observed), "Observed configuration variant at any split");
+    }
+// Cross-combinations are software coverage, not additional hardware captures.
+foreach (byte led in new byte[] { 0xAD, 0xAF })
+foreach (byte flash in new byte[] { 0xA3, 0xA4 })
+foreach (byte info in new byte[] { 0xA6, 0xA7 })
+foreach (byte bottom in new byte[] { 0xA8, 0xA9 })
+    Check(Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xAE,led,flash,info,bottom]), "Valid setting combination");
+Check(!Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xAE,0xAF,0xA6,0xA4,0xA9]),
+    "Reject values in wrong configuration positions");
 Console.WriteLine("All LCD466/4 protocol checks passed.");

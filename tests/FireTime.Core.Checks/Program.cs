@@ -216,6 +216,52 @@ sync.Receive(decoder.Feed([0xAA]));
 Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
 sync.Disconnect("test fault");
 Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
+// Observed menu toggles from LV 4.70 with the external display disconnected.
+var settingsParser = new Lv470StreamDecoder();
+var settingsSession = new TimingSession(false);
+settingsSession.BeginConnection();
+settingsSession.PortOpened();
+byte[] baselineSettings = [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA9];
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.TargetLedCount == 2 && settingsSession.FirstTargetFlashes == false &&
+    settingsSession.InfoDisplay == InfoDisplayMode.SideAndOverall && settingsSession.BottomRowTime == true,
+    "Decode baseline settings");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAF,0xA3,0xA6,0xA9]));
+Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.TargetLedCount == 4, "Accept four LEDs");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.TargetLedCount == 2, "Return to two LEDs");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA6,0xA9]));
+Check(settingsSession.FirstTargetFlashes == true, "Accept flashing first target");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.FirstTargetFlashes == false, "Return to steady first target");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
+Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly,
+    "A7 no longer loses synchronization");
+settingsSession.Receive(settingsParser.Feed([0xAB,0xBA,0x00,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.Phase == AttemptPhase.Complete && settingsSession.History.Count == 1 &&
+    settingsSession.LeftMilliseconds == 2534 && settingsSession.RightMilliseconds == 5055 &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "P", "Observed A7 attack retained and side labels");
+settingsSession.Receive(settingsParser.Feed([0xAA]));
+Check(settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly && settingsSession.History.Count == 1,
+    "Do not synthesize A6 on reset");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+settingsSession.Receive(settingsParser.Feed([0xAB,0xBA,0x00,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.History.Count == 2 && settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "C", "A6 final right-side label");
+settingsSession.Receive(settingsParser.Feed([0xAA,0xAB,0xBA,0x01,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
+Check(settingsSession.ExternalDisplayLabel(AttackSide.Left) == "C" &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Right) == "P", "A6 final left-side label");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA8]));
+Check(settingsSession.BottomRowTime == false && settingsSession.ExternalDisplayLabel(AttackSide.Left) == "L",
+    "Accept bottom-row setting without changing timing semantics");
+settingsSession.Receive(settingsParser.Feed(baselineSettings));
+Check(settingsSession.BottomRowTime == true, "Return to enabled bottom-row time");
+settingsSession.Disconnect();
+Check(settingsSession.TargetLedCount is null && settingsSession.FirstTargetFlashes is null &&
+    settingsSession.InfoDisplay is null && settingsSession.BottomRowTime is null &&
+    settingsSession.ExternalDisplayLabel(AttackSide.Left) is null && settingsSession.History.Count == 3,
+    "Disconnect clears all device settings but keeps history");
 // Local preferences never affect hardware connection state; test storage using a temporary path.
 var prefDir = Path.Combine(Path.GetTempPath(), "firetime-check-" + Guid.NewGuid().ToString("N"));
 var prefPath = Path.Combine(prefDir, "settings.json");
