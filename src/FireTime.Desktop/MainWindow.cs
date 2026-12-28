@@ -13,7 +13,7 @@ namespace FireTime.Desktop;
 
 internal sealed partial class MainWindow : Window
 {
-    private readonly TimingSession liveSession = new(false);
+    private readonly TimingSession liveSession;
     private readonly DemoSession demoSession = new();
     private TimingSession session;
     private readonly AppPreferenceStore preferenceStore = new();
@@ -47,14 +47,25 @@ internal sealed partial class MainWindow : Window
         palette = new Palette(light);
         if (Application.Current is { } app)
             app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
+        var restoredHistory = historyStore.Load(out historyError);
+        liveSession = new TimingSession(false, restoredHistory: restoredHistory);
+        savedCount = restoredHistory.Count;
+        liveSession.Changed += PersistHistory;
         session = liveSession;
         Title = "FireTime — LV 4.70";
         Icon = Branding.CreateWindowIcon();
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         mainPlacement = new WindowPlacementTracker(this, preferences.MainWindow);
-        Closing += (_, _) =>
+        Closing += (_, e) =>
         {
+            PersistHistory();
+            if (UnsavedResults && !allowUnsavedClose)
+            {
+                e.Cancel = true;
+                _ = ConfirmUnsavedCloseAsync();
+                return;
+            }
             preferences = preferences with { MainWindow = mainPlacement.Snapshot() ?? preferences.MainWindow };
             SavePreferences();
         };
@@ -124,6 +135,8 @@ internal sealed partial class MainWindow : Window
             "LV 4.70  •  " + ConnectionLabel(session), session.IsSimulation ? palette.Warning :
             session.Connection == DeviceConnection.Connected ? palette.Good : palette.Warning, 13, true));
         stack.Children.Add(header);
+        if (historyError is not null)
+            stack.Children.Add(Card(palette, Text("Výsledky nelze načíst nebo uložit. Nové výsledky exportuj do CSV; existující soubor nebude přepsán, pokud se jej nepodařilo načíst.", palette.Warning)));
         switch (page)
         {
             case "Výsledky": Results(stack); break;
@@ -307,7 +320,9 @@ internal sealed partial class MainWindow : Window
 
     private void Results(StackPanel stack)
     {
-        stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Historie pokusů z časomíry v této relaci. Po zavření aplikace se neukládá.", palette.Muted));
+        stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Dokončené pokusy z časomíry se automaticky ukládají do historie.", palette.Muted));
+        if (!session.IsSimulation && UnsavedResults)
+            stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true));
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
             SessionExports.ResultsCsv(session.History, session.IsSimulation), "csv",
             $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",

@@ -36,7 +36,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | ⏱️ Preparation countdown, live elapsed time and captured results | Preview & hardware alpha |
 | 🖥️ Independent LP, PP and combined fullscreen scoreboards | Preview & hardware alpha |
 | 🎨 Responsive desktop UI, light and dark themes | Preview & hardware alpha |
-| 📋 Session result history and decisive time highlighting | Preview & hardware alpha |
+| 📋 Durable live result history and decisive time highlighting | Preview & hardware alpha |
 | 🔌 Serial port selection and automatic configuration synchronization | Hardware alpha |
 | 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
@@ -94,7 +94,7 @@ The first supported hardware in the alpha is the **LV timing system, version 4.7
 On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
 > [!NOTE]
-> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. History currently lives in memory. Additional lane modes, reconnect behavior and full hardware/desktop acceptance are still under development.
+> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. Completed live history is saved locally in `results.json` after each attempt and restored at launch. Simulated history remains in memory. Additional lane modes, reconnect behavior and full hardware/desktop acceptance are still under development.
 
 ## 🧩 Architecture
 

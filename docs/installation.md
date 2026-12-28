@@ -8,7 +8,7 @@ Download and extract the Windows installer artifact from a successful GitHub Act
 
 Close FireTime before installing a newer version. Install over the existing installation; do **not** uninstall first if you want to keep preferences. The installer uses a stable product ID.
 
-To completely uninstall, close FireTime and select FireTime in **Settings → Apps → Installed apps → Uninstall**. This removes the installed application, shortcuts, uninstall registration, `%LOCALAPPDATA%\FireTime\settings.json` and orphaned preference-write temporary files, then removes the settings directory if empty. Other files (including manually saved exports) are not deleted.
+To completely uninstall, close FireTime and select FireTime in **Settings → Apps → Installed apps → Uninstall**. This removes the installed application, shortcuts, uninstall registration, `%LOCALAPPDATA%\FireTime\settings.json` and orphaned preference-write temporary files, then removes the settings directory if empty. Other files (including manually saved exports and the live `results.json` archive) are not deleted.
 
 ## Debian and Ubuntu (amd64)
 
@@ -40,7 +40,7 @@ firetime --purge-settings
 sudo apt purge firetime
 ```
 
-The cleanup command resolves exactly the same per-user configuration path as the application (normally `~/.config/FireTime/settings.json`, respecting XDG_CONFIG_HOME). It deletes only the settings file and orphaned atomic-write files, then removes the directory if empty. It refuses cleanup while another FireTime instance is detected. Exported files are not removed.
+The cleanup command resolves exactly the same per-user configuration path as the application (normally `~/.config/FireTime/settings.json`, respecting XDG_CONFIG_HOME). It deletes only the settings file and orphaned atomic-write files, then removes the directory if empty. It refuses cleanup while another FireTime instance is detected. Exported files and the live `results.json` archive are not removed.
 
 Plain apt remove/purge removes the package, launcher and desktop integration, but deliberately does not walk users' homes. On a shared machine each user is responsible for their own preferences; the helper cannot erase another user's data or a different XDG profile. No system-wide configuration is currently created.
 

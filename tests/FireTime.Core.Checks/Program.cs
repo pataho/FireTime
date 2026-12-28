@@ -291,6 +291,29 @@ unplugged.BeginConnection();
 unplugged.PortOpened();
 unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
 Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
+var historyDir = Path.Combine(Path.GetTempPath(), "firetime-history-" + Guid.NewGuid().ToString("N"));
+var historyPath = Path.Combine(historyDir, "results.json");
+try
+{
+    var archive = new AttemptHistoryStore(historyPath);
+    Check(archive.Load(out var archiveError).Count == 0 && archiveError is null, "Missing archive starts empty");
+    Check(archive.TrySave([exported], out _), "Save completed attempt");
+    var loaded = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && loaded.SequenceEqual([exported]), "Durable results round trip");
+    var restored = new TimingSession(false, restoredHistory: loaded);
+    Check(restored.History.Count == 1 && restored.AttemptNumber == 7 && restored.Phase == AttemptPhase.Unknown, "Restore history without live state");
+    restored.BeginConnection();
+    restored.PortOpened();
+    restored.Receive(new Lv470StreamDecoder().Feed(capture));
+    Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
+    Check(archive.TrySave(restored.History, out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    File.WriteAllText(historyPath, "{broken");
+    var brokenArchive = new AttemptHistoryStore(historyPath);
+    Check(brokenArchive.Load(out archiveError).Count == 0 && archiveError is not null &&
+        !brokenArchive.TrySave([exported], out _) && File.ReadAllText(historyPath) == "{broken", "Do not overwrite corrupt archive");
+    Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
+}
+finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
 Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
 
 sealed class ManualClock : TimeProvider

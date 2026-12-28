@@ -18,7 +18,7 @@
 
 ## 0.3 — results and displays
 - Additional display configuration, explicit monitor selection and persisted layout.
-- Attempt history and durable storage/export, verified additional modes as tests permit.
+- Durable live attempt history and CSV export (implemented in hardware alpha); verified additional modes as tests permit.
 - Integration design and local event API only after explicit security decisions.
 
 ## 0.4 — distribution

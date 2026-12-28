@@ -39,11 +39,19 @@ public class TimingSession
     private AttackSide? firstSide;
     public event Action? Changed;
 
-    public TimingSession(bool simulation, TimeProvider? clock = null)
+    public TimingSession(bool simulation, TimeProvider? clock = null, IReadOnlyList<CompletedAttempt>? restoredHistory = null)
     {
         this.clock = clock ?? TimeProvider.System;
         IsSimulation = simulation;
-        if (!simulation) return;
+        if (!simulation)
+        {
+            if (restoredHistory is not null)
+            {
+                history.AddRange(restoredHistory);
+                AttemptNumber = history.Count == 0 ? 0 : history.Max(a => a.Number);
+            }
+            return;
+        }
         Apply([0x5A, 0x3A]);
         Apply([0xA1]);
         Apply([0xAE]);

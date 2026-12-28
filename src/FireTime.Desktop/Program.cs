@@ -28,6 +28,12 @@ internal static class Program
             }
             return 0;
         }
+        // A second process could overwrite a live history snapshot from the first.
+        if (!firstInstance)
+        {
+            Console.Error.WriteLine("FireTime is already running.");
+            return 1;
+        }
         return AppBuilder.Configure<FireTimeApp>().UsePlatformDetect().LogToTrace()
             .StartWithClassicDesktopLifetime(args);
     }
