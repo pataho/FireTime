@@ -8,6 +8,7 @@
 - Decode both physical lanes in one-attack mode (IDs 00–05): track first side and selected lane, assign final time to the opposite side, and show lane in dashboard/history.
 - Malformed or inconsistent results no longer clear valid device configuration or disconnect the session.
 - Show all four target states grouped by physical lane; decode the D0–DF error mask and name failed targets in diagnostics.
+- Persist local port/version, theme, diagnostics and normal window geometry (last display placement per kind); never auto-connect or auto-open scoreboards.
 - Hardware acceptance remains pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

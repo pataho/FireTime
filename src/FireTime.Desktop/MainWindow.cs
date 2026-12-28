@@ -16,6 +16,10 @@ internal sealed class MainWindow : Window
     private readonly TimingSession liveSession = new(false);
     private readonly DemoSession demoSession = new();
     private TimingSession session;
+    private readonly AppPreferenceStore preferenceStore = new();
+    private AppPreferences preferences;
+    private string? preferenceError;
+    private readonly WindowPlacementTracker mainPlacement;
     private string[] ports = [];
     private string? selectedPort, portListError;
     private bool listingPorts, stopping, closing;
@@ -37,11 +41,23 @@ internal sealed class MainWindow : Window
 
     public MainWindow()
     {
+        preferences = preferenceStore.Load(out preferenceError);
+        light = preferences.LightTheme;
+        debug = preferences.DiagnosticsEnabled;
+        palette = new Palette(light);
+        if (Application.Current is { } app)
+            app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
         session = liveSession;
         Title = "FireTime — LV 4.70";
         Icon = Branding.CreateWindowIcon();
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        mainPlacement = new WindowPlacementTracker(this, preferences.MainWindow);
+        Closing += (_, _) =>
+        {
+            preferences = preferences with { MainWindow = mainPlacement.Snapshot() ?? preferences.MainWindow };
+            SavePreferences();
+        };
         ticker.Tick += (_, _) => Tick();
         session.Changed += Refresh;
         SizeChanged += (_, _) =>
@@ -328,6 +344,16 @@ internal sealed class MainWindow : Window
     private void OpenDisplay(DisplayKind kind)
     {
         var display = new ScoreboardWindow(session, kind);
+        preferences.DisplayWindows.TryGetValue(kind.ToString(), out var saved);
+        var placement = new WindowPlacementTracker(display, saved);
+        display.Closing += (_, _) =>
+        {
+            if (placement.Snapshot() is { } snapshot)
+            {
+                preferences.DisplayWindows[kind.ToString()] = snapshot;
+                SavePreferences();
+            }
+        };
         displays.Add(display);
         display.Closed += (_, _) => { displays.Remove(display); if (page == "Displeje") Refresh(); };
         display.Show();
@@ -349,7 +375,7 @@ internal sealed class MainWindow : Window
         if (!session.IsSimulation)
         {
             connection.Children.Add(Text(ConnectionHint(session), palette.Muted));
-            var version = new ComboBox { ItemsSource = new[] { "LV 4.70" }, SelectedIndex = 0, IsEnabled = !ListenerActive };
+            var version = new ComboBox { ItemsSource = new[] { AppPreferences.SupportedTimerVersion }, SelectedItem = preferences.TimerVersion, IsEnabled = !ListenerActive };
             connection.Children.Add(Text("Verze časomíry", palette.Text, 14, true));
             connection.Children.Add(version);
             var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = "Vyber sériový port", MinWidth = 200, IsEnabled = !ListenerActive };
@@ -361,6 +387,11 @@ internal sealed class MainWindow : Window
             portChoice.SelectionChanged += (_, _) =>
             {
                 selectedPort = portChoice.SelectedItem as string;
+                if (selectedPort is not null)
+                {
+                    preferences = preferences with { PreferredPort = selectedPort };
+                    SavePreferences();
+                }
                 connect.IsEnabled = !ListenerActive && selectedPort is not null;
             };
             var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync());
@@ -372,6 +403,8 @@ internal sealed class MainWindow : Window
             AddWrapped(buttons, stop);
             connection.Children.Add(buttons);
             if (ports.Length == 0 && !listingPorts) connection.Children.Add(Text("Nebyl nalezen žádný sériový port.", palette.Warning));
+            if (!listingPorts && selectedPort is null && preferences.PreferredPort is { } preferred)
+                connection.Children.Add(Text($"Uložený port {preferred} není dostupný.", palette.Warning));
             if (portListError is not null) connection.Children.Add(Text(portListError, palette.Error));
             if (session.ConnectionError is not null) connection.Children.Add(Text(session.ConnectionError, palette.Error));
         }
@@ -391,6 +424,8 @@ internal sealed class MainWindow : Window
         appearance.Children.Add(Button(light ? "Přepnout na tmavý režim" : "Přepnout na světlý režim", () =>
         {
             light = !light;
+            preferences = preferences with { LightTheme = light };
+            SavePreferences();
             palette = new Palette(light);
             if (Application.Current is { } app)
                 app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
@@ -399,8 +434,12 @@ internal sealed class MainWindow : Window
         appearance.Children.Add(Button(debug ? "Vypnout diagnostiku" : "Zapnout diagnostiku", () =>
         {
             debug = !debug;
+            preferences = preferences with { DiagnosticsEnabled = debug };
+            SavePreferences();
             BuildShell();
         }));
+        if (preferenceError is not null)
+            appearance.Children.Add(Text("Nastavení aplikace nelze načíst nebo uložit: " + preferenceError, palette.Warning));
         stack.Children.Add(Card(palette, appearance));
     }
 
@@ -423,7 +462,8 @@ internal sealed class MainWindow : Window
         try
         {
             ports = await Task.Run(Lv470SerialListener.ListPorts);
-            if (selectedPort is not null && !ports.Contains(selectedPort, StringComparer.OrdinalIgnoreCase)) selectedPort = null;
+            var portComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            selectedPort = ports.FirstOrDefault(port => string.Equals(port, preferences.PreferredPort, portComparison));
             portListError = null;
         }
         catch (Exception ex) { portListError = "Nelze načíst porty: " + ex.Message; }
@@ -432,6 +472,11 @@ internal sealed class MainWindow : Window
             listingPorts = false;
             if (!closing && page == "Nastavení") Refresh();
         }
+    }
+
+    private void SavePreferences()
+    {
+        preferenceError = preferenceStore.TrySave(preferences, out var error) ? null : error;
     }
 
     private void StartListening()

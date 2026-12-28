@@ -18,7 +18,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 - Enable diagnostics, verify HEX including 5A3A and BA frames; disable it and verify navigation is hidden.
 - Resize at 720, 1040, and 1920 logical pixels; test 100%, 150%, 200% DPI, 4K native resolution. Check keyboard navigation and Czech text.
 - Switch light/dark theme; open LP, PP and combined scoreboards on different monitors; check all update together and scale, F11/Escape return to previous size, main close closes displays.
-- Close and reopen: no persistent demo history or preferences are expected yet.
+- Close and reopen: selected serial port, device version, light/dark theme, diagnostic visibility and main window bounds are restored. An unavailable saved port is remembered but not selected until found; no automatic serial connection. Open each display kind manually and verify the last position/size is restored. Disconnect an external monitor and confirm restored windows remain on a present screen. Fullscreen is not restored automatically; results/history remain in memory. A malformed settings file must not crash or be overwritten.
 
 ## Hardware acceptance — pending
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
@@ -28,7 +28,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 - Switch to simulation only after disconnect; ensure results and settings are isolated between sources. Test Debian serial permissions and device discovery.
 
 ## Known limitations
-No automatic reconnect, heartbeat or confirmed compatibility outside the observed startup pattern, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
+No automatic reconnect, heartbeat or confirmed compatibility outside the observed startup pattern, multi-lane result mapping, official results, device settings writes, durable results, explicit monitor selection or installer. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
 
 ## CI checkout troubleshooting
 
