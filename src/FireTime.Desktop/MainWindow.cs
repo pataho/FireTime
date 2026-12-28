@@ -332,7 +332,7 @@ internal sealed partial class MainWindow : Window
                 if (preferences.PreferredPort is { } preferred && !ListenerActive &&
                     session.Connection is DeviceConnection.Disconnected or DeviceConnection.Faulted)
                 {
-                    var quickConnect = Button($"Začít poslouchat ({preferred})", () => _ = StartPreferredPortAsync(), true);
+                    var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true);
                     quickConnect.IsEnabled = !listingPorts;
                     AddWrapped(connectionActions, quickConnect);
                 }
