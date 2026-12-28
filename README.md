@@ -1,6 +1,10 @@
 <div align="center">
-  <img src="src/FireTime.Desktop/Assets/firetime.png" alt="FireTime — stopwatch and flame" width="144" height="144">
-  <h1>FireTime</h1>
+  <h1>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="src/FireTime.Desktop/Assets/firetime-wordmark-dark.png">
+      <img src="src/FireTime.Desktop/Assets/firetime-wordmark-light.png" alt="FireTime" width="460">
+    </picture>
+  </h1>
   <p><strong>Fire sport timing, live scoreboards &amp; results integration.</strong></p>
   <p>
     <a href="https://github.com/pataho/FireTime/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/pataho/FireTime/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -123,6 +127,7 @@ GitHub Actions runs build and regression checks on Windows and Linux.
 | [Roadmap](docs/roadmap.md) | Development priorities |
 | [Changelog](CHANGELOG.md) | Version history |
 | [Development guidelines](AGENTS.md) | Repository conventions |
+| [Brand assets](docs/branding.md) | FireTime logo, app icon and wordmarks |
 
 ## 🗺️ What's next?
 
