@@ -5,6 +5,7 @@
 - Passive LV 4.70 serial connection with port selection and configuration-based synchronization.
 - Separate live and simulated sessions; serial framing and countdown expiration regression checks.
 - Match the physical preparation display (configured duration minus one second).
+- Highlight the dashboard preparation card in yellow below 30 seconds until the timer ends or resets preparation.
 - Decode both physical lanes in one-attack mode (IDs 00–05): track first side and selected lane, assign final time to the opposite side, and show lane in dashboard/history.
 - Malformed or inconsistent results no longer clear valid device configuration or disconnect the session.
 - Show all four target states grouped by physical lane; decode the D0–DF error mask and name failed targets in diagnostics.

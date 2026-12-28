@@ -11,7 +11,10 @@ public sealed record CompletedAttempt(int Number, int Lane, int LeftMilliseconds
 }
 
 /// <summary>PC-derived timing estimates, separate from the captured result fields.</summary>
-public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, int? ElapsedMilliseconds, bool StartHighlight);
+public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, int? ElapsedMilliseconds, bool StartHighlight)
+{
+    public bool PreparationEndingSoon => PreparationRemainingSeconds is >= 0 and < 30;
+}
 
 /// <summary>UI-thread-owned session; device input and simulation are explicitly separated.</summary>
 public class TimingSession

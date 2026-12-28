@@ -23,6 +23,9 @@ internal sealed class Palette(bool light)
     public IBrush ResultBorder { get; } = Brush(light ? "#21854C" : "#69DE9B");
     public IBrush ResultText { get; } = Brush(light ? "#104528" : "#F2FFF6");
     public IBrush Warning { get; } = Brush(light ? "#8F5408" : "#FFCE78");
+    public IBrush WarningBackground { get; } = Brush(light ? "#FFE3A5" : "#FFCE78");
+    public IBrush WarningBorder { get; } = Brush(light ? "#AB700D" : "#E4A536");
+    public IBrush WarningText { get; } = Brush("#30200A");
     public IBrush Error { get; } = Brush(light ? "#BA2937" : "#FF8D99");
 }
 

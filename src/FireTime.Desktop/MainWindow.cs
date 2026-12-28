@@ -41,8 +41,8 @@ internal sealed partial class MainWindow : Window
     private bool replayActive;
     private long preparationStarted;
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
-    private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus;
-    private Border? historyWarning;
+    private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
+    private Border? historyWarning, stateCard;
     private bool copyRefreshPending;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
@@ -234,7 +234,8 @@ internal sealed partial class MainWindow : Window
         state.Children.Add(phaseLabel);
         preparationLabel = CopyText("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
-        state.Children.Add(CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
+        stateSummaryLabel = CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
+        state.Children.Add(stateSummaryLabel);
         if (!session.IsSimulation)
         {
             if (session.Connection != DeviceConnection.Connected)
@@ -245,7 +246,8 @@ internal sealed partial class MainWindow : Window
             lastReceivedLabel = CopyText("", palette.Muted);
             state.Children.Add(lastReceivedLabel);
         }
-        stack.Children.Add(Card(palette, state));
+        stateCard = Card(palette, state);
+        stack.Children.Add(stateCard);
         if (session.Configuration is { Mode: not LaneMode.OneAttack })
         {
             leftCard = rightCard = null;
@@ -332,8 +334,19 @@ internal sealed partial class MainWindow : Window
             lastReceivedLabel.IsVisible = session.LastReceivedAt.HasValue;
             SetDisplayText(lastReceivedLabel, session.LastReceivedAt is { } received ? $"Poslední data: {received:HH:mm:ss}" : "");
         }
-        phaseLabel.Foreground = timing.StartHighlight ? palette.Warning
+        bool preparationWarning = session.Phase == AttemptPhase.Preparation && timing.PreparationEndingSoon;
+        if (stateCard is not null)
+        {
+            stateCard.Background = preparationWarning ? palette.WarningBackground : palette.Surface;
+            stateCard.BorderBrush = preparationWarning ? palette.WarningBorder : palette.Border;
+        }
+        phaseLabel.Foreground = preparationWarning ? palette.WarningText : timing.StartHighlight ? palette.Warning
             : session.Phase == AttemptPhase.Complete ? palette.Good : session.Phase == AttemptPhase.DataError ? palette.Error : palette.Accent;
+        preparationLabel.Foreground = preparationWarning ? palette.WarningText : palette.Warning;
+        if (stateSummaryLabel is not null)
+            stateSummaryLabel.Foreground = preparationWarning ? palette.WarningText : palette.Muted;
+        if (lastReceivedLabel is not null)
+            lastReceivedLabel.Foreground = preparationWarning ? palette.WarningText : palette.Muted;
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         SetDisplayText(preparationLabel, timing.PreparationRemainingSeconds is int seconds
             ? Countdown(seconds) : "Čas přípravy neznámý");
