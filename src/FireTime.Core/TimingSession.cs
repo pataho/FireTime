@@ -156,7 +156,13 @@ public class TimingSession
         foreach (var frame in frames)
         {
             LastReceivedAt = clock.GetLocalNow();
-            if (frame.Kind is Lv470FrameKind.Unknown or Lv470FrameKind.Invalid or Lv470FrameKind.InvalidResult)
+            // Before synchronization, a valid observed time frame is recognizable
+            // without assigning its result to a lane or accepting it into history.
+            bool recognizableTimeBeforeSync = Connection == DeviceConnection.WaitingForConfiguration &&
+                frame.Kind == Lv470FrameKind.Unknown &&
+                Lcd466Decoder.TryDecodeOneAttackResult(frame.Bytes, LaneMode.OneAttack, out _);
+            if (!recognizableTimeBeforeSync &&
+                frame.Kind is (Lv470FrameKind.Unknown or Lv470FrameKind.Invalid or Lv470FrameKind.InvalidResult))
                 UnknownCommunicationHex = Convert.ToHexString(frame.Bytes);
             if (frame.Kind == Lv470FrameKind.Configuration && Lv470StreamDecoder.IsConfiguration(frame.Bytes))
             {
