@@ -270,6 +270,13 @@ var resultCsv = SessionExports.ResultsCsv([exported], false);
 Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
 Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
+var diagnosticText = SessionExports.DiagnosticsText([
+    new(DateTimeOffset.UnixEpoch, "Konfigurace LV 4.70", "5A3A"),
+    new(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "")
+], false);
+Check(diagnosticText.Contains("5A3A  Konfigurace LV 4.70") && diagnosticText.Contains("pouze příjem"), "Diagnostic export preserves HEX and source");
+Check(diagnosticText.Contains("Chyba sériového portu") && !diagnosticText.Contains("/private/test"), "Diagnostic export omits OS error details");
+Check(SessionExports.DiagnosticsText([], true).Contains("simulace"), "Diagnostic simulation source");
 Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
 
 sealed class ManualClock : TimeProvider

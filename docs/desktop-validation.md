@@ -16,7 +16,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 - Export completed results to CSV; open in a Czech spreadsheet and check exact millisecond values, lane, ISO timestamp and live/simulation source. Cancel and test a write failure; verify no change to history.
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
 - Show target errors on both lanes and restore all four targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
-- Enable diagnostics, verify HEX including 5A3A and BA frames; disable it and verify navigation is hidden.
+- Enable diagnostics, verify HEX including 5A3A and BA frames; export TXT, compare chronological HEX and full timestamps, verify OS exception paths are excluded, then disable diagnostics and verify navigation is hidden.
 - Resize at 720, 1040, and 1920 logical pixels; test 100%, 150%, 200% DPI, 4K native resolution. Check keyboard navigation and Czech text.
 - Switch light/dark theme; open LP, PP and combined scoreboards on different monitors; check all update together and scale, F11/Escape return to previous size, main close closes displays.
 - Close and reopen: selected serial port, device version, light/dark theme, diagnostic visibility and main window bounds are restored. An unavailable saved port is remembered but not selected until found; no automatic serial connection. Open each display kind manually and verify the last position/size is restored. Disconnect an external monitor and confirm restored windows remain on a present screen. Fullscreen is not restored automatically; results/history remain in memory. A malformed settings file must not crash or be overwritten.

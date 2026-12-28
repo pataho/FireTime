@@ -532,6 +532,14 @@ internal sealed partial class MainWindow : Window
     private void Diagnostics(StackPanel stack)
     {
         stack.Children.Add(Text(session.IsSimulation ? "Technický protokol simulace (nejvýše 500)." : "Technický protokol přijatých zpráv (nejvýše 500). Pouze příjem.", palette.Muted));
+        var export = Button("Exportovat diagnostiku", () => _ = SaveExportAsync(
+            SessionExports.DiagnosticsText(session.Events, session.IsSimulation), "txt",
+            $"FireTime-diagnostika-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
+            "Diagnostika TXT", "Diagnostika"), true);
+        export.IsEnabled = session.Events.Count > 0 && !exporting;
+        stack.Children.Add(export);
+        stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
+        ExportStatus(stack, "Diagnostika");
         foreach (var entry in session.Events.Reverse())
         {
             var row = Stack(3);

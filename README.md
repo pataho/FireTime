@@ -40,7 +40,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🔌 Serial port selection and automatic configuration synchronization | Hardware alpha |
 | 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
-| 🛠️ Opt-in diagnostics with received HEX traffic | Preview & hardware alpha |
+| 🛠️ Opt-in diagnostics with received HEX traffic and TXT export | Preview & hardware alpha |
 
 The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
@@ -133,7 +133,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 ## 🗺️ What's next?
 
 - Validate persisted connection preferences, appearance and window placement on real multi-monitor setups.
-- Improve hardware fault handling, diagnostic export.
+- Improve hardware fault handling.
 - Verify and implement additional timing modes.
 - Validate native Windows, Debian and Ubuntu installers on physical desktops.
 - Prepare integrations with other competition systems.
