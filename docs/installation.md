@@ -1,10 +1,14 @@
 # Installation and complete removal
 
-The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Packages are CI artifacts until a release is explicitly approved. They are currently unsigned; Windows SmartScreen may warn.
+The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The current version is v0.2.0-alpha.2. They are currently unsigned; Windows SmartScreen may warn.
+
+## Verify downloads
+
+Compare downloaded files against the release's `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux. Checksums detect corruption; they do not replace release signing.
 
 ## Windows
 
-Download and extract the Windows installer artifact from a successful GitHub Actions run. Run FireTime-<version>-win-x64-setup.exe. Installation is per Windows user, defaults to `%LOCALAPPDATA%\Programs\FireTime`, and does not require administrator privileges. The Start menu entry and optional desktop shortcut use FireTime's icon.
+Download the Windows installer from the release page. Run FireTime-<version>-win-x64-setup.exe. Installation is per Windows user, defaults to `%LOCALAPPDATA%\Programs\FireTime`, and does not require administrator privileges. The Start menu entry and optional desktop shortcut use FireTime's icon.
 
 Close FireTime before installing a newer version. Install over the existing installation; do **not** uninstall first if you want to keep preferences. The installer uses a stable product ID.
 
@@ -14,10 +18,10 @@ To completely uninstall, close FireTime and select FireTime in **Settings → Ap
 
 The same `.deb` targets Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04 LTS. The package declares alternative ICU and OpenSSL dependencies so APT selects the versions available in the distribution. No separate Ubuntu build is required.
 
-Install the package from the Linux installer artifact:
+Download the `.deb` from the release page and install it:
 
 ```bash
-sudo apt install ./FireTime-0.2.0-alpha.1-linux-amd64.deb
+sudo apt install ./FireTime-0.2.0-alpha.2-linux-amd64.deb
 ```
 
 APT resolves desktop and native .NET dependencies. Launch FireTime from the application menu or run `firetime`. Serial permissions may require membership in the dialout group; the package does not change account permissions. Install a newer .deb with APT to upgrade without losing preferences.
