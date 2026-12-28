@@ -154,7 +154,7 @@ internal sealed partial class MainWindow : Window
         "Přehled" => (session.Connection, session.Configuration, session.Targets,
             session.AttemptNumber, session.ActiveLane, replayActive, historyError),
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
-            session.TargetTime, session.TargetLedCount, session.FirstTargetFlashes, session.InfoDisplay, session.BottomRowTime,
+            session.TargetTime, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
         "Displeje" => (session.Connection, historyError),
         "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
@@ -774,7 +774,7 @@ internal sealed partial class MainWindow : Window
         device.Children.Add(CopyText($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
         device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
         device.Children.Add(CopyText($"Počet LED terče: {session.TargetLedCount?.ToString() ?? "Neznámé"}", palette.Text));
-        device.Children.Add(CopyText($"První terč bliká: {YesNo(session.FirstTargetFlashes)}", palette.Text));
+        device.Children.Add(CopyText($"Čas konec bliká: {YesNo(session.FinalTimeFlashes)}", palette.Text));
         device.Children.Add(CopyText($"Info displej: {session.InfoDisplay switch { InfoDisplayMode.SideAndOverall => "Označení L/P, C", InfoDisplayMode.SidesOnly => "Označení L, P", _ => "Neznámé" }}", palette.Text));
         device.Children.Add(CopyText($"Čas spodní řádek: {YesNo(session.BottomRowTime)}", palette.Text));
         stack.Children.Add(Card(palette, device));

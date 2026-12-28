@@ -70,7 +70,7 @@ public static class Lcd466Decoder
     public static bool? DecodeSwitchingTargets(byte b) => b switch { 0xA1 => false, 0xA2 => true, _ => null };
     public static bool? DecodeTargetTime(byte b) => b switch { 0xAC => false, 0xAE => true, _ => null };
     public static int? DecodeTargetLedCount(byte b) => b switch { 0xAD => 2, 0xAF => 4, _ => null };
-    public static bool? DecodeFirstTargetFlashes(byte b) => b switch { 0xA3 => false, 0xA4 => true, _ => null };
+    public static bool? DecodeFinalTimeFlashes(byte b) => b switch { 0xA3 => false, 0xA4 => true, _ => null };
     public static InfoDisplayMode? DecodeInfoDisplay(byte b) => b switch
     {
         0xA6 => InfoDisplayMode.SideAndOverall, 0xA7 => InfoDisplayMode.SidesOnly, _ => null

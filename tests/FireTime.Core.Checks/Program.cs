@@ -227,7 +227,7 @@ settingsSession.BeginConnection();
 settingsSession.PortOpened();
 byte[] baselineSettings = [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA9];
 settingsSession.Receive(settingsParser.Feed(baselineSettings));
-Check(settingsSession.TargetLedCount == 2 && settingsSession.FirstTargetFlashes == false &&
+Check(settingsSession.TargetLedCount == 2 && settingsSession.FinalTimeFlashes == false &&
     settingsSession.InfoDisplay == InfoDisplayMode.SideAndOverall && settingsSession.BottomRowTime == true,
     "Decode baseline settings");
 settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAF,0xA3,0xA6,0xA9]));
@@ -235,12 +235,21 @@ Check(settingsSession.Connection == DeviceConnection.Connected && settingsSessio
 settingsSession.Receive(settingsParser.Feed(baselineSettings));
 Check(settingsSession.TargetLedCount == 2, "Return to two LEDs");
 settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA6,0xA9]));
-Check(settingsSession.FirstTargetFlashes == true, "Accept flashing first target");
+Check(settingsSession.FinalTimeFlashes == true, "Accept flashing final time");
 settingsSession.Receive(settingsParser.Feed(baselineSettings));
-Check(settingsSession.FirstTargetFlashes == false, "Return to steady first target");
+Check(settingsSession.FinalTimeFlashes == false, "Return to steady final time");
 settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
 Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly,
     "A7 no longer loses synchronization");
+// Repeated owner captures from the menu "Čas konec bliká" on LV 4.70.
+Check(settingsSession.FinalTimeFlashes == false, "A3 means final-time flashing disabled");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA7,0xA9]));
+Check(settingsSession.Connection == DeviceConnection.Connected && settingsSession.FinalTimeFlashes == true &&
+    settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly && settingsSession.BottomRowTime == true,
+    "A4 means final-time flashing enabled, other settings retained");
+settingsSession.Receive(settingsParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
+Check(settingsSession.FinalTimeFlashes == false && settingsSession.InfoDisplay == InfoDisplayMode.SidesOnly,
+    "Return to A3 without changing display labels");
 settingsSession.Receive(settingsParser.Feed([0xAB,0xBA,0x00,0x00,0x25,0x34,0xBA,0x02,0x00,0x50,0x55]));
 Check(settingsSession.Phase == AttemptPhase.Complete && settingsSession.History.Count == 1 &&
     settingsSession.LeftMilliseconds == 2534 && settingsSession.RightMilliseconds == 5055 &&
@@ -262,7 +271,7 @@ Check(settingsSession.BottomRowTime == false && settingsSession.ExternalDisplayL
 settingsSession.Receive(settingsParser.Feed(baselineSettings));
 Check(settingsSession.BottomRowTime == true, "Return to enabled bottom-row time");
 settingsSession.Disconnect();
-Check(settingsSession.TargetLedCount is null && settingsSession.FirstTargetFlashes is null &&
+Check(settingsSession.TargetLedCount is null && settingsSession.FinalTimeFlashes is null &&
     settingsSession.InfoDisplay is null && settingsSession.BottomRowTime is null &&
     settingsSession.ExternalDisplayLabel(AttackSide.Left) is null && settingsSession.History.Count == 3,
     "Disconnect clears all device settings but keeps history");
