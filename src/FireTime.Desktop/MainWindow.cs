@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
@@ -431,11 +432,19 @@ internal sealed partial class MainWindow : Window
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in session.History.Reverse())
         {
-            var row = Stack(6);
-            row.Children.Add(CopyText($"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
-            row.Children.Add(CopyText($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Text, 20, true));
-            row.Children.Add(CopyText($"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", palette.Good, 18, true));
-            stack.Children.Add(Card(palette, row));
+            // One text selection per attempt, including the green final result.
+            // Use one font size so Avalonia's selection foreground does not alter layout.
+            var result = CopyText("", palette.Text, 18, true);
+            result.LineSpacing = 6;
+            result.Inlines = new InlineCollection
+            {
+                new Run { Text = $"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}" },
+                new LineBreak(),
+                new Run { Text = $"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s" },
+                new LineBreak(),
+                new Run { Text = $"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", Foreground = palette.Good }
+            };
+            stack.Children.Add(Card(palette, result));
         }
     }
 
