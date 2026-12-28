@@ -1,7 +1,7 @@
 # Architecture and decisions
 
 ## Product scope
-FireTime complements a physical timer rather than replacing its measurement. Start/reset/finish events originate from hardware. The first release is a timing companion, not a complete competition administration system.
+FireTime complements a physical timer rather than replacing its measurement. Start/reset/finish events originate from hardware. The first release is a timing companion, not a complete competition administration system. The first target device is LV (casomiry.com), version 4.70 as reported by the owner. Earlier LCD466/4 naming was based on the original product reference; do not infer cross-version compatibility. Keep the driver version-aware.
 
 ## Planned boundaries
 - **FireTime.Protocol** (created): pure, framework-independent wire-format decoders, typed values, evidence-backed test vectors.
