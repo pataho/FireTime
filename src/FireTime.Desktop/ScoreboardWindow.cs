@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using FireTime.Core;
+using FireTime.Protocol;
 using static FireTime.Desktop.Presentation;
 
 namespace FireTime.Desktop;
@@ -19,6 +20,8 @@ internal sealed class ScoreboardWindow : Window
     private static readonly IBrush EstimateBrush = new SolidColorBrush(Color.Parse("#9BC7FF"));
     private static readonly IBrush StartBrush = new SolidColorBrush(Color.Parse("#FFCE45"));
     private readonly TextBlock? left, right;
+    private readonly Border? leftCard, rightCard;
+    private static readonly IBrush ResultBackground = new SolidColorBrush(Color.Parse("#12663D"));
     private WindowState previous = WindowState.Normal;
 
     public ScoreboardWindow(DemoSession session, DisplayKind kind)
@@ -45,12 +48,14 @@ internal sealed class ScoreboardWindow : Window
         if (kind != DisplayKind.Right)
         {
             left = Digits();
-            resultPanel.Children.Add(Line("LEVÝ PROUD", left));
+            leftCard = Line("LEVÝ PROUD", left);
+            resultPanel.Children.Add(leftCard);
         }
         if (kind != DisplayKind.Left)
         {
             right = Digits();
-            resultPanel.Children.Add(Line("PRAVÝ PROUD", right));
+            rightCard = Line("PRAVÝ PROUD", right);
+            resultPanel.Children.Add(rightCard);
         }
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
@@ -79,14 +84,14 @@ internal sealed class ScoreboardWindow : Window
         TextWrapping = TextWrapping.NoWrap
     };
 
-    private static Control Line(string label, TextBlock value)
+    private static Border Line(string label, TextBlock value)
     {
         var group = Stack(0);
         var caption = Text(label, Brushes.White, 30, true);
         caption.TextAlignment = TextAlignment.Center;
         group.Children.Add(caption);
         group.Children.Add(value);
-        return group;
+        return new Border { Child = group, CornerRadius = new CornerRadius(14), Padding = new Thickness(10), Background = Brushes.Black };
     }
 
     private void Refresh()
@@ -102,15 +107,16 @@ internal sealed class ScoreboardWindow : Window
         preparationPanel.IsVisible = preparing;
         resultPanel.IsVisible = !preparing;
         countdown.Text = timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—";
-        UpdateDigits(left, session.LeftMilliseconds, timing);
-        UpdateDigits(right, session.RightMilliseconds, timing);
+        UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
+        UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
 
-    private static void UpdateDigits(TextBlock? digits, int? captured, TimingSnapshot timing)
+    private static void UpdateDigits(Border? card, TextBlock? digits, int? captured, TimingSnapshot timing, bool isResult)
     {
-        if (digits is null) return;
+        if (card is null || digits is null) return;
+        card.Background = isResult ? ResultBackground : Brushes.Black;
         digits.Text = DisplayTime(captured, timing);
-        digits.Foreground = captured.HasValue ? FinishedBrush : timing.ElapsedMilliseconds.HasValue ? EstimateBrush : Brushes.White;
+        digits.Foreground = isResult ? Brushes.White : captured.HasValue ? FinishedBrush : timing.ElapsedMilliseconds.HasValue ? EstimateBrush : Brushes.White;
     }
 
     private void ToggleFullscreen()

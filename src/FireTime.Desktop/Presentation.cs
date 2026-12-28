@@ -19,6 +19,9 @@ internal sealed class Palette(bool light)
     public IBrush Muted { get; } = Brush(light ? "#4C6177" : "#A3B4C9");
     public IBrush Accent { get; } = Brush(light ? "#1957BF" : "#7DB6FF");
     public IBrush Good { get; } = Brush(light ? "#147044" : "#68D8A2");
+    public IBrush ResultBackground { get; } = Brush(light ? "#C3F0D2" : "#12663D");
+    public IBrush ResultBorder { get; } = Brush(light ? "#21854C" : "#69DE9B");
+    public IBrush ResultText { get; } = Brush(light ? "#104528" : "#F2FFF6");
     public IBrush Warning { get; } = Brush(light ? "#8F5408" : "#FFCE78");
     public IBrush Error { get; } = Brush(light ? "#BA2937" : "#FF8D99");
 }

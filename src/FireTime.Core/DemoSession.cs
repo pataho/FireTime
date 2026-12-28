@@ -4,7 +4,10 @@ namespace FireTime.Core;
 
 public enum AttemptPhase { Ready, Preparation, Running, Complete }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
-public sealed record CompletedAttempt(int Number, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt);
+public sealed record CompletedAttempt(int Number, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
+{
+    public int ResultMilliseconds => Math.Max(LeftMilliseconds, RightMilliseconds);
+}
 
 /// <summary>PC-derived timing estimates, separate from the captured result fields.</summary>
 public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, int? ElapsedMilliseconds, bool StartHighlight);
@@ -42,6 +45,12 @@ public sealed class DemoSession
         Apply([0xAA]);
         Apply([0xD0]);
     }
+
+    /// <summary>Only a completed, verified one-attack pair has an overall result. Both sides match on a tie.</summary>
+    public bool IsResultSide(AttackSide side) =>
+        Phase == AttemptPhase.Complete && Configuration?.Mode == LaneMode.OneAttack &&
+        LeftMilliseconds is int left && RightMilliseconds is int right &&
+        (side == AttackSide.Left ? left >= right : side == AttackSide.Right && right >= left);
 
     /// <summary>Read-only display estimate based on monotonic PC time; never records a result.</summary>
     public TimingSnapshot GetTimingSnapshot()

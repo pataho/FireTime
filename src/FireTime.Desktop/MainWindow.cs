@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using FireTime.Core;
+using FireTime.Protocol;
 using static FireTime.Desktop.Presentation;
 
 namespace FireTime.Desktop;
@@ -21,7 +22,8 @@ internal sealed class MainWindow : Window
     private int replayStep;
     private bool replayActive;
     private long preparationStarted;
-    private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource;
+    private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
+    private Border? leftCard, rightCard;
 
     public MainWindow()
     {
@@ -105,9 +107,11 @@ internal sealed class MainWindow : Window
         state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
         stack.Children.Add(Card(palette, state));
         var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource);
+        var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource, out leftTitle);
+        leftCard = left;
         left.Margin = new Thickness(0, 0, 7, 0);
-        var right = TimeCard("PRAVÝ PROUD", out rightNumber, out rightSource);
+        var right = TimeCard("PRAVÝ PROUD", out rightNumber, out rightSource, out rightTitle);
+        rightCard = right;
         right.Margin = new Thickness(7, 0, 0, 0);
         Grid.SetColumn(right, 1);
         pair.Children.Add(left); pair.Children.Add(right);
@@ -137,10 +141,11 @@ internal sealed class MainWindow : Window
         RefreshTiming(session.GetTimingSnapshot());
     }
 
-    private Border TimeCard(string title, out TextBlock number, out TextBlock source)
+    private Border TimeCard(string title, out TextBlock number, out TextBlock source, out TextBlock heading)
     {
         var content = Stack(10);
-        content.Children.Add(Text(title, palette.Muted, 13, true));
+        heading = Text(title, palette.Muted, 13, true);
+        content.Children.Add(heading);
         number = Text("—", palette.Text, 64, true);
         number.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
         var view = new Viewbox { Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, Child = number, MaxHeight = 92 };
@@ -159,16 +164,22 @@ internal sealed class MainWindow : Window
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         preparationLabel.Text = timing.PreparationRemainingSeconds is int seconds
             ? Countdown(seconds) : "Čas přípravy neznámý";
-        UpdateTime(leftNumber, leftSource, session.LeftMilliseconds, timing);
-        UpdateTime(rightNumber, rightSource, session.RightMilliseconds, timing);
+        UpdateTime(leftCard, leftTitle, leftNumber, leftSource, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
+        UpdateTime(rightCard, rightTitle, rightNumber, rightSource, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
 
-    private void UpdateTime(TextBlock? number, TextBlock? source, int? captured, TimingSnapshot timing)
+    private void UpdateTime(Border? card, TextBlock? heading, TextBlock? number, TextBlock? source,
+        int? captured, TimingSnapshot timing, bool isResult)
     {
-        if (number is null || source is null) return;
+        if (card is null || heading is null || number is null || source is null) return;
+        card.Background = isResult ? palette.ResultBackground : palette.Surface;
+        card.BorderBrush = isResult ? palette.ResultBorder : palette.Border;
+        heading.Foreground = isResult ? palette.ResultText : palette.Muted;
         number.Text = DisplayTime(captured, timing);
-        number.Foreground = captured.HasValue ? palette.Good : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
-        source.Text = TimeSource(captured, timing);
+        number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
+            : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
+        source.Foreground = isResult ? palette.ResultText : palette.Muted;
+        source.Text = isResult ? "Výsledný čas" : TimeSource(captured, timing);
     }
 
     private void Tick()
@@ -225,7 +236,8 @@ internal sealed class MainWindow : Window
         {
             var row = Stack(6);
             row.Children.Add(Text($"Pokus {attempt.Number}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
-            row.Children.Add(Text($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Good, 20, true));
+            row.Children.Add(Text($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Text, 20, true));
+            row.Children.Add(Text($"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", palette.Good, 18, true));
             stack.Children.Add(Card(palette, row));
         }
     }
