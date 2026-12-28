@@ -52,3 +52,55 @@ jobs:
           name: FireTime-preview-${{ matrix.os }}
           path: artifacts/FireTime/
           if-no-files-found: error
+
+  # One-off, owner-approved pre-release. No automatic release on ordinary pushes.
+  release-0-1:
+    needs: checks
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.1.0 preview')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-v0.1.0
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-input
+      - name: Package portable builds and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f release-input/FireTime-preview-windows-latest/FireTime.exe
+          test -f release-input/FireTime-preview-ubuntu-latest/FireTime
+          mkdir -p release
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.1.0-win-x64.zip .)
+          chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
+          tar -czf release/FireTime-0.1.0-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          (cd release && sha256sum FireTime-0.1.0-win-x64.zip FireTime-0.1.0-linux-x64.tar.gz > SHA256SUMS.txt)
+      - name: Publish approved pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release already exists; refusing to overwrite it."
+            exit 1
+          fi
+          cat > release-notes.md <<'EOF'
+          First FireTime desktop preview (simulation only).
+
+          - Czech dashboard, light/dark theme and target status
+          - Preparation countdown, start indicator and captured LV 4.70 one-attack result replay
+          - Decisive result highlighted in green
+          - Independent LP, PP and combined fullscreen scoreboards
+          - In-memory attempt history and opt-in diagnostics
+
+          Portable self-contained x64 builds, without installers. Extract the Windows ZIP and run FireTime.exe; extract the Linux TAR.GZ and run ./FireTime on a compatible desktop Linux system. Basic Windows GUI behavior was tested by the owner; Debian runtime, further GUI checks and all physical timer communication remain unverified.
+
+          This is a simulation-only pre-release, not intended for official competition timing.
+          EOF
+          gh release create v0.1.0 release/FireTime-0.1.0-win-x64.zip release/FireTime-0.1.0-linux-x64.tar.gz release/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.1.0 — Desktop preview" --notes-file release-notes.md

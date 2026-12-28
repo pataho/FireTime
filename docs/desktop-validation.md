@@ -1,6 +1,6 @@
 # Desktop preview validation
 
-Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only implementation, pending validation of the new timing behavior. Do not treat it as a stable release.
+Target version: 0.1.0 desktop pre-release; target device LV 4.70. This is a simulation-only implementation; remaining manual validation is documented below. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -27,4 +27,4 @@ No hardware connection, serial stream parser, multi-lane result mapping, officia
 
 The existing Actions logs report a 64-character commit ID and fail in `git fetch` with `couldn't find remote ref` before .NET is installed. This is consistent with the SHA-256 initialization issue reported upstream in [actions/checkout#1843](https://github.com/actions/checkout/issues/1843). CI now selects the Git object format from the workflow commit hash length, passes it only to checkout, disables credential persistence, and checks that HEAD is exactly GITHUB_SHA. The local SHA-1/SHA-256 exact-commit fetch smoke test passed; hosted runner behavior remains to be verified. No switch to a mutable branch ref or authentication permission change is required.
 
-The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs subsequently built and published alpha.1 preview artifacts successfully; alpha.2 validation is pending.
+The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs subsequently built and published alpha.1 preview artifacts successfully; the final alpha.2 simulation commit subsequently passed both hosted CI jobs. Manual validation remains as listed.
