@@ -41,6 +41,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
 | 🛠️ Opt-in diagnostics with received HEX traffic and TXT export | Hardware alpha |
+| Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
 
 The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
@@ -90,6 +91,7 @@ The first supported hardware in the alpha is the **LV timing system, version 4.7
 2. Open **Nastavení**, select LV 4.70 and the serial port.
 3. Choose **Začít poslouchat**, then switch on the timing device.
 4. FireTime marks the device connected after receiving a recognized configuration.
+5. On subsequent launches, use **Začít poslouchat** on the dashboard with the saved model and port. Unknown communication is highlighted in red until reconnect; inspect Diagnostics for HEX data.
 
 On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
