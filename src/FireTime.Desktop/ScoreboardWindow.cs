@@ -141,7 +141,7 @@ internal sealed class ScoreboardWindow : Window
         SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
             ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
-            session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError;
+            session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError or AttemptPhase.Recall;
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
         bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;
