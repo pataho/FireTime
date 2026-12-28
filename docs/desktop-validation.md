@@ -18,3 +18,7 @@ Target version: 0.1.0-alpha.1; target device LV 4.70. This is a simulation-only 
 
 ## Known limitations
 No hardware connection, serial stream parser, live elapsed estimate, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The replay is intentionally accelerated; only recorded result bytes supply its final times.
+
+## CI checkout troubleshooting
+
+The existing Actions logs report a 64-character commit ID and fail in `git fetch` with `couldn't find remote ref` before .NET is installed. This is consistent with the SHA-256 initialization issue reported upstream in [actions/checkout#1843](https://github.com/actions/checkout/issues/1843). CI now selects the Git object format from the workflow commit hash length, passes it only to checkout, disables credential persistence, and checks that HEAD is exactly GITHUB_SHA. The local SHA-1/SHA-256 exact-commit fetch smoke test passed; hosted runner behavior remains to be verified. No switch to a mutable branch ref or authentication permission change is required.
