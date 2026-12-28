@@ -105,33 +105,58 @@ internal sealed partial class MainWindow : Window
         _ = RefreshPortsAsync();
     }
 
-    private void BuildShell()
+    private void BuildShell(string? focusNavigation = null)
     {
         Background = palette.Background;
         var root = new Grid();
         if (compact)
             root.RowDefinitions = new RowDefinitions("Auto,*");
         else
-            root.ColumnDefinitions = new ColumnDefinitions("224,*");
-        var navigation = Stack(16);
+            root.ColumnDefinitions = new ColumnDefinitions("236,*");
+        var navigation = Stack(compact ? 8 : 16);
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         brand.Children.Add(new Image { Source = Branding.Logo, Width = 36, Height = 36 });
         var wordmark = Text("FireTime", palette.Text, 27, true);
+        wordmark.VerticalAlignment = VerticalAlignment.Center;
         wordmark.FontStyle = Avalonia.Media.FontStyle.Italic;
         wordmark.FontWeight = Avalonia.Media.FontWeight.Bold;
         brand.Children.Add(wordmark);
         navigation.Children.Add(brand);
         navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
+        if (!compact) navigation.Children.Add(new Border { Height = 1, Background = palette.Border });
         Panel items = compact ? Wrap() : Stack(6);
-        foreach (string name in new[] { "Přehled", "Výsledky", "Displeje", "Nastavení", "Diagnostika" })
+        Button? focusTarget = null;
+        foreach (var (name, icon) in new[]
+        {
+            ("Přehled", UiIcon.Dashboard), ("Výsledky", UiIcon.Trophy),
+            ("Displeje", UiIcon.Monitor), ("Nastavení", UiIcon.Settings), ("Diagnostika", UiIcon.Terminal)
+        })
         {
             if (name == "Diagnostika" && !debug) continue;
-            var button = Button(name, () => { page = name; BuildShell(); }, page == name);
-            if (compact) AddWrapped((WrapPanel)items, button);
-            else { button.HorizontalAlignment = HorizontalAlignment.Stretch; items.Children.Add(button); }
+            var button = ControlDesign.CreateButton(name, () =>
+            {
+                if (page == name) return;
+                page = name;
+                BuildShell(name);
+            }, page == name ? ActionStyle.SelectedNavigation : ActionStyle.Navigation, icon, light);
+            if (name == focusNavigation) focusTarget = button;
+            if (compact)
+            {
+                button.Margin = new Thickness(0, 0, 5, 5);
+                items.Children.Add(button);
+            }
+            else
+            {
+                button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                items.Children.Add(button);
+            }
         }
         navigation.Children.Add(items);
-        var nav = new Border { Background = palette.Surface, Padding = new Thickness(18), Child = navigation };
+        var nav = new Border
+        {
+            Background = palette.Surface, Padding = new Thickness(compact ? 12 : 18), Child = navigation,
+            BorderBrush = palette.Border, BorderThickness = compact ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0)
+        };
         root.Children.Add(nav);
         body = new ScrollViewer
         {
@@ -144,6 +169,8 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(body);
         Content = root;
         Refresh();
+        if (focusTarget is { } target)
+            Dispatcher.UIThread.Post(() => { if (Content == root) target.Focus(); }, DispatcherPriority.Loaded);
     }
 
     // Session events can arrive much faster than the user can drag across text.
