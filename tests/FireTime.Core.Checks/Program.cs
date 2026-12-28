@@ -220,6 +220,26 @@ sync.Receive(decoder.Feed([0xAA]));
 Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
 sync.Disconnect("test fault");
 Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
+// Observed switching-target toggle and subsequent target-time recovery.
+var anomalyParser = new Lv470StreamDecoder();
+var anomalySession = new TimingSession(false);
+anomalySession.BeginConnection();
+anomalySession.PortOpened();
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0xA9]));
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == true &&
+    anomalySession.TargetTime is null, "Observed FF after enabling switching targets");
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF2,0xAD,0xA3,0xA7,0xA9]));
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == false &&
+    anomalySession.TargetTime is null && anomalySession.InfoDisplay == InfoDisplayMode.SidesOnly &&
+    anomalySession.TargetLedCount == 2 && anomalySession.FinalTimeFlashes == false && anomalySession.BottomRowTime == true,
+    "Observed F2 does not invalidate other configuration and its meaning remains unknown");
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAC,0xAD,0xA3,0xA7,0xA9]));
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == false,
+    "Explicit target-time No restores known AC");
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == true,
+    "Explicit target-time Yes restores known AE");
 // Observed menu toggles from LV 4.70 with the external display disconnected.
 var settingsParser = new Lv470StreamDecoder();
 var settingsSession = new TimingSession(false);

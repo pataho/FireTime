@@ -19,7 +19,7 @@ public sealed class Lv470StreamDecoder
         bytes.Length == 8 &&
         Lcd466Decoder.TryDecodeConfiguration(bytes[..2], out _) &&
         bytes[2] is 0xA1 or 0xA2 &&
-        bytes[3] is 0xAC or 0xAE or 0xF4 or 0xFF &&
+        bytes[3] is 0xAC or 0xAE or 0xF2 or 0xF4 or 0xFF &&
         Lcd466Decoder.DecodeTargetLedCount(bytes[4]).HasValue &&
         Lcd466Decoder.DecodeFinalTimeFlashes(bytes[5]).HasValue &&
         Lcd466Decoder.DecodeInfoDisplay(bytes[6]).HasValue &&
