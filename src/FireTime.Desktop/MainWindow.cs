@@ -812,7 +812,9 @@ internal sealed partial class MainWindow : Window
         about.Children.Add(Text("Aplikace pro hasičský sport — LV 4.70", palette.Text));
         about.Children.Add(CopyText($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
         about.Children.Add(CopyText($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
-        about.Children.Add(CopyText("Projekt: github.com/pataho/FireTime", palette.Muted));
+        about.Children.Add(CopyText("Copyright © 2026 Patrik Horák", palette.Muted));
+        about.Children.Add(CopyText("Licence: GPL-3.0-only (doplňující podmínky dle § 7)", palette.Muted));
+        about.Children.Add(CopyText("Původní projekt: https://github.com/pataho/FireTime", palette.Muted));
         stack.Children.Add(Card(palette, about));
     }
 

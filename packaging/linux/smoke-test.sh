@@ -11,6 +11,10 @@ test "$(dpkg --print-architecture)" = amd64
 apt-get update -qq
 apt-get install -y /packages/FireTime-*-linux-amd64.deb
 test -x /usr/lib/firetime/FireTime
+for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md; do
+    test -s "/usr/lib/firetime/$notice"
+done
+test -s /usr/share/doc/firetime/copyright
 test -f /usr/share/applications/firetime.desktop
 test -f /usr/share/icons/hicolor/scalable/apps/firetime.svg
 useradd -m firetime-test
@@ -32,6 +36,7 @@ runuser -u firetime-test -- env -u XDG_CONFIG_HOME firetime --purge-settings
 test ! -e "$home/.config/FireTime"
 apt-get purge -y firetime
 test ! -e /usr/lib/firetime
+test ! -e /usr/share/doc/firetime
 test ! -e /usr/bin/firetime
 test ! -e /usr/bin/firetime-uninstall
 test ! -e /usr/share/applications/firetime.desktop
