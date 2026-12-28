@@ -6,7 +6,7 @@ The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 pac
 
 Packages built from the licensed source revision include `LICENSE`, `NOTICE`, `ADDITIONAL_TERMS.md` and `TRADEMARKS.md` alongside the application. On Debian/Ubuntu, the package also installs `/usr/share/doc/firetime/copyright`. Earlier alpha packages were built before these notices were introduced.
 
-Obtain corresponding FireTime source from the repository at the release tag or exact build revision. Third-party components retain their own licenses.
+Obtain corresponding FireTime source from the repository at the release tag or exact build revision. Third-party components retain their own licenses. The `THIRD_PARTY_NOTICES.md` index and `third-party/` directory accompany the application; CI also records the exact resolved package versions and copies their supplied notices. For a manually published build, run `python packaging/collect-third-party-notices.py --publish-dir <publish-directory>` from the repository root before creating an installer or redistributing the binaries.
 
 ## Verify downloads
 

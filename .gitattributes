@@ -3,3 +3,6 @@
 *.csproj text eol=lf
 *.md text eol=lf
 *.yml text eol=lf
+
+# Upstream legal documents are stored without EOL normalization.
+third-party/** -text

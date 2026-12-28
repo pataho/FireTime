@@ -148,7 +148,7 @@ FireTime's original project material is licensed under the **GNU General Public 
 
 Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime.
 
-You may use, modify and redistribute the software, including commercially, in accordance with the license. Preserve the attribution to the original project and clearly identify modified versions. See [NOTICE](NOTICE) and [TRADEMARKS.md](TRADEMARKS.md) for attribution and project identity. Third-party components retain their own licenses.
+You may use, modify and redistribute the software, including commercially, in accordance with the license. Preserve the attribution to the original project and clearly identify modified versions. See [NOTICE](NOTICE) and [TRADEMARKS.md](TRADEMARKS.md) for attribution and project identity. Third-party components retain their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

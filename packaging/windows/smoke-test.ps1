@@ -14,7 +14,7 @@ function Invoke-Checked([string]$File, [string[]]$Arguments) {
 $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
 Invoke-Checked $Installer $setupArgs
 if (!(Test-Path (Join-Path $install 'FireTime.exe'))) { throw 'Application missing' }
-foreach ($notice in @('LICENSE', 'NOTICE', 'ADDITIONAL_TERMS.md', 'TRADEMARKS.md')) {
+foreach ($notice in @('LICENSE', 'NOTICE', 'ADDITIONAL_TERMS.md', 'TRADEMARKS.md', 'THIRD_PARTY_NOTICES.md', 'third-party/RESOLVED-PACKAGES.md', 'third-party/skia-harfbuzz/External-Dependency-Info.txt')) {
     $file = Join-Path $install $notice
     if (!(Test-Path $file -PathType Leaf) -or (Get-Item $file).Length -eq 0) { throw "License document missing: $notice" }
 }

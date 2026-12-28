@@ -16,3 +16,4 @@
 - Update docs and test evidence in the same change; explicitly mark unverified work. Do not introduce a public license or publish releases without owner agreement.
 
 - FireTime's original material is licensed under GPL-3.0-only with the section 7 terms in ADDITIONAL_TERMS.md. Preserve SPDX notices and original project attribution; do not modify the license or additional terms without owner agreement.
+- Preserve third-party license/notice documents verbatim and separately from FireTime's own license. Review new NuGet dependency identities and versions in the resolved publish graph; regenerate the notice inventory before packaging or publishing.

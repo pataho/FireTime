@@ -21,7 +21,7 @@ trap 'rm -rf -- "$root"' EXIT
 chmod 755 "$root"
 
 test -x "$publish/FireTime"
-for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md; do
+for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md THIRD_PARTY_NOTICES.md third-party/RESOLVED-PACKAGES.md; do
     test -s "$publish/$notice"
 done
 install -d "$root/DEBIAN" "$root/usr/lib/firetime" "$root/usr/bin" \
@@ -43,7 +43,8 @@ License: GPL-3.0-only, with additional terms under section 7(b–e).
 The full license and additional terms are installed at
 /usr/lib/firetime/LICENSE and /usr/lib/firetime/ADDITIONAL_TERMS.md.
 See also /usr/lib/firetime/NOTICE and /usr/lib/firetime/TRADEMARKS.md.
-Bundled third-party components are subject to their own licenses.
+Bundled third-party components are subject to their own licenses; see
+/usr/lib/firetime/THIRD_PARTY_NOTICES.md and /usr/lib/firetime/third-party/.
 EOF
 
 cat > "$root/DEBIAN/control" <<EOF

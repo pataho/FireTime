@@ -11,7 +11,7 @@ test "$(dpkg --print-architecture)" = amd64
 apt-get update -qq
 apt-get install -y /packages/FireTime-*-linux-amd64.deb
 test -x /usr/lib/firetime/FireTime
-for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md; do
+for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md THIRD_PARTY_NOTICES.md third-party/RESOLVED-PACKAGES.md third-party/skia-harfbuzz/External-Dependency-Info.txt; do
     test -s "/usr/lib/firetime/$notice"
 done
 test -s /usr/share/doc/firetime/copyright
