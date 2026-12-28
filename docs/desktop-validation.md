@@ -1,12 +1,12 @@
-# Desktop preview validation
+# Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardware alpha, pending hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.2; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
-- CI publishes self-contained preview artifacts only after checks pass. These are portable build outputs, not installers.
+- CI builds portable artifacts and installers and runs Windows and Linux package lifecycle checks. Approved release jobs publish only after checks pass. Both alpha releases have been published with five assets each.
 
-## Owner feedback on 0.1.0-alpha.1
+## Owner feedback on the initial desktop preview
 - Windows launch, simulation, window resize, light theme, result history and combined display were confirmed by the owner (2026-12-28). The new timing behavior below still needs manual validation.
 
 ## Manual acceptance — pending
@@ -20,7 +20,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 - In Results, cancel a history-clear confirmation and verify results remain. Confirm while idle or complete, verify the next attempt is number 1 and cleared live history stays empty after restart. Check that clearing is disabled during preparation/measurement/error, and a failed archive write leaves results intact.
 - Create a named competition or training in Results; cancel first, then confirm. Verify the previously active results can be selected in the archive and exported, new attempts start at 1, switching sessions survives restart, and clearing current history does not remove earlier archives. Simulate a failed write and a timer start during the dialog; neither should discard previous results. Simulation does not create durable sessions.
 - Select an archived session, cancel the deletion dialog and verify it remains. Confirm deletion and verify only the selected archive disappears (including duplicate names), active results and numbering are unchanged, and deletion survives restart. Test a failed archive write and disabled deletion during preparation/measurement/error.
-- Change each of the four newly decoded settings on LV 4.70 and confirm Settings updates without losing sync. Run an attempt with A7, verify captured results and CSV stay intact. Check virtual display L/P and final C in A6, L/P in A7, and hidden labels remain hidden; actual external display behavior and bottom-row layout remain pending (issue #11).
+- Change each of the four newly decoded settings on LV 4.70 and confirm Settings updates without losing sync. Run an attempt with A7, verify captured results and CSV stay intact. With timer-controlled labels enabled, check virtual display L/P and final C in A6, L/P in A7, and hidden labels remain hidden; actual external display behavior and bottom-row layout remain pending (issue #11).
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
 - Show target errors on both lanes and restore all four targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
 - Enable diagnostics, verify HEX including 5A3A and BA frames; export TXT, compare chronological HEX and full timestamps, verify OS exception paths are excluded, then disable diagnostics and verify navigation is hidden.
@@ -49,4 +49,4 @@ No automatic reconnect, heartbeat or confirmed compatibility outside the observe
 
 The existing Actions logs report a 64-character commit ID and fail in `git fetch` with `couldn't find remote ref` before .NET is installed. This is consistent with the SHA-256 initialization issue reported upstream in [actions/checkout#1843](https://github.com/actions/checkout/issues/1843). CI now selects the Git object format from the workflow commit hash length, passes it only to checkout, disables credential persistence, and checks that HEAD is exactly GITHUB_SHA. The local SHA-1/SHA-256 exact-commit fetch smoke test passed; hosted runner behavior remains to be verified. No switch to a mutable branch ref or authentication permission change is required.
 
-The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs subsequently built and published alpha.1 preview artifacts successfully; the final alpha.2 simulation commit subsequently passed both hosted CI jobs. Manual validation remains as listed.
+The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs passed for alpha.1 and alpha.2. PR #13 upgraded official Actions to Node.js 24 major tags and passed Windows and Linux CI; the release-only download step remains to be exercised with the new version. Manual validation remains as listed.

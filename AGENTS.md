@@ -12,5 +12,5 @@
 - Verify resize, keyboard accessibility, light/dark theme, 100–200% scaling, 4K and multiple monitors; do not assume one desktop or DPI.
 - Add regression cases for every newly verified protocol message, with exact bytes and expected values. Test on Windows and each supported Linux distribution before claiming hardware compatibility.
 - Do not commit proprietary EXEs, extracted assemblies, personal email, raw captures with personal data or credentials. Only include sanitized protocol examples.
-- Release plan: versioned self-contained Win x64 installer and universal Debian/Ubuntu amd64 .deb; CI build/test before packaging. Use scoped permissions, pin dependencies and avoid undocumented release changes.
+- Release plan: versioned self-contained Win x64 installer and universal Debian/Ubuntu amd64 .deb; CI build/test before packaging. Use scoped permissions, pin application dependencies, use explicit major tags for official GitHub Actions and avoid undocumented release changes.
 - Update docs and test evidence in the same change; explicitly mark unverified work. Do not introduce a public license or publish releases without owner agreement.
