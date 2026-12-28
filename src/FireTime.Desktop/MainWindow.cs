@@ -674,27 +674,52 @@ internal sealed partial class MainWindow : Window
     {
         var config = Stack(10);
         config.Children.Add(Text("Nastavení virtuálních displejů", palette.Text, 19, true));
-        var kinds = new[] { "Oba proudy", "Levý proud", "Pravý proud" };
-        var choice = new ComboBox { ItemsSource = kinds, SelectedIndex = (int)editedDisplayKind };
-        choice.SelectionChanged += (_, _) =>
+        var kinds = new[]
         {
-            if (choice.SelectedIndex < 0) return;
-            editedDisplayKind = (DisplayKind)choice.SelectedIndex;
-            Refresh();
+            (Kind: DisplayKind.Both, Label: "Oba proudy"),
+            (Kind: DisplayKind.Left, Label: "Levý proud"),
+            (Kind: DisplayKind.Right, Label: "Pravý proud")
         };
-        config.Children.Add(choice);
-        var kind = editedDisplayKind;
+
+        // These are independent settings pages, not a setting itself.
+        // Native tabs expose the selected page and support keyboard navigation.
+        var tabs = new TabControl
+        {
+            ItemsSource = kinds.Select(entry => new TabItem
+            {
+                Header = entry.Label,
+                Content = DisplaySettings(entry.Kind)
+            }).ToArray(),
+            SelectedIndex = Array.FindIndex(kinds, entry => entry.Kind == editedDisplayKind),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        AutomationProperties.SetName(tabs, "Typ displeje pro nastavení");
+        tabs.SelectionChanged += (_, e) =>
+        {
+            // A ComboBox inside a tab can also raise SelectionChanged.
+            if (e.Source == tabs && tabs.SelectedIndex >= 0 && tabs.SelectedIndex < kinds.Length)
+                editedDisplayKind = kinds[tabs.SelectedIndex].Kind;
+        };
+        config.Children.Add(tabs);
+        stack.Children.Add(Card(palette, config));
+    }
+
+    private Control DisplaySettings(DisplayKind kind)
+    {
+        var config = Stack(10);
+        config.Margin = new Thickness(0, 10, 0, 0);
         var current = DisplayOptions(kind);
         void Change(ScoreboardPreferences next)
         {
+            editedDisplayKind = kind;
             preferences.DisplayOptions[kind.ToString()] = next;
             SavePreferences();
             foreach (var display in displays.Where(d => d.Kind == kind)) display.ApplyOptions(next);
             Refresh();
         }
-        config.Children.Add(PreferenceToggle("display-brand", "Zobrazovat značku FireTime", current.ShowBrand,
+        config.Children.Add(PreferenceToggle($"display-brand-{kind}", "Zobrazovat značku FireTime", current.ShowBrand,
             value => Change(current with { ShowBrand = value })));
-        config.Children.Add(PreferenceToggle("display-labels", "Zobrazovat názvy proudů", current.ShowLabels,
+        config.Children.Add(PreferenceToggle($"display-labels-{kind}", "Zobrazovat názvy proudů", current.ShowLabels,
             value => Change(current with { ShowLabels = value })));
         config.Children.Add(Text("Styl označení proudů", palette.Text));
         var labelStyle = new ComboBox { ItemsSource = new[] { "Podle nastavení časomíry (L, P, C)", "Klasické označení FireTime" }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
@@ -704,17 +729,17 @@ internal sealed partial class MainWindow : Window
                 Change(current with { FollowTimerLabels = labelStyle.SelectedIndex == 0 });
         };
         config.Children.Add(labelStyle);
-        config.Children.Add(PreferenceToggle("display-phase", "Zobrazovat běžný stav pokusu", current.ShowPhase,
+        config.Children.Add(PreferenceToggle($"display-phase-{kind}", "Zobrazovat běžný stav pokusu", current.ShowPhase,
             value => Change(current with { ShowPhase = value })));
-        config.Children.Add(PreferenceToggle("display-fullscreen", "Skrýt ovládání na celé obrazovce", current.HideFullscreenControls,
+        config.Children.Add(PreferenceToggle($"display-fullscreen-{kind}", "Skrýt ovládání na celé obrazovce", current.HideFullscreenControls,
             value => Change(current with { HideFullscreenControls = value })));
         if (kind == DisplayKind.Both)
-            config.Children.Add(PreferenceToggle("display-horizontal", "Proudy vedle sebe", current.SideBySide,
+            config.Children.Add(PreferenceToggle($"display-horizontal-{kind}", "Proudy vedle sebe", current.SideBySide,
                 value => Change(current with { SideBySide = value })));
         config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new()), icon: UiIcon.Refresh, style: ActionStyle.Quiet));
         config.Children.Add(Text("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku.", palette.Muted));
         if (preferenceError is not null) config.Children.Add(Text("Nastavení se nepodařilo uložit.", palette.Warning));
-        stack.Children.Add(Card(palette, config));
+        return config;
     }
 
     private void OpenDisplay(DisplayKind kind)
