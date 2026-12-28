@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">FireTime — stopwatch and flame</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#20364D"/>
+      <stop offset="1" stop-color="#111C2B"/>
+    </linearGradient>
+    <linearGradient id="fire" x1=".2" y1="1" x2=".8" y2="0">
+      <stop stop-color="#E64C37"/>
+      <stop offset=".62" stop-color="#FF863F"/>
+      <stop offset="1" stop-color="#FFC46A"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#bg)"/>
+  <rect x="18" y="18" width="476" height="476" rx="110" fill="none" stroke="#50647B" stroke-opacity=".35" stroke-width="4"/>
+  <!-- A single, restrained flame flowing behind the right edge of the watch. -->
+  <path d="M338 417c60-16 106-59 106-123 0-46-28-76-45-111-10-20-15-47-10-79-40 20-61 54-66 89-11-9-19-24-20-41-34 34-52 78-49 124 4 57 37 108 84 141z" fill="url(#fire)"/>
+  <path d="M388 343c29-32 29-69 12-106-1 24-14 40-28 52-9-19-11-36-8-51-26 26-35 66-20 100 8 16 24 30 44 5z" fill="#FFD28A" opacity=".92"/>
+  <!-- Stopwatch crown and pusher: chunky silhouettes for small taskbar sizes. -->
+  <path d="M213 116h54v41h-54z" fill="#E8EFF7"/>
+  <rect x="194" y="95" width="92" height="29" rx="12" fill="#F5F8FC"/>
+  <path d="m329 175 22-24 23 21-22 24z" fill="#D9E5F0"/>
+  <!-- Watch face and hand. -->
+  <circle cx="240" cy="292" r="143" fill="#17283B" stroke="#F0F5FA" stroke-width="22"/>
+  <path d="M240 179v16m0 194v16M127 292h16m194 0h16" fill="none" stroke="#9CB1C5" stroke-width="10" stroke-linecap="round"/>
+  <path d="M240 292V221m0 71 52-42" fill="none" stroke="#FF9950" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="240" cy="292" r="14" fill="#F0F5FA"/>
+</svg>

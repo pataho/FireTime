@@ -1,35 +1,145 @@
-# FireTime
+<div align="center">
+  <img src="src/FireTime.Desktop/Assets/firetime.png" alt="FireTime — stopwatch and flame" width="144" height="144">
+  <h1>FireTime</h1>
+  <p><strong>Fire sport timing, live scoreboards &amp; results integration.</strong></p>
+  <p>
+    <a href="https://github.com/pataho/FireTime/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/pataho/FireTime/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+    <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
+    <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
+    <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.1.0"><img alt="Preview 0.1.0" src="https://img.shields.io/badge/preview-v0.1.0-orange"></a>
+  </p>
+  <p>
+    <a href="#-features">Features</a> ·
+    <a href="#-getting-started">Getting started</a> ·
+    <a href="#-hardware">Hardware</a> ·
+    <a href="#-documentation">Documentation</a> ·
+    <a href="https://github.com/pataho/FireTime/issues">Issues</a>
+  </p>
+</div>
 
-Desktop software for fire sport timing, virtual scoreboards and results integration.
+---
 
-**Status:** 0.1.0 desktop pre-release; simulation only, not for production competition timing. First target hardware: LV timing system (casomiry.com), version 4.70 as reported by the owner. The physical timer remains authoritative.
+FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
-## Product direction
-- Native-style cross-platform desktop UI (Avalonia / C#, .NET 10).
-- Windows and Debian Linux; responsive layouts, HiDPI/4K, multiple displays.
-- Independent configurable scoreboard windows with fullscreen mode.
-- Device settings readout, target diagnostics, attempts and results, later external integrations.
-- Raw serial traffic and protocol tools in an opt-in debug area, not the normal dashboard.
-- Passive receive only until a documented and hardware-tested TX protocol exists.
+> [!IMPORTANT]
+> **Early development.** The current downloadable preview, [v0.1.0](https://github.com/pataho/FireTime/releases/tag/v0.1.0), is simulation-only. The [hardware alpha](https://github.com/pataho/FireTime/tree/feature/desktop-alpha) (0.2.0-alpha.1) adds passive serial reception for the LV 4.70 timer. It is not yet a production release. The physical timing system remains authoritative.
 
-## Development
-Install the .NET 10 SDK. From the repository root:
+## ✨ Features
 
-```sh
-dotnet build src/FireTime.Desktop/FireTime.Desktop.csproj
-dotnet run --project tests/FireTime.Protocol.Checks/FireTime.Protocol.Checks.csproj
-dotnet run --project tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj
-dotnet run --project src/FireTime.Desktop/FireTime.Desktop.csproj
+| Feature | Availability |
+| --- | --- |
+| ⏱️ Preparation countdown, live elapsed time and captured results | Preview & hardware alpha |
+| 🖥️ Independent LP, PP and combined fullscreen scoreboards | Preview & hardware alpha |
+| 🎨 Responsive desktop UI, light and dark themes | Preview & hardware alpha |
+| 📋 Session result history and decisive time highlighting | Preview & hardware alpha |
+| 🔌 Serial port selection and automatic configuration synchronization | Hardware alpha |
+| 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
+| 🎯 Four-target status, grouped by lane | Hardware alpha |
+| 🛠️ Opt-in diagnostics with received HEX traffic | Preview & hardware alpha |
+
+Persistent settings, CSV export, multi-mode support, installation packages and external integrations are planned, not shipped features.
+
+## 🚀 Getting started
+
+### Download a preview
+
+Visit the [releases page](https://github.com/pataho/FireTime/releases) for available versioned preview archives.
+
+- **Windows x64:** portable self-contained application.
+- **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
+
+These are portable previews, not installers. Windows installation packages and Debian packages are planned.
+
+### Build from source
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and clone the repository.
+
+```bash
+git clone https://github.com/pataho/FireTime.git
+cd FireTime
+dotnet run --project src/FireTime.Desktop
 ```
 
-The preview starts in simulation mode. Start a demo attempt to see the configured preparation countdown (3:00), a simulated start after five seconds, estimated PC elapsed times, and the captured LV 4.70 results PP 6.808 s and LP 12.814 s in real time. The start indicator is yellow for 1.2 seconds. Running times are distinguished by phase and color rather than approximation symbols; PC-derived values are never saved as results. Open independent scoreboards in Displeje; use F11 to toggle fullscreen. Diagnostics is opt-in in Nastavení. Results are in-memory demo data, not official results. No COM port is opened and no data is transmitted. Hardware I/O, installers and persistent settings are future work.
+The default branch contains the released simulation preview. To try the current hardware alpha:
 
-[Manual preview validation](docs/desktop-validation.md) records completed and remaining checks. Download portable self-contained builds from the private [GitHub Releases](https://github.com/pataho/FireTime/releases) page when published; no installer yet.
+```bash
+git switch feature/desktop-alpha
+dotnet run --project src/FireTime.Desktop
+```
 
-## Documentation
-- [Architecture and decisions](docs/architecture.md)
-- [LV 4.70 protocol](docs/protocol/lcd466-4.md)
-- [Development roadmap](docs/roadmap.md)
-- [Contribution and development rules](AGENTS.md)
+The simulation preview starts in simulation mode. In the hardware alpha, choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen.
 
-The project is private. No public licensing decision has been made.
+## 🔌 Hardware
+
+The first supported hardware in the alpha is the **LV timing system, version 4.70**, from [casomiry.com](https://casomiry.com/).
+
+| Parameter | Value |
+| --- | --- |
+| Connection | Serial (COM port on Windows, serial device on Linux) |
+| Serial format | 9600 baud, 8N1 |
+| Direction | Device → PC (receive only) |
+| Verified measurement mode | Jeden útok (one attack), L1/P1 or L2/P2 |
+| Device configuration | Read from the observed startup/configuration sequence |
+
+1. Close any other software using the serial port.
+2. Open **Nastavení**, select LV 4.70 and the serial port.
+3. Choose **Začít poslouchat**, then switch on the timing device.
+4. FireTime marks the device connected after receiving a recognized configuration.
+
+On Debian, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
+
+> [!NOTE]
+> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. History currently lives in memory. Additional lane modes, reconnect behavior and full hardware/desktop acceptance are still under development.
+
+## 🧩 Architecture
+
+FireTime uses C#, .NET 10 and Avalonia with distinct protocol, device, state and UI layers.
+
+| Component | Responsibility |
+| --- | --- |
+| `FireTime.Protocol` | LV 4.70 protocol decoding and framing in the hardware alpha |
+| `FireTime.Core` | Session state, timing snapshots and attempt results |
+| `FireTime.Desktop` | Dashboard, settings, diagnostics and virtual displays |
+| `FireTime.Devices` | Receive-only serial transport (hardware alpha) |
+
+### Development checks
+
+```bash
+dotnet build src/FireTime.Desktop
+dotnet run --project tests/FireTime.Protocol.Checks
+dotnet run --project tests/FireTime.Core.Checks
+```
+
+GitHub Actions runs build and regression checks on Windows and Linux.
+
+## 📚 Documentation
+
+| Resource | Description |
+| --- | --- |
+| [Architecture](docs/architecture.md) | Design and development decisions |
+| [LV 4.70 protocol notes](docs/protocol/lcd466-4.md) | Observed messages and known protocol limitations |
+| [Desktop validation](docs/desktop-validation.md) | Build and manual hardware acceptance checklist |
+| [Roadmap](docs/roadmap.md) | Development priorities |
+| [Changelog](CHANGELOG.md) | Version history |
+| [Development guidelines](AGENTS.md) | Repository conventions |
+
+## 🗺️ What's next?
+
+- Persist connection preferences, appearance and display placement.
+- Improve hardware fault handling, diagnostic export and result export.
+- Verify and implement additional timing modes.
+- Add native Windows installers and Debian packages.
+- Prepare integrations with other competition systems.
+
+Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha is developed in [PR #6](https://github.com/pataho/FireTime/pull/6).
+
+## 📄 License
+
+No public license has been selected. Repository access does not imply permission to redistribute.
+
+---
+
+<div align="center">
+  <strong>FireTime</strong> · Built for fire sport timing.
+</div>
