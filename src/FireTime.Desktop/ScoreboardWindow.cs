@@ -148,7 +148,7 @@ internal sealed class ScoreboardWindow : Window
         resultPanel.IsVisible = available && supported && !preparing;
         SetDisplayText(countdown, timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—");
         if (leftCaption is not null)
-            SetDisplayText(leftCaption, session.ExternalDisplayLabel(AttackSide.Left) ?? "LEVÝ PROUD");
+            SetDisplayText(leftCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Left) : null) ?? "LEVÝ PROUD");
         if (rightCaption is not null)
             SetDisplayText(rightCaption, session.ExternalDisplayLabel(AttackSide.Right) ?? "PRAVÝ PROUD");
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
