@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.2.0-alpha.1</Version>
+    <Version>0.2.0-alpha.2</Version>
     <AssemblyName>FireTime</AssemblyName>
     <ApplicationIcon>Assets/firetime.ico</ApplicationIcon>
     <RootNamespace>FireTime.Desktop</RootNamespace>
