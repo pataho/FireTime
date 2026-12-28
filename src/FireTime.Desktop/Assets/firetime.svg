@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">FireTime 5A — neon stopwatch and flame</title>
+  <defs>
+    <linearGradient id="tube" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#FFF477"/>
+      <stop offset=".34" stop-color="#FFC331"/>
+      <stop offset=".72" stop-color="#FF8000"/>
+      <stop offset="1" stop-color="#FF3D08"/>
+    </linearGradient>
+    <linearGradient id="flame" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#FFF15A"/>
+      <stop offset=".42" stop-color="#FFA800"/>
+      <stop offset=".77" stop-color="#FF7A00"/>
+      <stop offset="1" stop-color="#F13B0A"/>
+    </linearGradient>
+    <filter id="glow" x="-.18" y="-.18" width="1.36" height="1.36" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <path id="ring" d="M183 207 A132 132 0 1 1 185 346"/>
+    <path id="crown" d="M274 146V119H248Q237 119 237 107V84Q237 73 249 73H317Q329 73 329 84V107Q329 119 317 119H292V146"/>
+    <path id="pusher" d="M373 162l18-22-9-8q-5-5 0-11l14-17q5-6 11-1l29 24q6 5 1 11l-14 17q-5 6-11 1l-9-8-17 22"/>
+    <path id="fire" d="M185 207C185 187 198 157 215 137 175 146 141 171 122 209 115 222 102 238 78 250 109 249 131 231 145 215 142 246 123 268 91 286 60 304 42 326 34 365 56 342 83 332 111 330 149 327 175 306 182 276 185 253 180 228 185 207ZM185 333C171 356 139 368 108 374 83 379 63 391 51 409 82 391 115 392 146 403 172 412 196 424 226 423 207 400 193 375 185 333Z"/>
+    <path id="ticks" d="M282 180v22m-80 14 14 14m-45 53h22m9 66 14-14m66 46v22m80-54-14-14m66-52h-22"/>
+    <path id="hand" d="M282 283 357 215"/>
+  </defs>
+  <g fill="none" stroke="#FF5B00" stroke-width="23" stroke-linejoin="round" stroke-linecap="round" opacity=".28" filter="url(#glow)">
+    <use href="#ring"/><use href="#crown"/><use href="#pusher"/>
+  </g>
+  <use href="#fire" fill="url(#flame)" stroke="#EB420C" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="none" stroke="#E83D09" stroke-width="21" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#ring"/><use href="#crown"/><use href="#pusher"/>
+  </g>
+  <g fill="none" stroke="url(#tube)" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#ring"/><use href="#crown"/><use href="#pusher"/>
+  </g>
+  <g fill="none" stroke="#FFF26B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".8">
+    <use href="#ring"/><use href="#crown"/><use href="#pusher"/>
+    <path d="M41 352C79 298 143 315 171 252 183 224 173 189 205 149"/>
+    <path d="M61 399C104 373 158 384 183 345"/>
+  </g>
+  <g fill="none" stroke="#EC420A" stroke-linecap="round">
+    <use href="#ticks" stroke-width="11"/><use href="#hand" stroke-width="15"/>
+  </g>
+  <g fill="none" stroke="url(#tube)" stroke-linecap="round">
+    <use href="#ticks" stroke-width="7"/><use href="#hand" stroke-width="10"/>
+  </g>
+  <circle cx="282" cy="283" r="20" fill="#F04B08"/>
+  <circle cx="282" cy="283" r="16" fill="url(#flame)" stroke="#FFD348" stroke-width="2"/>
+</svg>
