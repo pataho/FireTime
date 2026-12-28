@@ -181,6 +181,12 @@ internal sealed partial class MainWindow : Window
     private void TrackDiagnosticSelection(SelectableTextBlock log)
     {
         diagnosticLog = log;
+        // A selected log must not reposition the outer scroll viewer when focus returns.
+        log.AddHandler(Control.RequestBringIntoViewEvent, (_, e) =>
+        {
+            if (diagnosticCopyHeld || log.SelectionStart != log.SelectionEnd)
+                e.Handled = true;
+        });
         log.PropertyChanged += (_, e) =>
         {
             if (e.Property != SelectableTextBlock.SelectionStartProperty &&
