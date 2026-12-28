@@ -42,7 +42,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
 | 🛠️ Opt-in diagnostics with received HEX traffic | Preview & hardware alpha |
 
-The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a Debian package for the hardware alpha. CSV export, multi-mode support and external integrations remain planned.
+The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export, multi-mode support and external integrations remain planned.
 
 ## 🚀 Getting started
 
@@ -53,7 +53,7 @@ Visit the [releases page](https://github.com/pataho/FireTime/releases) for avail
 - **Windows x64:** portable self-contained application.
 - **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
 
-The released v0.1.0 archives are portable. The hardware alpha builds versioned Windows installers and Debian packages as [GitHub Actions artifacts](https://github.com/pataho/FireTime/actions/workflows/ci.yml). Installation, updates and complete removal are explained in the [installation guide](docs/installation.md).
+The released v0.1.0 archives are portable. The hardware alpha builds versioned Windows installers and a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS as [GitHub Actions artifacts](https://github.com/pataho/FireTime/actions/workflows/ci.yml). Installation, updates and complete removal are explained in the [installation guide](docs/installation.md).
 
 ### Build from source
 
@@ -91,7 +91,7 @@ The first supported hardware in the alpha is the **LV timing system, version 4.7
 3. Choose **Začít poslouchat**, then switch on the timing device.
 4. FireTime marks the device connected after receiving a recognized configuration.
 
-On Debian, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
+On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
 > [!NOTE]
 > The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. History currently lives in memory. Additional lane modes, reconnect behavior and full hardware/desktop acceptance are still under development.
@@ -115,7 +115,7 @@ dotnet run --project tests/FireTime.Protocol.Checks
 dotnet run --project tests/FireTime.Core.Checks
 ```
 
-GitHub Actions runs build and regression checks on Windows and Linux.
+GitHub Actions runs build and regression checks on Windows and Linux, plus package lifecycle checks in Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS containers.
 
 ## 📚 Documentation
 
@@ -127,7 +127,7 @@ GitHub Actions runs build and regression checks on Windows and Linux.
 | [Roadmap](docs/roadmap.md) | Development priorities |
 | [Changelog](CHANGELOG.md) | Version history |
 | [Development guidelines](AGENTS.md) | Repository conventions |
-| [Installation and removal](docs/installation.md) | Windows setup, Debian package and local data cleanup |
+| [Installation and removal](docs/installation.md) | Windows setup, Debian/Ubuntu package and local data cleanup |
 | [Brand assets](docs/branding.md) | FireTime logo, app icon and wordmarks |
 
 ## 🗺️ What's next?
@@ -135,7 +135,7 @@ GitHub Actions runs build and regression checks on Windows and Linux.
 - Validate persisted connection preferences, appearance and window placement on real multi-monitor setups.
 - Improve hardware fault handling, diagnostic export and result export.
 - Verify and implement additional timing modes.
-- Validate native Windows and Debian installers on physical desktops.
+- Validate native Windows, Debian and Ubuntu installers on physical desktops.
 - Prepare integrations with other competition systems.
 
 Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha is developed in [PR #6](https://github.com/pataho/FireTime/pull/6).

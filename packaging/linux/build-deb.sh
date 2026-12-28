@@ -34,7 +34,7 @@ Architecture: amd64
 Maintainer: FireTime <101118996+pataho@users.noreply.github.com>
 Section: utils
 Priority: optional
-Depends: ca-certificates, libc6, libgcc-s1, libgssapi-krb5-2, libicu76 | libicu72, libssl3t64 | libssl3, libstdc++6, tzdata, zlib1g, libx11-6, libice6, libsm6, libfontconfig1, libxext6, libxi6, libxrandr2, libxcursor1, libxrender1, libxfixes3, libgl1
+Depends: ca-certificates, libc6, libgcc-s1, libgssapi-krb5-2, libicu78 | libicu76 | libicu74 | libicu72 | libicu70, libssl3t64 | libssl3, libstdc++6, tzdata, zlib1g, libx11-6, libice6, libsm6, libfontconfig1, libxext6, libxi6, libxrandr2, libxcursor1, libxrender1, libxfixes3, libgl1
 Homepage: https://github.com/pataho/FireTime
 Description: Fire sport timing and virtual scoreboards
  Czech desktop companion to LV timing devices, with passive serial reception.

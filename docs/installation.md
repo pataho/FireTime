@@ -1,6 +1,6 @@
 # Installation and complete removal
 
-The hardware alpha builds self-contained Windows x64 and Debian amd64 packages. The .NET SDK/runtime does not need to be installed separately. Packages are CI artifacts until a release is explicitly approved. They are currently unsigned; Windows SmartScreen may warn.
+The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Packages are CI artifacts until a release is explicitly approved. They are currently unsigned; Windows SmartScreen may warn.
 
 ## Windows
 
@@ -10,7 +10,9 @@ Close FireTime before installing a newer version. Install over the existing inst
 
 To completely uninstall, close FireTime and select FireTime in **Settings → Apps → Installed apps → Uninstall**. This removes the installed application, shortcuts, uninstall registration, `%LOCALAPPDATA%\FireTime\settings.json` and orphaned preference-write temporary files, then removes the settings directory if empty. Other files (including manually saved exports) are not deleted.
 
-## Debian 12 / 13 (amd64)
+## Debian and Ubuntu (amd64)
+
+The same `.deb` targets Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04 LTS. The package declares alternative ICU and OpenSSL dependencies so APT selects the versions available in the distribution. No separate Ubuntu build is required.
 
 Install the package from the Linux installer artifact:
 
@@ -44,4 +46,4 @@ Plain apt remove/purge removes the package, launcher and desktop integration, bu
 
 ## Validation
 
-CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover installation, reinstallation without changing settings, and uninstall removing the application and settings. Debian container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Debian GUI installation or real hardware acceptance.
+CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover installation, reinstallation without changing settings, and uninstall removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Linux GUI installation or real hardware acceptance.

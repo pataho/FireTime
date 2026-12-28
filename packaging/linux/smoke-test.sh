@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Called inside a disposable Debian container, not on a developer workstation.
+# Called inside a disposable Debian or Ubuntu container, not on a developer workstation.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+cat /etc/os-release
+# Ensure this is the same universal package on every supported distribution.
+test "$(dpkg --print-architecture)" = amd64
 apt-get update -qq
 apt-get install -y /packages/FireTime-*-linux-amd64.deb
 test -x /usr/lib/firetime/FireTime
