@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.1.0"><img alt="Preview 0.1.0" src="https://img.shields.io/badge/preview-v0.1.0-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.2"><img alt="Hardware alpha 0.2.0-alpha.2" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.2-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** The current downloadable preview, [v0.1.0](https://github.com/pataho/FireTime/releases/tag/v0.1.0), is simulation-only. The [hardware alpha](https://github.com/pataho/FireTime/tree/feature/desktop-alpha) (0.2.0-alpha.1) adds passive serial reception for the LV 4.70 timer. It is not yet a production release. The physical timing system remains authoritative.
+> **Early development.** The current downloadable [v0.2.0-alpha.2 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.2) supports passive serial reception for LV 4.70 and independent scoreboard label styles. It is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -44,18 +44,18 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
 | Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
 
-The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
+The hardware alpha saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
 ## 🚀 Getting started
 
-### Download a preview
+### Download the hardware alpha
 
-Visit the [releases page](https://github.com/pataho/FireTime/releases) for available versioned preview archives.
+Visit the [releases page](https://github.com/pataho/FireTime/releases) for available versioned pre-releases.
 
 - **Windows x64:** portable self-contained application.
 - **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
 
-The released v0.1.0 archives are portable. The hardware alpha builds versioned Windows installers and a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS as [GitHub Actions artifacts](https://github.com/pataho/FireTime/actions/workflows/ci.yml). Installation, updates and complete removal are explained in the [installation guide](docs/installation.md).
+The current pre-release includes portable archives, a Windows per-user installer, a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS, and SHA256 checksums. See the [installation guide](docs/installation.md).
 
 ### Build from source
 
@@ -67,14 +67,7 @@ cd FireTime
 dotnet run --project src/FireTime.Desktop
 ```
 
-The default branch contains the released simulation preview. To try the current hardware alpha:
-
-```bash
-git switch feature/desktop-alpha
-dotnet run --project src/FireTime.Desktop
-```
-
-The simulation preview starts in simulation mode. In the hardware alpha, choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen.
+The default branch contains the hardware alpha. Choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen. Each display kind can follow the timer's L/P/C labels or use classic LEVÝ PROUD / PRAVÝ PROUD labels; the choice is saved locally and updates open displays.
 
 ## 🔌 Hardware
 
@@ -141,7 +134,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 - Validate native Windows, Debian and Ubuntu installers on physical desktops.
 - Prepare integrations with other competition systems.
 
-Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha is developed in [PR #6](https://github.com/pataho/FireTime/pull/6).
+Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The initial hardware alpha and label-style update were merged in [PR #6](https://github.com/pataho/FireTime/pull/6) and [PR #12](https://github.com/pataho/FireTime/pull/12).
 
 ## 📄 License
 
