@@ -25,7 +25,11 @@
 - Delete a selected archived competition or training with explicit confirmation; preserve the active and other archived sessions.
 - Decode all four remaining observed LV 4.70 configuration settings (target LED count, first-target flash, external display info and bottom-row time); accept their alternate values without dropping synchronization. Virtual labels follow Info display; physical external display validation and bottom-row layout remain pending.
 - Keep the selected diagnostic log snapshot and scroll position stable across window activation changes; resume live presentation with Refresh without pausing serial capture.
-- Hardware and physical desktop installation acceptance remain pending; no transmit support.
+- Clamp PC-derived running display at 999.999 s without creating a result.
+- Persistent red warning for unrecognized communication; recognizable time frames before synchronization do not trigger it.
+- A5 recalls the last captured complete attempt without duplicating history; AA clears the display.
+- Quick listening from the dashboard using saved timer model and serial port.
+- Owner confirmed diagnostic focus/scroll fix and A5 recall; remaining hardware and physical desktop installation acceptance is pending. No transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)
 
