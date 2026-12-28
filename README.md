@@ -22,7 +22,7 @@ dotnet run --project tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj
 dotnet run --project src/FireTime.Desktop/FireTime.Desktop.csproj
 ```
 
-The preview starts in simulation mode. Start a demo attempt to see the configured preparation countdown (3:00), a simulated start after five seconds, estimated PC elapsed times, and the captured LV 4.70 results PP 6.808 s and LP 12.814 s in real time. The start indicator is yellow for 1.2 seconds. Estimates are marked ≈ and never saved as results. Open independent scoreboards in Displeje; use F11 to toggle fullscreen. Diagnostics is opt-in in Nastavení. Results are in-memory demo data, not official results. No COM port is opened and no data is transmitted. Hardware I/O, installers and persistent settings are future work.
+The preview starts in simulation mode. Start a demo attempt to see the configured preparation countdown (3:00), a simulated start after five seconds, estimated PC elapsed times, and the captured LV 4.70 results PP 6.808 s and LP 12.814 s in real time. The start indicator is yellow for 1.2 seconds. Running times are distinguished by phase and color rather than approximation symbols; PC-derived values are never saved as results. Open independent scoreboards in Displeje; use F11 to toggle fullscreen. Diagnostics is opt-in in Nastavení. Results are in-memory demo data, not official results. No COM port is opened and no data is transmitted. Hardware I/O, installers and persistent settings are future work.
 
 [Manual preview validation](docs/desktop-validation.md) is required before accepting this alpha.
 

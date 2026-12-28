@@ -4,7 +4,7 @@
 - Product: FireTime, a desktop companion to fire sport timing devices, initially LV (casomiry.com), version 4.70 as reported by the owner. Czech UI initially; use English for code, identifiers, technical docs and commit messages.
 - Target C#/.NET 10 and Avalonia UI. Keep protocol/device, application state, UI, persistence and integrations separate. No UI dependency in protocol/domain code.
 - Record evidence before adding a device behavior. Distinguish observed, inferred and unknown protocol details. Identify the tested device and version; do not assume compatibility with other LV versions. Do not treat different lane modes as interchangeable or map results outside the verified one-attack mode.
-- Hardware timestamps/results are authoritative. PC-derived elapsed/ countdown values are estimates and must be labeled as such. Never synthesize official results.
+- Hardware timestamps/results are authoritative. PC-derived elapsed/countdown values are not official results. Distinguish running times from captured results using phase labels and colors; per the owner, omit approximation symbols and estimate disclaimers in the timing UI. Never synthesize official results.
 - RX only by default; no arbitrary commands, probing or TX until explicitly approved and supported by documented/tested hardware behavior. Consider RTS/DTR behavior and disconnects.
 - Serial I/O off UI thread. Handle cancellation, partial reads, framing, stale state, unplugging and reconnect; do not silently invent synchronization.
 - Keep HEX and technical logs in opt-in debug view. Show approachable Czech labels, status and clear actionable errors. Do not expose competitor data or secrets in diagnostics.

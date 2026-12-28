@@ -11,7 +11,7 @@ Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only 
 
 ## Manual acceptance — pending
 - Launch on Windows and Debian, verify the simulation banner and no serial port access.
-- Start simulation: preparation counts down from 3:00 (estimated), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state.
+- Start simulation: preparation counts down from 3:00 (estimated), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state. Owner preference: clean digits without approximation symbols or estimate disclaimers; running and captured times remain visually distinct.
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
 - Show a target error and restore both targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
 - Enable diagnostics, verify HEX including 5A3A and BA frames; disable it and verify navigation is hidden.

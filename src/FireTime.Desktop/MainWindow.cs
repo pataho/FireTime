@@ -158,7 +158,7 @@ internal sealed class MainWindow : Window
             : session.Phase == AttemptPhase.Complete ? palette.Good : palette.Accent;
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         preparationLabel.Text = timing.PreparationRemainingSeconds is int seconds
-            ? Countdown(seconds) + "  ·  odhad PC" : "Čas přípravy neznámý";
+            ? Countdown(seconds) : "Čas přípravy neznámý";
         UpdateTime(leftNumber, leftSource, session.LeftMilliseconds, timing);
         UpdateTime(rightNumber, rightSource, session.RightMilliseconds, timing);
     }

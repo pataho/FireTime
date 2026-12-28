@@ -39,9 +39,6 @@ internal sealed class ScoreboardWindow : Window
         countdown = Digits();
         countdown.Foreground = StartBrush;
         preparationPanel.Children.Add(countdown);
-        var estimateLabel = Text("Orientační odpočet z PC", Brushes.White, 30, true);
-        estimateLabel.TextAlignment = TextAlignment.Center;
-        preparationPanel.Children.Add(estimateLabel);
         canvas.Children.Add(preparationPanel);
         resultPanel = Stack(28);
         canvas.Children.Add(resultPanel);
