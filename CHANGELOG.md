@@ -17,6 +17,7 @@
 - Choose a connected monitor for each new virtual display, or reuse its saved placement; account for per-monitor scaling.
 - Persist independent virtual display options per kind: labels, branding, ordinary phase, fullscreen controls and combined layout. Required simulation and safety status remain visible.
 - Add an About section with actual assembly version/build, supported timer, OS and runtime.
+- Select and copy displayed timing values, history, diagnostic text, device settings and application details with Ctrl+C. Keep log/history selection stable during incoming traffic.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

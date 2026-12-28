@@ -94,6 +94,22 @@ internal static class Presentation
         TextWrapping = TextWrapping.Wrap
     };
 
+    // Read-only, keyboard-accessible data. Do not make decorative labels tab stops.
+    public static SelectableTextBlock CopyText(string text, IBrush color, double size = 14, bool strong = false) => new()
+    {
+        Text = text, Foreground = color, FontSize = size, Focusable = true,
+        FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal,
+        TextWrapping = TextWrapping.Wrap,
+        SelectionBrush = new SolidColorBrush(Color.Parse("#2766B5")),
+        SelectionForegroundBrush = Brushes.White
+    };
+
+    // Avoid replacing a stable value on every 50 ms timing tick.
+    public static void SetDisplayText(TextBlock block, string text)
+    {
+        if (block.Text != text) block.Text = text;
+    }
+
     public static Border Card(Palette p, Control content, double padding = 20) => new()
     {
         Background = p.Surface, BorderBrush = p.Border, BorderThickness = new Thickness(1),

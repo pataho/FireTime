@@ -41,6 +41,10 @@ internal sealed partial class MainWindow : Window
     private bool replayActive;
     private long preparationStarted;
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
+    private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus;
+    private Border? historyWarning;
+    private bool copyRefreshPending;
+    private object? renderedSessionState;
     private Border? leftCard, rightCard;
 
     public MainWindow()
@@ -74,7 +78,7 @@ internal sealed partial class MainWindow : Window
             SavePreferences();
         };
         ticker.Tick += (_, _) => Tick();
-        session.Changed += Refresh;
+        session.Changed += RefreshOnSessionChanged;
         SizeChanged += (_, _) =>
         {
             bool next = Bounds.Width < 1040;
@@ -86,7 +90,7 @@ internal sealed partial class MainWindow : Window
             listenerGeneration++;
             listenerCancellation?.Cancel();
             ticker.Stop();
-            session.Changed -= Refresh;
+            session.Changed -= RefreshOnSessionChanged;
             foreach (var display in displays.ToArray()) display.Close();
         };
         BuildShell();
@@ -129,18 +133,74 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
+    // Session events can arrive much faster than the user can drag across text.
+    // Avoid rebuilding static pages on irrelevant messages; pause only log/history
+    // presentation during selection, never the underlying timing or capture.
+    private object? SessionViewState() => page switch
+    {
+        "Přehled" => (session.Connection, session.Configuration, session.Targets,
+            session.AttemptNumber, session.ActiveLane, replayActive, historyError),
+        "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
+            session.TargetTime, session.ConnectionError, ListenerActive, historyError),
+        "Displeje" => (session.Connection, historyError),
+        "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults),
+        "Diagnostika" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
+        _ => null
+    };
+
+    private bool SelectingText()
+    {
+        var focused = FocusManager?.GetFocusedElement();
+        return focused is SelectableTextBlock block && TopLevel.GetTopLevel(block) == this &&
+            (block.SelectionStart != block.SelectionEnd || block.IsPointerOver);
+    }
+
+    private bool HoldingCopyView() => SelectingText() ||
+        FocusManager?.GetFocusedElement() is Button { IsPressed: true };
+
+    private void RefreshOnSessionChanged()
+    {
+        var state = SessionViewState();
+        UpdateHeader();
+        if (state is not null && Equals(state, renderedSessionState))
+        {
+            if (page == "Přehled") RefreshTiming(session.GetTimingSnapshot());
+            return;
+        }
+        if (page is "Výsledky" or "Diagnostika" && HoldingCopyView())
+        {
+            copyRefreshPending = true;
+            if (copyRefreshNotice is not null)
+                SetDisplayText(copyRefreshNotice, "Nové záznamy čekají na obnovení.");
+            return;
+        }
+        Refresh();
+    }
+
+    private void AddCopyHint(StackPanel stack)
+    {
+        var actions = Wrap();
+        copyRefreshNotice = Text("Označ text myší a použij Ctrl+C.", palette.Muted);
+        AddWrapped(actions, copyRefreshNotice);
+        AddWrapped(actions, Button("Obnovit", Refresh));
+        stack.Children.Add(actions);
+    }
+
     private void Refresh()
     {
+        copyRefreshPending = false;
+        copyRefreshNotice = null;
+        lastReceivedLabel = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
         header.Children.Add(Text(page, palette.Text, 30, true));
-        header.Children.Add(Text(session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
-            "LV 4.70  •  " + ConnectionLabel(session), session.IsSimulation ? palette.Warning :
-            session.Connection == DeviceConnection.Connected ? palette.Good : palette.Warning, 13, true));
+        headerStatus = Text("", palette.Warning, 13, true);
+        header.Children.Add(headerStatus);
         stack.Children.Add(header);
-        if (historyError is not null)
-            stack.Children.Add(Card(palette, Text("Výsledky nelze načíst nebo uložit. Nové výsledky exportuj do CSV; existující soubor nebude přepsán, pokud se jej nepodařilo načíst.", palette.Warning)));
+        historyWarning = Card(palette, Text("Výsledky nelze načíst nebo uložit. Nové výsledky exportuj do CSV; existující soubor nebude přepsán, pokud se jej nepodařilo načíst.", palette.Warning));
+        stack.Children.Add(historyWarning);
+        UpdateHeader();
         switch (page)
         {
             case "Výsledky": Results(stack); break;
@@ -152,16 +212,29 @@ internal sealed partial class MainWindow : Window
         double offset = body.Offset.Y;
         body.Content = stack;
         body.Offset = new Vector(0, offset);
+        renderedSessionState = SessionViewState();
+    }
+
+    private void UpdateHeader()
+    {
+        if (headerStatus is not null)
+        {
+            SetDisplayText(headerStatus, session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
+                "LV 4.70  •  " + ConnectionLabel(session));
+            headerStatus.Foreground = !session.IsSimulation && session.Connection == DeviceConnection.Connected
+                ? palette.Good : palette.Warning;
+        }
+        if (historyWarning is not null) historyWarning.IsVisible = historyError is not null;
     }
 
     private void Dashboard(StackPanel stack)
     {
         var state = Stack(5);
-        phaseLabel = Text("", palette.Accent, 24, true);
+        phaseLabel = CopyText("", palette.Accent, 24, true);
         state.Children.Add(phaseLabel);
-        preparationLabel = Text("", palette.Warning, 32, true);
+        preparationLabel = CopyText("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
-        state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
+        state.Children.Add(CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
         if (!session.IsSimulation)
         {
             if (session.Connection != DeviceConnection.Connected)
@@ -169,8 +242,8 @@ internal sealed partial class MainWindow : Window
                 state.Children.Add(Text(ConnectionHint(session), palette.Muted));
                 state.Children.Add(Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }, true));
             }
-            if (session.LastReceivedAt is { } received)
-                state.Children.Add(Text($"Poslední data: {received:HH:mm:ss}", palette.Muted));
+            lastReceivedLabel = CopyText("", palette.Muted);
+            state.Children.Add(lastReceivedLabel);
         }
         stack.Children.Add(Card(palette, state));
         if (session.Configuration is { Mode: not LaneMode.OneAttack })
@@ -230,8 +303,8 @@ internal sealed partial class MainWindow : Window
     {
         var group = Stack(6);
         group.Children.Add(Text($"Dráha {lane}", palette.Muted, 14, true));
-        group.Children.Add(Text($"L{lane} — {Target(left)}", left == true ? palette.Error : left == false ? palette.Good : palette.Muted, 16, true));
-        group.Children.Add(Text($"P{lane} — {Target(right)}", right == true ? palette.Error : right == false ? palette.Good : palette.Muted, 16, true));
+        group.Children.Add(CopyText($"L{lane} — {Target(left)}", left == true ? palette.Error : left == false ? palette.Good : palette.Muted, 16, true));
+        group.Children.Add(CopyText($"P{lane} — {Target(right)}", right == true ? palette.Error : right == false ? palette.Good : palette.Muted, 16, true));
         return group;
     }
 
@@ -240,7 +313,7 @@ internal sealed partial class MainWindow : Window
         var content = Stack(10);
         heading = Text(title, palette.Muted, 13, true);
         content.Children.Add(heading);
-        number = Text("—", palette.Text, 64, true);
+        number = CopyText("—", palette.Text, 64, true);
         number.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
         var view = new Viewbox { Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, Child = number, MaxHeight = 92 };
         content.Children.Add(view);
@@ -252,13 +325,18 @@ internal sealed partial class MainWindow : Window
     private void RefreshTiming(TimingSnapshot timing)
     {
         if (page != "Přehled" || phaseLabel is null || preparationLabel is null) return;
-        phaseLabel.Text = session.IsSimulation || session.Connection == DeviceConnection.Connected
-            ? LivePhase(session.Phase, timing) : ConnectionLabel(session);
+        SetDisplayText(phaseLabel, session.IsSimulation || session.Connection == DeviceConnection.Connected
+            ? LivePhase(session.Phase, timing) : ConnectionLabel(session));
+        if (lastReceivedLabel is not null)
+        {
+            lastReceivedLabel.IsVisible = session.LastReceivedAt.HasValue;
+            SetDisplayText(lastReceivedLabel, session.LastReceivedAt is { } received ? $"Poslední data: {received:HH:mm:ss}" : "");
+        }
         phaseLabel.Foreground = timing.StartHighlight ? palette.Warning
             : session.Phase == AttemptPhase.Complete ? palette.Good : session.Phase == AttemptPhase.DataError ? palette.Error : palette.Accent;
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
-        preparationLabel.Text = timing.PreparationRemainingSeconds is int seconds
-            ? Countdown(seconds) : "Čas přípravy neznámý";
+        SetDisplayText(preparationLabel, timing.PreparationRemainingSeconds is int seconds
+            ? Countdown(seconds) : "Čas přípravy neznámý");
         UpdateTime(leftCard, leftTitle, leftNumber, leftSource, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateTime(rightCard, rightTitle, rightNumber, rightSource, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
@@ -270,7 +348,7 @@ internal sealed partial class MainWindow : Window
         card.Background = isResult ? palette.ResultBackground : palette.Surface;
         card.BorderBrush = isResult ? palette.ResultBorder : palette.Border;
         heading.Foreground = isResult ? palette.ResultText : palette.Muted;
-        number.Text = DisplayTime(captured, timing);
+        SetDisplayText(number, DisplayTime(captured, timing));
         number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
             : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
         source.Foreground = isResult ? palette.ResultText : palette.Muted;
@@ -279,6 +357,7 @@ internal sealed partial class MainWindow : Window
 
     private void Tick()
     {
+        if (copyRefreshPending && !HoldingCopyView()) Refresh();
         if (session.IsSimulation && replayActive) AdvanceDemo();
         var timing = session.GetTimingSnapshot();
         RefreshTiming(timing);
@@ -334,14 +413,15 @@ internal sealed partial class MainWindow : Window
         export.IsEnabled = session.History.Count > 0 && !exporting;
         stack.Children.Add(export);
         ExportStatus(stack, "Výsledky");
+        AddCopyHint(stack);
         if (session.History.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in session.History.Reverse())
         {
             var row = Stack(6);
-            row.Children.Add(Text($"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
-            row.Children.Add(Text($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Text, 20, true));
-            row.Children.Add(Text($"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", palette.Good, 18, true));
+            row.Children.Add(CopyText($"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}", palette.Text, 17, true));
+            row.Children.Add(CopyText($"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s", palette.Text, 20, true));
+            row.Children.Add(CopyText($"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", palette.Good, 18, true));
             stack.Children.Add(Card(palette, row));
         }
     }
@@ -492,11 +572,11 @@ internal sealed partial class MainWindow : Window
             connection.Children.Add(buttons);
             if (ports.Length == 0 && !listingPorts) connection.Children.Add(Text("Nebyl nalezen žádný sériový port.", palette.Warning));
             if (!listingPorts && selectedPort is null && preferences.PreferredPort is { } preferred)
-                connection.Children.Add(Text($"Uložený port {preferred} není dostupný.", palette.Warning));
-            if (portListError is not null) connection.Children.Add(Text(portListError, palette.Error));
+                connection.Children.Add(CopyText($"Uložený port {preferred} není dostupný.", palette.Warning));
+            if (portListError is not null) connection.Children.Add(CopyText(portListError, palette.Error));
             if (session.ConnectionError is not null)
             {
-                connection.Children.Add(Text(session.ConnectionError, palette.Error));
+                connection.Children.Add(CopyText(session.ConnectionError, palette.Error));
                 connection.Children.Add(Text("Po připojení kabelu obnov seznam portů a začni znovu poslouchat. Časomíra musí odeslat konfiguraci.", palette.Muted));
             }
         }
@@ -505,10 +585,10 @@ internal sealed partial class MainWindow : Window
         device.Children.Add(Text("Časomíra LV 4.70", palette.Text, 19, true));
         device.Children.Add(Text(session.IsSimulation ? "Pouze čtení – hodnoty ze simulované konfigurace." :
             session.Connection == DeviceConnection.Connected ? "Nastavení přijaté z časomíry (pouze čtení)." : "Čeká na konfiguraci z časomíry.", palette.Muted));
-        device.Children.Add(Text($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
-        device.Children.Add(Text($"Dráhy: {Mode(session.Configuration?.Mode)}", palette.Text));
-        device.Children.Add(Text($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
-        device.Children.Add(Text($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
+        device.Children.Add(CopyText($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
+        device.Children.Add(CopyText($"Dráhy: {Mode(session.Configuration?.Mode)}", palette.Text));
+        device.Children.Add(CopyText($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
+        device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
         stack.Children.Add(Card(palette, device));
 
         var appearance = Stack(12);
@@ -531,20 +611,20 @@ internal sealed partial class MainWindow : Window
             BuildShell();
         }));
         if (preferenceError is not null)
-            appearance.Children.Add(Text("Nastavení aplikace nelze načíst nebo uložit: " + preferenceError, palette.Warning));
+            appearance.Children.Add(CopyText("Nastavení aplikace nelze načíst nebo uložit: " + preferenceError, palette.Warning));
         stack.Children.Add(Card(palette, appearance));
         var about = Stack(8);
         about.Children.Add(Text("O aplikaci", palette.Text, 19, true));
         string informationalVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "Neznámá";
         string[] versionParts = informationalVersion.Split('+', 2);
-        about.Children.Add(Text($"FireTime  {versionParts[0]}", palette.Text, 21, true));
+        about.Children.Add(CopyText($"FireTime  {versionParts[0]}", palette.Text, 21, true));
         if (versionParts.Length > 1)
-            about.Children.Add(Text("Sestavení: " + versionParts[1], palette.Muted, 12));
+            about.Children.Add(CopyText("Sestavení: " + versionParts[1], palette.Muted, 12));
         about.Children.Add(Text("Aplikace pro hasičský sport — LV 4.70", palette.Text));
-        about.Children.Add(Text($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
-        about.Children.Add(Text($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
-        about.Children.Add(Text("Projekt: github.com/pataho/FireTime", palette.Muted));
+        about.Children.Add(CopyText($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
+        about.Children.Add(CopyText($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
+        about.Children.Add(CopyText("Projekt: github.com/pataho/FireTime", palette.Muted));
         stack.Children.Add(Card(palette, about));
     }
 
@@ -552,9 +632,9 @@ internal sealed partial class MainWindow : Window
     {
         if (session == next || ListenerActive) return;
         if (session.IsSimulation) ResetDemo();
-        session.Changed -= Refresh;
+        session.Changed -= RefreshOnSessionChanged;
         session = next;
-        session.Changed += Refresh;
+        session.Changed += RefreshOnSessionChanged;
         foreach (var display in displays) display.SetSession(next);
         BuildShell();
     }
@@ -614,7 +694,7 @@ internal sealed partial class MainWindow : Window
             if (!closing && generation == listenerGeneration)
                 liveSession.Disconnect("Poslech časomíry byl neočekávaně ukončen.");
         }
-        if (!closing && generation == listenerGeneration) Refresh();
+        if (!closing && generation == listenerGeneration) RefreshOnSessionChanged();
     }
 
     private async Task StopListeningAsync()
@@ -644,12 +724,17 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(export);
         stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
         ExportStatus(stack, "Diagnostika");
-        foreach (var entry in session.Events.Reverse())
+        AddCopyHint(stack);
+        // A single read-only text surface allows selecting even several messages.
+        string log = string.Join("\n\n", session.Events.Reverse()
+            .Select(entry => $"{entry.Timestamp:HH:mm:ss.fff}   {entry.Description}\n{entry.Hex}"));
+        if (log.Length == 0)
+            stack.Children.Add(Card(palette, Text("Zatím žádné přijaté zprávy.", palette.Muted)));
+        else
         {
-            var row = Stack(3);
-            row.Children.Add(Text($"{entry.Timestamp:HH:mm:ss.fff}   {entry.Description}", palette.Text, 14, true));
-            row.Children.Add(Text(entry.Hex, palette.Accent, 13));
-            stack.Children.Add(Card(palette, row, 12));
+            var logText = CopyText(log, palette.Text, 14);
+            logText.FontFamily = new Avalonia.Media.FontFamily("monospace");
+            stack.Children.Add(Card(palette, logText, 12));
         }
     }
 }

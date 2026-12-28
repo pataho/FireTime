@@ -42,7 +42,7 @@ internal sealed class ScoreboardWindow : Window
         sourceLabel = Text("", Brushes.Orange, 29, true);
         sourceLabel.TextAlignment = TextAlignment.Center;
         canvas.Children.Add(sourceLabel);
-        phase = Text("", Brushes.White, 38, true);
+        phase = CopyText("", Brushes.White, 38, true);
         phase.TextAlignment = TextAlignment.Center;
         canvas.Children.Add(phase);
         preparationPanel = Stack(8);
@@ -82,13 +82,15 @@ internal sealed class ScoreboardWindow : Window
         ApplyOptions(options);
     }
 
-    private static TextBlock Digits() => new()
+    private static TextBlock Digits() => new SelectableTextBlock
     {
         Foreground = FinishedBrush,
         FontSize = 154, FontWeight = FontWeight.Bold,
         FontFamily = new FontFamily("monospace"),
         TextAlignment = TextAlignment.Center,
-        TextWrapping = TextWrapping.NoWrap
+        TextWrapping = TextWrapping.NoWrap, Focusable = true,
+        SelectionBrush = new SolidColorBrush(Color.Parse("#2766B5")),
+        SelectionForegroundBrush = Brushes.White
     };
 
     private static Border Line(string label, TextBlock value, out TextBlock caption)
@@ -136,15 +138,15 @@ internal sealed class ScoreboardWindow : Window
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
         bool supported = session.Configuration?.Mode == LaneMode.OneAttack;
-        phase.Text = !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
-            ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing);
+        SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
+            ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
             session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError;
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
         bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;
         resultPanel.IsVisible = available && supported && !preparing;
-        countdown.Text = timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—";
+        SetDisplayText(countdown, timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—");
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
@@ -153,7 +155,7 @@ internal sealed class ScoreboardWindow : Window
     {
         if (card is null || digits is null) return;
         card.Background = isResult ? ResultBackground : Brushes.Black;
-        digits.Text = DisplayTime(captured, timing);
+        SetDisplayText(digits, DisplayTime(captured, timing));
         digits.Foreground = isResult ? Brushes.White : captured.HasValue ? FinishedBrush : timing.ElapsedMilliseconds.HasValue ? EstimateBrush : Brushes.White;
     }
 
