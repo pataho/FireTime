@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -531,6 +533,19 @@ internal sealed partial class MainWindow : Window
         if (preferenceError is not null)
             appearance.Children.Add(Text("Nastavení aplikace nelze načíst nebo uložit: " + preferenceError, palette.Warning));
         stack.Children.Add(Card(palette, appearance));
+        var about = Stack(8);
+        about.Children.Add(Text("O aplikaci", palette.Text, 19, true));
+        string informationalVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? "Neznámá";
+        string[] versionParts = informationalVersion.Split('+', 2);
+        about.Children.Add(Text($"FireTime  {versionParts[0]}", palette.Text, 21, true));
+        if (versionParts.Length > 1)
+            about.Children.Add(Text("Sestavení: " + versionParts[1], palette.Muted, 12));
+        about.Children.Add(Text("Aplikace pro hasičský sport — LV 4.70", palette.Text));
+        about.Children.Add(Text($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
+        about.Children.Add(Text($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
+        about.Children.Add(Text("Projekt: github.com/pataho/FireTime", palette.Muted));
+        stack.Children.Add(Card(palette, about));
     }
 
     private void SwitchSession(TimingSession next)

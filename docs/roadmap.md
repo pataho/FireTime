@@ -24,6 +24,6 @@
 ## 0.4 — distribution
 - Windows per-user installer and Debian/Ubuntu .deb packaging with CI artifacts, versioning and preference cleanup (implemented in hardware alpha; manual validation pending).
 - Real Windows/Debian/Ubuntu installation, 4K/mixed-DPI tests and hardware smoke tests.
-- Release signing and update strategy to be decided.
+- Release signing to be decided. Update availability check deferred until the repository is public (issue #10).
 
 Vendor documentation may reorder these stages. No release promised until validated.

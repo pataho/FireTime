@@ -16,6 +16,7 @@
 - Automatically persist completed live results in an atomic local archive, restore history on launch, warn on save errors and protect against closing with unsaved results. Simulation stays in memory; uninstall preserves results.
 - Choose a connected monitor for each new virtual display, or reuse its saved placement; account for per-monitor scaling.
 - Persist independent virtual display options per kind: labels, branding, ordinary phase, fullscreen controls and combined layout. Required simulation and safety status remain visible.
+- Add an About section with actual assembly version/build, supported timer, OS and runtime.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)
