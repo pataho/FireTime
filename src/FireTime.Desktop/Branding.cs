@@ -6,7 +6,8 @@ namespace FireTime.Desktop;
 
 internal static class Branding
 {
-    private static readonly Uri LogoUri = new("avares://FireTime/Assets/firetime.png");
+    private static readonly Uri LogoUri = new("avares://FireTime/Assets/firetime-logo.png");
+    private static readonly Uri IconUri = new("avares://FireTime/Assets/firetime.png");
 
     public static Bitmap Logo { get; } = LoadLogo();
 
@@ -18,7 +19,7 @@ internal static class Branding
 
     public static WindowIcon CreateWindowIcon()
     {
-        using var stream = AssetLoader.Open(LogoUri);
+        using var stream = AssetLoader.Open(IconUri);
         return new WindowIcon(stream);
     }
 }

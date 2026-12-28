@@ -74,7 +74,10 @@ internal sealed class MainWindow : Window
         var navigation = Stack(16);
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         brand.Children.Add(new Image { Source = Branding.Logo, Width = 36, Height = 36 });
-        brand.Children.Add(Text("FireTime", palette.Text, 27, true));
+        var wordmark = Text("FireTime", palette.Text, 27, true);
+        wordmark.FontStyle = Avalonia.Media.FontStyle.Italic;
+        wordmark.FontWeight = Avalonia.Media.FontWeight.Bold;
+        brand.Children.Add(wordmark);
         navigation.Children.Add(brand);
         navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
         Panel items = compact ? Wrap() : Stack(6);
