@@ -39,6 +39,7 @@ internal sealed class MainWindow : Window
     {
         session = liveSession;
         Title = "FireTime — LV 4.70";
+        Icon = Branding.CreateWindowIcon();
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ticker.Tick += (_, _) => Tick();
@@ -71,7 +72,10 @@ internal sealed class MainWindow : Window
         else
             root.ColumnDefinitions = new ColumnDefinitions("224,*");
         var navigation = Stack(16);
-        navigation.Children.Add(Text("FireTime", palette.Text, 27, true));
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        brand.Children.Add(new Image { Source = Branding.Logo, Width = 36, Height = 36 });
+        brand.Children.Add(Text("FireTime", palette.Text, 27, true));
+        navigation.Children.Add(brand);
         navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
         Panel items = compact ? Wrap() : Stack(6);
         foreach (string name in new[] { "Přehled", "Výsledky", "Displeje", "Nastavení", "Diagnostika" })

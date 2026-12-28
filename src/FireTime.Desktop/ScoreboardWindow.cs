@@ -29,6 +29,7 @@ internal sealed class ScoreboardWindow : Window
     {
         this.session = session;
         Title = kind switch { DisplayKind.Left => "FireTime — LP", DisplayKind.Right => "FireTime — PP", _ => "FireTime — LP + PP" };
+        Icon = Branding.CreateWindowIcon();
         Width = 850; Height = 480; MinWidth = 320; MinHeight = 220;
         Background = Brushes.Black;
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
