@@ -1,0 +1,13 @@
+# Security policy
+
+FireTime is currently an early hardware alpha. The newest published alpha is the preferred version for reproducing and investigating security issues. No long-term support or response-time commitment is currently provided.
+
+## Reporting a vulnerability
+
+Please use GitHub's [private vulnerability reporting form](https://github.com/pataho/FireTime/security/advisories/new) when available. If private reporting is not enabled, open an issue asking for a private reporting channel without disclosing any vulnerability details.
+
+Include the app version, operating system, affected component, reproduction steps and impact. Where possible, reproduce with simulation or an isolated test device. Do not test against a live competition without authorization.
+
+Do not publish credentials, personal information, competition records or unredacted diagnostic files. Share the minimum sanitized evidence necessary for investigation.
+
+For ordinary bugs and hardware compatibility problems, use [GitHub Issues](https://github.com/pataho/FireTime/issues).

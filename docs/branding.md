@@ -14,3 +14,5 @@ The selected **5A** identity combines a bright orange neon stopwatch with an int
 Primary identity colours: flame orange / yellow / red, deep navy (`#101C2C`), and light neutral text (`#F1F5F9`). The italic, bold wordmark is set in Inter. Preserve the mark's proportions, transparent edges and contrast. The approved neon PNG remains the raster master; the SVG is a hand-drawn scalable interpretation with simplified gradients and glow, not a pixel-identical trace. The former vector concept remains in Git history.
 
 The README uses theme-adaptive wordmarks. The app sidebar uses the transparent mark; window and Windows executable icons use the dark tile.
+
+For use of the project name and marks, see [TRADEMARKS.md](../TRADEMARKS.md) and the [additional terms](../ADDITIONAL_TERMS.md).

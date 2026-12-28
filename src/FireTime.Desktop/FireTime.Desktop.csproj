@@ -1,12 +1,27 @@
+<!--
+  Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+  SPDX-License-Identifier: GPL-3.0-only
+  Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
+-->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <Version>0.2.0-alpha.2</Version>
     <AssemblyName>FireTime</AssemblyName>
+    <Copyright>Copyright © 2026 Patrik Horák</Copyright>
+    <RepositoryUrl>https://github.com/pataho/FireTime</RepositoryUrl>
     <ApplicationIcon>Assets/firetime.ico</ApplicationIcon>
     <RootNamespace>FireTime.Desktop</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../ADDITIONAL_TERMS.md" Link="ADDITIONAL_TERMS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../TRADEMARKS.md" Link="TRADEMARKS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../third-party/**/*" Link="third-party/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/firetime.png" />
     <AvaloniaResource Include="Assets/firetime-logo.png" />
