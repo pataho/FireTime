@@ -1,14 +1,15 @@
 # Roadmap
 
-## Foundation (current)
+## Foundation (implemented)
 - Repository conventions and evidence-based protocol documentation.
 - Pure configuration/result/target decoders and regression checks.
 - CI on Windows/Linux.
 
-## 0.1 — desktop preview
+## 0.1 — desktop preview (pre-release milestone; remaining manual validation tracked)
 - Avalonia shell and design system; Czech dashboard, settings, debug-only logs.
 - Demo/replay data and shared state; responsive layout, dark/light themes.
-- Virtual display window with fullscreen and scale-aware rendering.
+- Independent virtual display windows (LP, PP, combined) with fullscreen and scale-aware rendering; manual monitor placement.
+- In-memory demo result history; Windows/Linux desktop build and state checks in CI.
 
 ## 0.2 — hardware alpha
 - Serial transport and robust streaming decoder, reconnect and status handling.
@@ -16,7 +17,7 @@
 - Hardware test checklist and data fixtures; validate settings readout.
 
 ## 0.3 — results and displays
-- Multiple configurable virtual display windows, monitor selection and persisted layout.
+- Additional display configuration, explicit monitor selection and persisted layout.
 - Attempt history and durable storage/export, verified additional modes as tests permit.
 - Integration design and local event API only after explicit security decisions.
 
