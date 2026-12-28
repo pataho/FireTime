@@ -1,0 +1,15 @@
+# FireTime development instructions
+
+- Prefer incremental, reviewable changes. Use feature branches and PRs for substantial work; keep main stable. Do not force-push or rewrite history.
+- Product: FireTime, a desktop companion to fire sport timing devices, initially LCD466/4. Czech UI initially; use English for code, identifiers, technical docs and commit messages.
+- Target C#/.NET 10 and Avalonia UI. Keep protocol/device, application state, UI, persistence and integrations separate. No UI dependency in protocol/domain code.
+- Record evidence before adding a device behavior. Distinguish observed, inferred and unknown protocol details. Do not treat different lane modes as interchangeable or map results outside the verified one-attack mode.
+- Hardware timestamps/results are authoritative. PC-derived elapsed/ countdown values are estimates and must be labeled as such. Never synthesize official results.
+- RX only by default; no arbitrary commands, probing or TX until explicitly approved and supported by documented/tested hardware behavior. Consider RTS/DTR behavior and disconnects.
+- Serial I/O off UI thread. Handle cancellation, partial reads, framing, stale state, unplugging and reconnect; do not silently invent synchronization.
+- Keep HEX and technical logs in opt-in debug view. Show approachable Czech labels, status and clear actionable errors. Do not expose competitor data or secrets in diagnostics.
+- Verify resize, keyboard accessibility, light/dark theme, 100–200% scaling, 4K and multiple monitors; do not assume one desktop or DPI.
+- Add regression cases for every newly verified protocol message, with exact bytes and expected values. Test on Windows and Debian before claiming hardware compatibility.
+- Do not commit proprietary EXEs, extracted assemblies, personal email, raw captures with personal data or credentials. Only include sanitized protocol examples.
+- Release plan: versioned self-contained Win x64 installer and Debian amd64 .deb; CI build/test before packaging. Use scoped permissions, pin dependencies and avoid undocumented release changes.
+- Update docs and test evidence in the same change; explicitly mark unverified work. Do not introduce a public license or publish releases without owner agreement.

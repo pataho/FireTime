@@ -1,0 +1,23 @@
+# Architecture and decisions
+
+## Product scope
+FireTime complements a physical timer rather than replacing its measurement. Start/reset/finish events originate from hardware. The first release is a timing companion, not a complete competition administration system.
+
+## Planned boundaries
+- **FireTime.Protocol** (created): pure, framework-independent wire-format decoders, typed values, evidence-backed test vectors.
+- **FireTime.Devices**: transport abstraction, serial discovery and asynchronous RX, replay/simulator source, framing with bounded buffering and explicit recovery.
+- **FireTime.Core**: session and attempt state, configuration snapshots, observable events, authoritative integer milliseconds, connection/stale status.
+- **FireTime.Desktop**: Avalonia desktop shell, MVVM, Czech labels, responsive light/dark theme, dashboard, results, configuration and opt-in debug.
+- **Virtual displays**: independent windows subscribing to the same immutable snapshots; selectable screen, layout, font/theme, fullscreen and geometry persistence; explicit stale indicator.
+- **FireTime.Storage / Integrations** (later): SQLite for attempts, CSV export and versioned event schema/local API. No network listener by default; decide authorization before exposing one.
+
+Dependency direction: Desktop -> Core -> protocol/device abstractions; infrastructure implements abstractions. Pure decoding has no dependency on GUI, serial APIs or database. Keep I/O cancellation explicit. Preserve original bytes and receive timestamps in opt-in diagnostics; use integer milliseconds for results.
+
+## UI decisions
+Czech-first; avoid HEX/COM details in normal views except understandable connection status. User selects serial device in Settings (Windows COM ports, Linux /dev/tty*). Read hardware configuration separately from preferences; do not offer unsupported writes. Handle unknown configuration, disconnected/stale values, incomplete attempts, and unverified modes explicitly. Design for keyboard access, large digits, 4K, mixed-DPI displays and scalable windows. Simulator visibly marked; never mix demo and live results.
+
+## Distribution
+Target .NET 10 and Avalonia; select/pin Avalonia and serial dependency versions when desktop scaffold is added. Initial Windows x64/debian amd64. Self-contained packages planned: Windows installer and Debian .deb, desktop entry and icon; non-root installation/runtime where feasible, Linux serial group permissions documented. CI on Windows/Linux; validate on actual Debian and real hardware, including multi-monitor and reconnect, before release. Version via SemVer, pre-releases until verified. No auto-update mechanism chosen yet.
+
+## Decisions pending
+Exact supported Debian releases, installer technology, settings/data location schema, localization tooling, integration interface and authentication, release signing, license and support for other timing devices.

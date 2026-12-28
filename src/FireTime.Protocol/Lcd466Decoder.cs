@@ -1,0 +1,63 @@
+namespace FireTime.Protocol;
+
+public enum LaneMode : byte
+{
+    OneLane = 1,
+    TwoLanes = 2,
+    ThreeLanes = 3,
+    FourLanes = 4,
+    OneAttack = 0xA,
+    TwoAttacks = 0xC
+}
+
+public enum AttackSide { Right, Left }
+public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
+public readonly record struct AttackResult(AttackSide Side, int Milliseconds);
+public readonly record struct TargetStatus(bool L1Error, bool P1Error);
+
+/// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
+public static class Lcd466Decoder
+{
+    public static bool TryDecodeConfiguration(ReadOnlySpan<byte> message, out TimerConfiguration value)
+    {
+        value = default;
+        if (message.Length != 2 || message[0] != 0x5A)
+            return false;
+        int b = message[1];
+        int seconds = ((b >> 4) & 7) * 60 + ((b & 0x80) != 0 ? 30 : 0);
+        var mode = (LaneMode)(b & 15);
+        if (seconds is < 120 or > 300 || !Enum.IsDefined(mode))
+            return false;
+        value = new(seconds, mode);
+        return true;
+    }
+
+    public static bool TryDecodeOneAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
+    {
+        value = default;
+        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] is not (1 or 2))
+            return false;
+        int ms = 0;
+        foreach (byte b in message[2..])
+        {
+            int high = b >> 4, low = b & 15;
+            if (high > 9 || low > 9)
+                return false;
+            ms = ms * 100 + high * 10 + low;
+        }
+        value = new(message[1] == 1 ? AttackSide.Right : AttackSide.Left, ms);
+        return true;
+    }
+
+    public static bool TryDecodeTargetStatus(byte b, out TargetStatus value)
+    {
+        value = default;
+        if (b is < 0xD0 or > 0xD3)
+            return false;
+        value = new((b & 1) != 0, (b & 2) != 0);
+        return true;
+    }
+
+    public static bool? DecodeSwitchingTargets(byte b) => b switch { 0xA1 => false, 0xA2 => true, _ => null };
+    public static bool? DecodeTargetTime(byte b) => b switch { 0xAC => false, 0xAE => true, _ => null };
+}

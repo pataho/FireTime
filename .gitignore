@@ -1,0 +1,16 @@
+bin/
+obj/
+artifacts/
+TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+*.jsonl
+*.exe
+*.msi
+*.deb
+.env
+.env.*
+!.env.example
