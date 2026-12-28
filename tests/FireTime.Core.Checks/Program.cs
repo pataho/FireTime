@@ -300,6 +300,21 @@ unplugged.BeginConnection();
 unplugged.PortOpened();
 unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
 Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
+// Clearing history is a local operation and never interrupts a physical attempt.
+var clearable = new DemoSession();
+clearable.Apply([0xAB]);
+Check(!clearable.TryClearHistory() && clearable.Phase == AttemptPhase.Running, "Cannot clear history while measuring");
+clearable.Apply([0xBA, 1, 0, 0x68, 0x08]);
+clearable.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(clearable.History.Count == 1 && clearable.TryClearHistory() && clearable.History.Count == 0 &&
+    clearable.Phase == AttemptPhase.Complete && clearable.LeftMilliseconds == 12814 && clearable.RightMilliseconds == 6808,
+    "Clearing history retains the physical completed state");
+clearable.Apply([0x55]);
+Check(!clearable.TryClearHistory() && clearable.Phase == AttemptPhase.Preparation, "Cannot clear history during preparation");
+clearable.Apply([0xAB]);
+clearable.Apply([0xBA, 1, 0, 0x68, 0x08]);
+clearable.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(clearable.History.Count == 1 && clearable.History[0].Number == 1, "After clear next attempt starts at one");
 var historyDir = Path.Combine(Path.GetTempPath(), "firetime-history-" + Guid.NewGuid().ToString("N"));
 var historyPath = Path.Combine(historyDir, "results.json");
 try
@@ -316,6 +331,8 @@ try
     restored.Receive(new Lv470StreamDecoder().Feed(capture));
     Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
     Check(archive.TrySave(restored.History, out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    Check(archive.TrySave([], out _) && new AttemptHistoryStore(historyPath).Load(out _).Count == 0,
+        "Explicit history clear survives restart");
     File.WriteAllText(historyPath, "{broken");
     var brokenArchive = new AttemptHistoryStore(historyPath);
     Check(brokenArchive.Load(out archiveError).Count == 0 && archiveError is not null &&

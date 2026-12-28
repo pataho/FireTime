@@ -20,6 +20,7 @@
 - Add an About section with actual assembly version/build, supported timer, OS and runtime.
 - Select and copy displayed timing values, history, diagnostic text, device settings and application details with Ctrl+C. Keep log/history selection stable during incoming traffic.
 - Select and copy a complete result card across all three lines (attempt, lane, timestamp, both currents and final result), retaining green result styling.
+- Clear the current result history only after confirmation and successful durable write; reset numbering for future attempts without transmitting or synthesizing a timer reset.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

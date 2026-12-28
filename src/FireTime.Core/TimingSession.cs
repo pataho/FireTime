@@ -38,6 +38,8 @@ public class TimingSession
     public int? LeftMilliseconds { get; private set; }
     public int? RightMilliseconds { get; private set; }
     public int AttemptNumber { get; private set; }
+    private int attemptSequence;
+    public bool CanManageHistory => Phase is AttemptPhase.Unknown or AttemptPhase.Ready or AttemptPhase.Complete;
     public int? ActiveLane { get; private set; }
     private AttackSide? firstSide;
     public event Action? Changed;
@@ -51,7 +53,7 @@ public class TimingSession
             if (restoredHistory is not null)
             {
                 history.AddRange(restoredHistory);
-                AttemptNumber = history.Count == 0 ? 0 : history.Max(a => a.Number);
+                AttemptNumber = attemptSequence = history.Count == 0 ? 0 : history.Max(a => a.Number);
             }
             return;
         }
@@ -64,6 +66,19 @@ public class TimingSession
         Apply([0xA9]);
         Apply([0xAA]);
         Apply([0xD0]);
+    }
+
+    /// <summary>Forget completed attempts without changing the physical timing phase.
+    /// The caller must commit durable storage first. The next start is attempt one.</summary>
+    public bool TryClearHistory()
+    {
+        if (!CanManageHistory) return false;
+        history.Clear();
+        attemptSequence = 0;
+        // A physically completed attempt remains on the dashboard until a timer event clears it.
+        if (Phase != AttemptPhase.Complete) AttemptNumber = 0;
+        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Only a completed, verified one-attack pair has an overall result. Both sides match on a tie.</summary>
@@ -220,7 +235,7 @@ public class TimingSession
             else if (b == 0xAB)
             {
                 ClearAttempt();
-                AttemptNumber++;
+                AttemptNumber = ++attemptSequence;
                 Phase = AttemptPhase.Running;
                 phaseStarted = clock.GetTimestamp();
                 description = "Start měření";
@@ -297,6 +312,7 @@ public class TimingSession
 
     private void ClearAttempt()
     {
+        AttemptNumber = attemptSequence;
         phaseStarted = null;
         preparationDurationSeconds = null;
         ActiveLane = null;

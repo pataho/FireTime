@@ -144,7 +144,7 @@ internal sealed partial class MainWindow : Window
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
             session.TargetTime, session.ConnectionError, ListenerActive, historyError),
         "Displeje" => (session.Connection, historyError),
-        "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults),
+        "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory),
         "Diagnostika" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
         _ => null
     };
@@ -425,7 +425,15 @@ internal sealed partial class MainWindow : Window
             $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
             "Výsledky CSV", "Výsledky"), true);
         export.IsEnabled = session.History.Count > 0 && !exporting;
-        stack.Children.Add(export);
+        var actions = Wrap();
+        AddWrapped(actions, export);
+        var clear = Button("Vymazat historii", () => _ = ClearHistoryAsync());
+        clear.IsEnabled = session.History.Count > 0 && session.CanManageHistory;
+        AddWrapped(actions, clear);
+        stack.Children.Add(actions);
+        if (!session.CanManageHistory)
+            stack.Children.Add(Text("Historii lze měnit až po skončení pokusu nebo resetu časomíry.", palette.Muted));
+        HistoryActionStatus(stack);
         ExportStatus(stack, "Výsledky");
         AddCopyHint(stack);
         if (session.History.Count == 0)
