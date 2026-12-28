@@ -45,7 +45,8 @@ internal sealed partial class MainWindow
             else
             {
                 page = "Výsledky";
-                BuildShell();
+                if (session.IsSimulation) SwitchSession(liveSession);
+                else BuildShell();
             }
         }
         finally { confirmingClose = false; }
