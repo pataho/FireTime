@@ -12,6 +12,7 @@
 - Versioned Windows per-user installer and universal Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS amd64 package, with preference cleanup on uninstall and automated installation lifecycle checks.
 - Export completed live or simulated attempts as Czech spreadsheet-compatible CSV (UTF-8, semicolons, exact three-decimal times).
 - Export the opt-in diagnostic buffer as UTF-8 text with timestamps and HEX; omit OS error details.
+- Detect enumerated serial adapter removal after two consecutive checks; invalidate incomplete live state, preserve completed attempts and guide manual resynchronization. No heartbeat or automatic reconnect assumption.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

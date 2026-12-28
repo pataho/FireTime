@@ -60,7 +60,7 @@ internal static class Presentation
     {
         DeviceConnection.Opening => "Otevírání portu",
         DeviceConnection.WaitingForConfiguration => "Poslouchám – čekám na časomíru",
-        DeviceConnection.Connected => "Časomíra připojena",
+        DeviceConnection.Connected => "Časomíra synchronizována",
         DeviceConnection.Faulted => "Chyba připojení",
         _ => "Časomíra nepřipojena"
     };
@@ -69,7 +69,7 @@ internal static class Presentation
     {
         DeviceConnection.Opening => "Otevírám sériový port.",
         DeviceConnection.WaitingForConfiguration => "Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu.",
-        DeviceConnection.Connected => "Konfigurace byla přijata. Aplikace pouze poslouchá.",
+        DeviceConnection.Connected => "Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení.",
         DeviceConnection.Faulted => "Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program.",
         _ => "Nejdřív vyber port a začni poslouchat. Potom zapni časomíru."
     };

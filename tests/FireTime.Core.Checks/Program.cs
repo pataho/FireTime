@@ -277,6 +277,20 @@ var diagnosticText = SessionExports.DiagnosticsText([
 Check(diagnosticText.Contains("5A3A  Konfigurace LV 4.70") && diagnosticText.Contains("pouze příjem"), "Diagnostic export preserves HEX and source");
 Check(diagnosticText.Contains("Chyba sériového portu") && !diagnosticText.Contains("/private/test"), "Diagnostic export omits OS error details");
 Check(SessionExports.DiagnosticsText([], true).Contains("simulace"), "Diagnostic simulation source");
+// A transport failure during a second attempt retains only the authoritative earlier result.
+var unplugged = new TimingSession(false);
+var unplugParser = new Lv470StreamDecoder();
+unplugged.BeginConnection();
+unplugged.PortOpened();
+unplugged.Receive(unplugParser.Feed(capture));
+unplugged.Receive(unplugParser.Feed([0xAB, 0xBA, 0, 0, 0x40, 0x73]));
+unplugged.Disconnect("synthetic transport loss");
+Check(unplugged.History.Count == 1 && unplugged.Connection == DeviceConnection.Faulted &&
+    unplugged.ActiveLane is null && unplugged.LeftMilliseconds is null && unplugged.GetTimingSnapshot() == default, "Unplug discards incomplete attempt only");
+unplugged.BeginConnection();
+unplugged.PortOpened();
+unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
+Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
 Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
 
 sealed class ManualClock : TimeProvider

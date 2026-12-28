@@ -413,7 +413,11 @@ internal sealed partial class MainWindow : Window
             if (!listingPorts && selectedPort is null && preferences.PreferredPort is { } preferred)
                 connection.Children.Add(Text($"Uložený port {preferred} není dostupný.", palette.Warning));
             if (portListError is not null) connection.Children.Add(Text(portListError, palette.Error));
-            if (session.ConnectionError is not null) connection.Children.Add(Text(session.ConnectionError, palette.Error));
+            if (session.ConnectionError is not null)
+            {
+                connection.Children.Add(Text(session.ConnectionError, palette.Error));
+                connection.Children.Add(Text("Po připojení kabelu obnov seznam portů a začni znovu poslouchat. Časomíra musí odeslat konfiguraci.", palette.Muted));
+            }
         }
         stack.Children.Add(Card(palette, connection));
         var device = Stack(12);
@@ -510,7 +514,12 @@ internal sealed partial class MainWindow : Window
 
     private async Task ObserveListenerAsync(Task worker, int generation)
     {
-        await worker;
+        try { await worker; }
+        catch (Exception)
+        {
+            if (!closing && generation == listenerGeneration)
+                liveSession.Disconnect("Poslech časomíry byl neočekávaně ukončen.");
+        }
         if (!closing && generation == listenerGeneration) Refresh();
     }
 
@@ -521,7 +530,8 @@ internal sealed partial class MainWindow : Window
         listenerGeneration++;
         listenerCancellation?.Cancel();
         liveSession.Disconnect();
-        if (listenerTask is { } worker) await worker;
+        if (listenerTask is { } worker)
+            try { await worker; } catch (Exception) { /* Observed by the listener; teardown must finish. */ }
         listenerTask = null;
         listenerCancellation?.Dispose();
         listenerCancellation = null;

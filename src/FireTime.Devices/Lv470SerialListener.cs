@@ -8,7 +8,10 @@ namespace FireTime.Devices;
 public static class Lv470SerialListener
 {
     public static string[] ListPorts() => SerialPort.GetPortNames()
-        .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(p => p, StringComparer.OrdinalIgnoreCase).ToArray();
+        .Distinct(PortNameComparer).OrderBy(p => p, PortNameComparer).ToArray();
+
+    private static StringComparer PortNameComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     public static Task ListenAsync(string portName, Action opened, Action<IReadOnlyList<Lv470Frame>> received,
         Action<Exception> failed, CancellationToken cancellationToken) => Task.Run(() =>
@@ -27,6 +30,23 @@ public static class Lv470SerialListener
             var buffer = new byte[256];
             long lastRead = Stopwatch.GetTimestamp();
             bool gapFlushed = true;
+            long lastPresenceCheck = Stopwatch.GetTimestamp();
+            int absentChecks = 0;
+
+            void VerifyPortPresence()
+            {
+                if (Stopwatch.GetElapsedTime(lastPresenceCheck) < TimeSpan.FromSeconds(1)) return;
+                lastPresenceCheck = Stopwatch.GetTimestamp();
+                // Some USB serial drivers report only read timeouts after unplugging.
+                // Two consecutive successful enumerations without the port are evidence
+                // of removal. A failed enumeration or ordinary RX silence is not.
+                string[] available;
+                try { available = ListPorts(); }
+                catch (Exception) { absentChecks = 0; return; }
+                absentChecks = available.Contains(portName, PortNameComparer) ? 0 : absentChecks + 1;
+                if (absentChecks >= 2) throw new IOException("Serial port is no longer available.");
+            }
+
 
             void FlushIfQuiet()
             {
@@ -40,6 +60,7 @@ public static class Lv470SerialListener
 
             while (!cancellationToken.IsCancellationRequested)
             {
+                VerifyPortPresence();
                 try
                 {
                     int count = port.Read(buffer, 0, buffer.Length);
