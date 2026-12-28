@@ -296,10 +296,20 @@ internal sealed partial class MainWindow : Window
     {
         if (headerStatus is not null)
         {
-            SetDisplayText(headerStatus, session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
-                "LV 4.70  •  " + ConnectionLabel(session));
-            headerStatus.Foreground = !session.IsSimulation && session.Connection == DeviceConnection.Connected
-                ? palette.Good : palette.Warning;
+            if (!session.IsSimulation && session.UnknownCommunicationHex is string hex &&
+                session.Connection is DeviceConnection.Connected or DeviceConnection.WaitingForConfiguration)
+            {
+                string preview = hex.Length > 32 ? hex[..32] + "…" : hex;
+                SetDisplayText(headerStatus, $"LV 4.70  •  Neznámá komunikace (0x{preview})");
+                headerStatus.Foreground = palette.Error;
+            }
+            else
+            {
+                SetDisplayText(headerStatus, session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
+                    "LV 4.70  •  " + ConnectionLabel(session));
+                headerStatus.Foreground = !session.IsSimulation && session.Connection == DeviceConnection.Connected
+                    ? palette.Good : palette.Warning;
+            }
         }
         if (historyWarning is not null) historyWarning.IsVisible = historyError is not null;
     }
