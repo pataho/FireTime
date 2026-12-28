@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
 using FireTime.Core;
 using static FireTime.Desktop.Presentation;
 
@@ -44,6 +47,20 @@ internal sealed partial class MainWindow
         if (!closing) Refresh();
     }
 
+    private Control DialogHeading(string message, UiIcon icon, IBrush color)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
+        var glyph = ControlDesign.Icon(icon);
+        glyph.Width = glyph.Height = 22;
+        glyph.Foreground = color;
+        glyph.VerticalAlignment = VerticalAlignment.Top;
+        row.Children.Add(glyph);
+        var heading = Text(message, palette.Text, 18, true);
+        Grid.SetColumn(heading, 1);
+        row.Children.Add(heading);
+        return row;
+    }
+
     private async Task ClearHistoryAsync()
     {
         if (historyDialogOpen || closing || !session.CanManageHistory || session.History.Count == 0 ||
@@ -57,14 +74,17 @@ internal sealed partial class MainWindow
             var dialog = new Window
             {
                 Title = "Vymazat historii výsledků", Width = 480, SizeToContent = SizeToContent.Height,
-                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+                CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(Text($"Opravdu chceš trvale vymazat {count} dokončených pokusů z aktuální historie? Starší archivované soutěže zůstanou zachované. Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV.", palette.Warning, 16, true));
+            content.Children.Add(DialogHeading("Opravdu chceš vymazat aktuální historii?", UiIcon.Warning, palette.Warning));
+            content.Children.Add(Text($"Trvale se smaže {count} dokončených pokusů. Starší archivované soutěže zůstanou zachované. Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV.", palette.Muted));
             var buttons = Wrap();
-            AddWrapped(buttons, Button("Zrušit", () => dialog.Close(false), true));
-            AddWrapped(buttons, Button("Vymazat historii", () => dialog.Close(true)));
+            var cancel = Button("Zrušit", () => dialog.Close(false), true);
+            cancel.IsCancel = cancel.IsDefault = true;
+            AddWrapped(buttons, cancel);
+            AddWrapped(buttons, Button("Vymazat historii", () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (!await dialog.ShowDialog<bool>(this)) return;
@@ -108,19 +128,19 @@ internal sealed partial class MainWindow
             var dialog = new Window
             {
                 Title = "Smazat archivovanou soutěž / trénink", Width = 480,
-                SizeToContent = SizeToContent.Height, CanResize = false,
+                SizeToContent = SizeToContent.Height, CanResize = false, Background = palette.Background,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(Text("Opravdu chceš smazat tuto soutěž / trénink?", palette.Warning, 16, true));
+            content.Children.Add(DialogHeading("Opravdu chceš smazat tuto soutěž / trénink?", UiIcon.Warning, palette.Warning));
             content.Children.Add(Text(SessionLabel(entry), palette.Text, 16, true));
             content.Children.Add(Text($"Trvale se smaže {entry.Attempts.Length} dokončených pokusů. Tuto akci nelze vrátit. Ostatní soutěže a aktuální historie zůstanou zachované.", palette.Muted));
             var buttons = Wrap();
             var cancel = Button("Zrušit", () => dialog.Close(false), true);
-            cancel.IsCancel = true;
+            cancel.IsCancel = cancel.IsDefault = true;
             AddWrapped(buttons, cancel);
-            AddWrapped(buttons, Button("Ano, trvale smazat", () => dialog.Close(true)));
+            AddWrapped(buttons, Button("Ano, trvale smazat", () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (!await dialog.ShowDialog<bool>(this)) return;
@@ -159,10 +179,11 @@ internal sealed partial class MainWindow
             var dialog = new Window
             {
                 Title = "Nová soutěž / trénink", Width = 480, SizeToContent = SizeToContent.Height,
-                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+                CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(12);
             content.Margin = new Avalonia.Thickness(24);
+            content.Children.Add(DialogHeading("Založit soutěž nebo trénink", UiIcon.Plus, palette.Accent));
             content.Children.Add(Text("Dosavadní dokončené výsledky se uloží do archivu. Nové pokusy začnou číslem 1.", palette.Muted));
             content.Children.Add(Text("Typ", palette.Text, 14, true));
             var kind = new ComboBox { ItemsSource = new[] { "Soutěž", "Trénink" }, SelectedIndex = 0 };
@@ -173,7 +194,9 @@ internal sealed partial class MainWindow
             var validation = Text("", palette.Error);
             content.Children.Add(validation);
             var buttons = Wrap();
-            AddWrapped(buttons, Button("Zrušit", () => dialog.Close(null)));
+            var cancel = Button("Zrušit", () => dialog.Close(null));
+            cancel.IsCancel = true;
+            AddWrapped(buttons, cancel);
             AddWrapped(buttons, Button("Založit", () =>
             {
                 if (!HistoryArchive.ValidName(name.Text))
@@ -183,7 +206,7 @@ internal sealed partial class MainWindow
                 }
                 dialog.Close(new NewSessionRequest(name.Text!.Trim(),
                     kind.SelectedIndex == 1 ? ResultSessionKind.Training : ResultSessionKind.Competition));
-            }, true));
+            }, true, UiIcon.Plus));
             content.Children.Add(buttons);
             dialog.Content = content;
             var request = await dialog.ShowDialog<NewSessionRequest?>(this);
@@ -218,14 +241,17 @@ internal sealed partial class MainWindow
             var dialog = new Window
             {
                 Title = "Neuložené výsledky", Width = 480, SizeToContent = SizeToContent.Height,
-                CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner
+                CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(Text("Některé výsledky nejsou uložené. V historii je můžeš exportovat do CSV, než aplikaci ukončíš.", palette.Warning, 16, true));
+            content.Children.Add(DialogHeading("Některé výsledky nejsou uložené", UiIcon.Warning, palette.Warning));
+            content.Children.Add(Text("V historii je můžeš exportovat do CSV, než aplikaci ukončíš.", palette.Muted));
             var buttons = Wrap();
-            AddWrapped(buttons, Button("Zůstat v aplikaci", () => dialog.Close(false), true));
-            AddWrapped(buttons, Button("Ukončit bez uložení", () => dialog.Close(true)));
+            var cancel = Button("Zůstat v aplikaci", () => dialog.Close(false), true);
+            cancel.IsCancel = cancel.IsDefault = true;
+            AddWrapped(buttons, cancel);
+            AddWrapped(buttons, Button("Ukončit bez uložení", () => dialog.Close(true), icon: UiIcon.Warning, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (await dialog.ShowDialog<bool>(this))

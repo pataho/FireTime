@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -52,6 +53,7 @@ internal sealed partial class MainWindow : Window
     private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
+    private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
 
     public MainWindow()
     {
@@ -283,6 +285,7 @@ internal sealed partial class MainWindow : Window
 
     private void Refresh()
     {
+        preferenceToggles.Clear();
         copyRefreshPending = false;
         diagnosticCopyHeld = false;
         diagnosticLog = null;
@@ -685,10 +688,10 @@ internal sealed partial class MainWindow : Window
             foreach (var display in displays.Where(d => d.Kind == kind)) display.ApplyOptions(next);
             Refresh();
         }
-        config.Children.Add(Button(current.ShowBrand ? "Skrýt značku FireTime" : "Zobrazit značku FireTime",
-            () => Change(current with { ShowBrand = !current.ShowBrand })));
-        config.Children.Add(Button(current.ShowLabels ? "Skrýt názvy proudů" : "Zobrazit názvy proudů",
-            () => Change(current with { ShowLabels = !current.ShowLabels })));
+        config.Children.Add(PreferenceToggle("display-brand", "Zobrazovat značku FireTime", current.ShowBrand,
+            value => Change(current with { ShowBrand = value })));
+        config.Children.Add(PreferenceToggle("display-labels", "Zobrazovat názvy proudů", current.ShowLabels,
+            value => Change(current with { ShowLabels = value })));
         config.Children.Add(Text("Styl označení proudů", palette.Text));
         var labelStyle = new ComboBox { ItemsSource = new[] { "Podle nastavení časomíry (L, P, C)", "Klasické označení FireTime" }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
         labelStyle.SelectionChanged += (_, _) =>
@@ -697,13 +700,13 @@ internal sealed partial class MainWindow : Window
                 Change(current with { FollowTimerLabels = labelStyle.SelectedIndex == 0 });
         };
         config.Children.Add(labelStyle);
-        config.Children.Add(Button(current.ShowPhase ? "Skrýt běžný stav pokusu" : "Zobrazit stav pokusu",
-            () => Change(current with { ShowPhase = !current.ShowPhase })));
-        config.Children.Add(Button(current.HideFullscreenControls ? "Zobrazit ovládání na celé obrazovce" : "Skrýt ovládání na celé obrazovce",
-            () => Change(current with { HideFullscreenControls = !current.HideFullscreenControls })));
+        config.Children.Add(PreferenceToggle("display-phase", "Zobrazovat běžný stav pokusu", current.ShowPhase,
+            value => Change(current with { ShowPhase = value })));
+        config.Children.Add(PreferenceToggle("display-fullscreen", "Skrýt ovládání na celé obrazovce", current.HideFullscreenControls,
+            value => Change(current with { HideFullscreenControls = value })));
         if (kind == DisplayKind.Both)
-            config.Children.Add(Button(current.SideBySide ? "Proudy pod sebou" : "Proudy vedle sebe",
-                () => Change(current with { SideBySide = !current.SideBySide })));
+            config.Children.Add(PreferenceToggle("display-horizontal", "Proudy vedle sebe", current.SideBySide,
+                value => Change(current with { SideBySide = value })));
         config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new()), icon: UiIcon.Refresh, style: ActionStyle.Quiet));
         config.Children.Add(Text("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku.", palette.Muted));
         if (preferenceError is not null) config.Children.Add(Text("Nastavení se nepodařilo uložit.", palette.Warning));
@@ -737,6 +740,38 @@ internal sealed partial class MainWindow : Window
         display.Closed += (_, _) => { displays.Remove(display); if (page == "Displeje") Refresh(); };
         display.Show();
         Refresh();
+    }
+
+    private Control PreferenceToggle(string key, string label, bool current, Action<bool> change)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        var caption = Text(label, palette.Text);
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(caption);
+        var toggle = new ToggleSwitch
+        {
+            IsChecked = current, OnContent = "Ano", OffContent = "Ne",
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(toggle, label);
+        preferenceToggles[key] = toggle;
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (toggle.IsChecked is not bool value || value == current) return;
+            // A preference update rebuilds the settings controls. Restore keyboard
+            // focus to the replacement switch, not the scroll container.
+            bool restoreFocus = toggle.IsFocused;
+            change(value);
+            if (restoreFocus)
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!closing && preferenceToggles.TryGetValue(key, out var next))
+                        next.Focus();
+                }, DispatcherPriority.Loaded);
+        };
+        Grid.SetColumn(toggle, 1);
+        row.Children.Add(toggle);
+        return row;
     }
 
     private void Settings(StackPanel stack)
@@ -808,9 +843,9 @@ internal sealed partial class MainWindow : Window
 
         var appearance = Stack(12);
         appearance.Children.Add(Text("Aplikace", palette.Text, 19, true));
-        appearance.Children.Add(Button(light ? "Přepnout na tmavý režim" : "Přepnout na světlý režim", () =>
+        appearance.Children.Add(PreferenceToggle("app-light", "Světlý režim", light, value =>
         {
-            light = !light;
+            light = value;
             preferences = preferences with { LightTheme = light };
             SavePreferences();
             palette = new Palette(light);
@@ -818,9 +853,9 @@ internal sealed partial class MainWindow : Window
                 app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
             BuildShell();
         }));
-        appearance.Children.Add(Button(debug ? "Vypnout diagnostiku" : "Zapnout diagnostiku", () =>
+        appearance.Children.Add(PreferenceToggle("app-diagnostics", "Diagnostika", debug, value =>
         {
-            debug = !debug;
+            debug = value;
             preferences = preferences with { DiagnosticsEnabled = debug };
             SavePreferences();
             BuildShell();
