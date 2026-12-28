@@ -38,6 +38,7 @@ public class TimingSession
     public bool IsSimulation { get; }
     public DeviceConnection Connection { get; private set; }
     public string? ConnectionError { get; private set; }
+    public string? UnknownCommunicationHex { get; private set; }
     public DateTimeOffset? LastReceivedAt { get; private set; }
     public int? LeftMilliseconds { get; private set; }
     public int? RightMilliseconds { get; private set; }
@@ -127,6 +128,7 @@ public class TimingSession
         InvalidateCurrent();
         LastReceivedAt = null;
         ConnectionError = null;
+        UnknownCommunicationHex = null;
         Connection = DeviceConnection.Opening;
         Changed?.Invoke();
     }
@@ -154,6 +156,8 @@ public class TimingSession
         foreach (var frame in frames)
         {
             LastReceivedAt = clock.GetLocalNow();
+            if (frame.Kind is Lv470FrameKind.Unknown or Lv470FrameKind.Invalid or Lv470FrameKind.InvalidResult)
+                UnknownCommunicationHex = Convert.ToHexString(frame.Bytes);
             if (frame.Kind == Lv470FrameKind.Configuration && Lv470StreamDecoder.IsConfiguration(frame.Bytes))
             {
                 InvalidateCurrent();
@@ -293,6 +297,8 @@ public class TimingSession
                 description = "Start přípravy";
             }
         }
+        if (!IsSimulation && description == "Neznámá zpráva")
+            UnknownCommunicationHex = Convert.ToHexString(message);
         Log(message, description);
     }
 
