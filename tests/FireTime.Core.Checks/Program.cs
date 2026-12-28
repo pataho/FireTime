@@ -359,6 +359,24 @@ try
         "Clearing current session preserves earlier archives");
     Check(competition.StartNew("Další", ResultSessionKind.Training, now, []).Archived.Length == 2,
         "Empty sessions do not create archive entries");
+    var duplicateNames = competition with
+    {
+        Archived = [competition.Archived[0], competition.Archived[1] with { Name = competition.Archived[0].Name }]
+    };
+    var activeResults = duplicateNames.WithAttempts([exported]);
+    Check(!activeResults.TryRemoveArchived(activeResults.Active.Id, out var unchanged) &&
+        ReferenceEquals(unchanged, activeResults), "Cannot delete active session through archive removal");
+    Check(!activeResults.TryRemoveArchived(Guid.NewGuid(), out _), "Cannot delete unknown archived session");
+    Check(activeResults.TryRemoveArchived(activeResults.Archived[0].Id, out var removed) &&
+        removed.Archived.Length == 1 && removed.Archived[0].Id == activeResults.Archived[1].Id &&
+        removed.Active.Attempts.SequenceEqual([exported]) && activeResults.Archived.Length == 2,
+        "Delete only the selected archive by ID, even with duplicate names, and preserve active results");
+    Check(store.TrySave(removed, out _), "Persist archive deletion");
+    var afterDelete = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && afterDelete.Archived.Length == 1 &&
+        afterDelete.Archived[0].Id == activeResults.Archived[1].Id &&
+        afterDelete.Active.Id == activeResults.Active.Id && afterDelete.Active.Attempts.SequenceEqual([exported]),
+        "Archive deletion survives restart without changing active results or other archives");
     Check(!HistoryArchive.ValidName(" ") && !HistoryArchive.ValidName("a\nb"), "Reject invalid names");
     string before = File.ReadAllText(historyPath);
     Check(!store.TrySave(competition with { Archived = [competition.Active] }, out _) &&

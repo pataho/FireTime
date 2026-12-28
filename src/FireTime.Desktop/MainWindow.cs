@@ -446,7 +446,7 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(picker);
             if (viewingArchive is not null)
-                stack.Children.Add(Text("Archivované výsledky jsou pouze pro čtení a export.", palette.Muted));
+                stack.Children.Add(Text("Archivované výsledky lze exportovat nebo smazat celý archiv.", palette.Muted));
         }
         IReadOnlyList<CompletedAttempt> shownAttempts = viewingArchive is { } past ? past.Attempts : session.History;
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
@@ -456,9 +456,18 @@ internal sealed partial class MainWindow : Window
         export.IsEnabled = shownAttempts.Count > 0 && !exporting;
         var actions = Wrap();
         AddWrapped(actions, export);
-        var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync());
-        clear.IsEnabled = viewingArchive is null && session.History.Count > 0 && session.CanManageHistory;
-        AddWrapped(actions, clear);
+        if (viewingArchive is { } archived)
+        {
+            var delete = Button("Smazat archivovanou soutěž / trénink", () => _ = DeleteArchivedSessionAsync(archived.Id));
+            delete.IsEnabled = session.CanManageHistory;
+            AddWrapped(actions, delete);
+        }
+        else
+        {
+            var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync());
+            clear.IsEnabled = session.History.Count > 0 && session.CanManageHistory;
+            AddWrapped(actions, clear);
+        }
         if (!session.IsSimulation)
         {
             var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true);

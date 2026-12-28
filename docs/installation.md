@@ -50,4 +50,4 @@ CI compiles the standard preview artifacts and the installers after regression c
 
 ## Local result sessions
 
-The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Existing schema-1 result files are imported as the default active history and upgraded to schema 2 on the next successful save. Older alpha builds cannot read schema 2; retain a backup before downgrading. Clearing current history preserves previous archived sessions; CSV exports remain independent of this archive.
+The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Existing schema-1 result files are imported as the default active history and upgraded to schema 2 on the next successful save. Older alpha builds cannot read schema 2; retain a backup before downgrading. Clearing current history preserves previous archived sessions; deleting a selected archived session requires confirmation and leaves other sessions unchanged; CSV exports remain independent of this archive.

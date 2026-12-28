@@ -92,6 +92,56 @@ internal sealed partial class MainWindow
     private static string SessionLabel(ResultSession entry) =>
         $"{entry.Name} · {entry.Kind switch { ResultSessionKind.Competition => "Soutěž", ResultSessionKind.Training => "Trénink", _ => "Historie" }} · {entry.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
 
+    private async Task DeleteArchivedSessionAsync(Guid id)
+    {
+        if (historyDialogOpen || closing || session.IsSimulation || !session.CanManageHistory ||
+            viewedArchiveId != id) return;
+        var entry = archive.Archived.FirstOrDefault(item => item.Id == id);
+        if (entry is null) return;
+        historyDialogOpen = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = "Smazat archivovanou soutěž / trénink", Width = 480,
+                SizeToContent = SizeToContent.Height, CanResize = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var content = Stack(16);
+            content.Margin = new Avalonia.Thickness(24);
+            content.Children.Add(Text("Opravdu chceš smazat tuto soutěž / trénink?", palette.Warning, 16, true));
+            content.Children.Add(Text(SessionLabel(entry), palette.Text, 16, true));
+            content.Children.Add(Text($"Trvale se smaže {entry.Attempts.Length} dokončených pokusů. Tuto akci nelze vrátit. Ostatní soutěže a aktuální historie zůstanou zachované.", palette.Muted));
+            var buttons = Wrap();
+            var cancel = Button("Zrušit", () => dialog.Close(false), true);
+            cancel.IsCancel = true;
+            AddWrapped(buttons, cancel);
+            AddWrapped(buttons, Button("Ano, trvale smazat", () => dialog.Close(true)));
+            content.Children.Add(buttons);
+            dialog.Content = content;
+            if (!await dialog.ShowDialog<bool>(this)) return;
+            if (closing || session.IsSimulation || !session.CanManageHistory || viewedArchiveId != id ||
+                !archive.TryRemoveArchived(id, out var updated))
+            {
+                HistoryActionResult("Mezitím se změnil stav měření nebo archivu. Zkus akci znovu.", true);
+                return;
+            }
+
+            // Use the latest live attempts, including unsaved results. Commit before changing the view.
+            var next = updated.WithAttempts(liveSession.History);
+            if (!historyStore.TrySave(next, out historyError))
+            {
+                HistoryActionResult("Archivovanou soutěž / trénink nelze smazat – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
+                return;
+            }
+            archive = next;
+            savedCount = liveSession.History.Count;
+            viewedArchiveId = null;
+            HistoryActionResult($"Archiv byl smazán: {entry.Name}.");
+        }
+        finally { historyDialogOpen = false; }
+    }
+
     private sealed record NewSessionRequest(string Name, ResultSessionKind Kind);
 
     private async Task NewSessionAsync()

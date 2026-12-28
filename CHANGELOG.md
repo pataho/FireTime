@@ -22,6 +22,7 @@
 - Select and copy a complete result card across all three lines (attempt, lane, timestamp, both currents and final result), retaining green result styling.
 - Clear the current result history only after confirmation and successful durable write; reset numbering for future attempts without transmitting or synthesizing a timer reset.
 - Create named competition or training sessions, archive previous nonempty live results, browse and export archives, and migrate existing result files without discarding history.
+- Delete a selected archived competition or training with explicit confirmation; preserve the active and other archived sessions.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

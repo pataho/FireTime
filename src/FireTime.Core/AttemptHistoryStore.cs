@@ -22,6 +22,15 @@ public sealed record HistoryArchive(int SchemaVersion, ResultSession Active, Res
     public HistoryArchive WithAttempts(IReadOnlyList<CompletedAttempt> attempts) =>
         this with { Active = Active with { Attempts = attempts.ToArray() } };
 
+    /// <summary>Remove only a historical session by its unique ID; never the active session.</summary>
+    public bool TryRemoveArchived(Guid id, out HistoryArchive updated)
+    {
+        updated = this;
+        if (id == Active.Id || !Archived.Any(entry => entry.Id == id)) return false;
+        updated = this with { Archived = Archived.Where(entry => entry.Id != id).ToArray() };
+        return true;
+    }
+
     public HistoryArchive StartNew(string name, ResultSessionKind kind, DateTimeOffset now,
         IReadOnlyList<CompletedAttempt> currentAttempts)
     {
