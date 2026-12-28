@@ -452,7 +452,9 @@ internal sealed partial class MainWindow : Window
         number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
             : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
         source.Foreground = isResult ? palette.ResultText : palette.Muted;
-        source.Text = isResult ? "Výsledný čas" : TimeSource(captured, timing, session.IsSimulation);
+        source.Text = session.Phase == AttemptPhase.Recall
+            ? (captured.HasValue ? "Paměť" : "Paměť – časy nejsou dostupné")
+            : isResult ? "Výsledný čas" : TimeSource(captured, timing, session.IsSimulation);
     }
 
     private void Tick()
