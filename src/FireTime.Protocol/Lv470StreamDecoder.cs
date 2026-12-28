@@ -76,7 +76,7 @@ public sealed class Lv470StreamDecoder
             }
             else
             {
-                bool known = value is 0x55 or 0xAA or 0xAB or >= 0xD0 and <= 0xDF;
+                bool known = value is 0x55 or 0xA5 or 0xAA or 0xAB or >= 0xD0 and <= 0xDF;
                 frames.Add(new(known ? Lv470FrameKind.Event : Lv470FrameKind.Unknown, [value]));
             }
         }
