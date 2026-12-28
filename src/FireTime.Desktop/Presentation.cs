@@ -1,0 +1,82 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using FireTime.Core;
+using FireTime.Protocol;
+
+namespace FireTime.Desktop;
+
+internal sealed class Palette(bool light)
+{
+    private static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
+    public IBrush Background { get; } = Brush(light ? "#F3F6FB" : "#101722");
+    public IBrush Surface { get; } = Brush(light ? "#FFFFFF" : "#182332");
+    public IBrush Raised { get; } = Brush(light ? "#E9EFF8" : "#202E40");
+    public IBrush Border { get; } = Brush(light ? "#D5DFEC" : "#304055");
+    public IBrush Text { get; } = Brush(light ? "#182839" : "#F2F6FB");
+    public IBrush Muted { get; } = Brush(light ? "#4C6177" : "#A3B4C9");
+    public IBrush Accent { get; } = Brush(light ? "#1957BF" : "#7DB6FF");
+    public IBrush Good { get; } = Brush(light ? "#147044" : "#68D8A2");
+    public IBrush Warning { get; } = Brush(light ? "#8F5408" : "#FFCE78");
+    public IBrush Error { get; } = Brush(light ? "#BA2937" : "#FF8D99");
+}
+
+internal static class Presentation
+{
+    private static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
+    public static string Time(int? milliseconds) => milliseconds is int ms
+        ? (ms / 1000m).ToString("0.000", Czech)
+        : "—";
+
+    public static string Phase(AttemptPhase phase) => phase switch
+    {
+        AttemptPhase.Preparation => "Příprava probíhá",
+        AttemptPhase.Running => "Měření probíhá",
+        AttemptPhase.Complete => "Pokus dokončen",
+        _ => "Připraveno"
+    };
+
+    public static string Mode(LaneMode? mode) => mode switch
+    {
+        LaneMode.OneLane => "Jedna dráha", LaneMode.TwoLanes => "Dvě dráhy",
+        LaneMode.ThreeLanes => "Tři dráhy", LaneMode.FourLanes => "Čtyři dráhy",
+        LaneMode.OneAttack => "Jeden útok", LaneMode.TwoAttacks => "Dva útoky", _ => "Neznámý"
+    };
+
+    public static string Preparation(TimerConfiguration? config) => config is { } c
+        ? $"{c.PreparationSeconds / 60}:{c.PreparationSeconds % 60:00}" : "—";
+
+    public static string YesNo(bool? value) => value switch { true => "Ano", false => "Ne", _ => "Neznámé" };
+    public static string Target(bool? error) => error switch { true => "Chyba", false => "Připraven", _ => "Neznámý" };
+
+    public static TextBlock Text(string text, IBrush color, double size = 14, bool strong = false) => new()
+    {
+        Text = text, Foreground = color, FontSize = size,
+        FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal,
+        TextWrapping = TextWrapping.Wrap
+    };
+
+    public static Border Card(Palette p, Control content, double padding = 20) => new()
+    {
+        Background = p.Surface, BorderBrush = p.Border, BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(14), Padding = new Thickness(padding), Child = content
+    };
+
+    public static Button Button(string label, Action click, bool primary = false)
+    {
+        var button = new Button { Content = label, Padding = new Thickness(14, 9), MinHeight = 38 };
+        if (primary) button.Classes.Add("accent");
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    public static StackPanel Stack(double spacing = 12) => new() { Spacing = spacing };
+    public static WrapPanel Wrap() => new() { Orientation = Orientation.Horizontal };
+    public static void AddWrapped(WrapPanel panel, Control control)
+    {
+        control.Margin = new Thickness(0, 0, 8, 8);
+        panel.Children.Add(control);
+    }
+}
