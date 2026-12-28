@@ -44,7 +44,8 @@ internal sealed partial class MainWindow : Window
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
     private Border? historyWarning, stateCard;
-    private bool copyRefreshPending;
+    private bool copyRefreshPending, diagnosticCopyHeld;
+    private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
 
@@ -128,7 +129,13 @@ internal sealed partial class MainWindow : Window
         navigation.Children.Add(items);
         var nav = new Border { Background = palette.Surface, Padding = new Thickness(18), Child = navigation };
         root.Children.Add(nav);
-        body = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        body = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            // A long selectable log is already partially visible. Restoring keyboard focus
+            // must not scroll its entire visual into view (e.g. after Alt+Tab).
+            BringIntoViewOnFocusChange = page != "Diagnostika"
+        };
         if (compact) Grid.SetRow(body, 1); else Grid.SetColumn(body, 1);
         root.Children.Add(body);
         Content = root;
@@ -158,8 +165,38 @@ internal sealed partial class MainWindow : Window
             (block.SelectionStart != block.SelectionEnd || block.IsPointerOver);
     }
 
-    private bool HoldingCopyView() => SelectingText() ||
-        FocusManager?.GetFocusedElement() is Button { IsPressed: true };
+    private bool HoldingCopyView()
+    {
+        if (page == "Diagnostika")
+        {
+            // A selection belongs to the displayed snapshot, not to the active window.
+            // Keep it frozen even if the platform clears focus/selection on deactivation.
+            if (diagnosticLog is { } log && log.SelectionStart != log.SelectionEnd)
+                diagnosticCopyHeld = true;
+            if (diagnosticCopyHeld || !IsActive) return true;
+        }
+        return SelectingText() || FocusManager?.GetFocusedElement() is Button { IsPressed: true };
+    }
+
+    private void TrackDiagnosticSelection(SelectableTextBlock log)
+    {
+        diagnosticLog = log;
+        log.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != SelectableTextBlock.SelectionStartProperty &&
+                e.Property != SelectableTextBlock.SelectionEndProperty) return;
+            // Both bounds can change in one input event; observe the final range.
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (diagnosticLog == log && log.SelectionStart != log.SelectionEnd)
+                {
+                    diagnosticCopyHeld = true;
+                    if (copyRefreshNotice is not null)
+                        SetDisplayText(copyRefreshNotice, "Výpis pozastaven – Ctrl+C / Obnovit.");
+                }
+            }, DispatcherPriority.Input);
+        };
+    }
 
     private void RefreshOnSessionChanged()
     {
@@ -174,7 +211,8 @@ internal sealed partial class MainWindow : Window
         {
             copyRefreshPending = true;
             if (copyRefreshNotice is not null)
-                SetDisplayText(copyRefreshNotice, "Nové záznamy čekají na obnovení.");
+                SetDisplayText(copyRefreshNotice, page == "Diagnostika" && diagnosticCopyHeld
+                    ? "Výpis pozastaven – Ctrl+C / Obnovit." : "Nové záznamy čekají na obnovení.");
             return;
         }
         Refresh();
@@ -182,16 +220,35 @@ internal sealed partial class MainWindow : Window
 
     private void AddCopyHint(StackPanel stack)
     {
-        var actions = Wrap();
         copyRefreshNotice = Text("Označ text myší a použij Ctrl+C.", palette.Muted);
-        AddWrapped(actions, copyRefreshNotice);
-        AddWrapped(actions, Button("Obnovit", Refresh));
-        stack.Children.Add(actions);
+        if (page == "Diagnostika")
+        {
+            // Keep the hint and button on a fixed-height row so a status change
+            // during selection cannot move the visible log.
+            copyRefreshNotice.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+            copyRefreshNotice.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+            copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
+            var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+            actions.Children.Add(copyRefreshNotice);
+            var refresh = Button("Obnovit", Refresh);
+            Grid.SetColumn(refresh, 1);
+            actions.Children.Add(refresh);
+            stack.Children.Add(actions);
+        }
+        else
+        {
+            var actions = Wrap();
+            AddWrapped(actions, copyRefreshNotice);
+            AddWrapped(actions, Button("Obnovit", Refresh));
+            stack.Children.Add(actions);
+        }
     }
 
     private void Refresh()
     {
         copyRefreshPending = false;
+        diagnosticCopyHeld = false;
+        diagnosticLog = null;
         copyRefreshNotice = null;
         lastReceivedLabel = null;
         var stack = Stack(18);
@@ -215,6 +272,17 @@ internal sealed partial class MainWindow : Window
         double offset = body.Offset.Y;
         body.Content = stack;
         body.Offset = new Vector(0, offset);
+        if (page == "Diagnostika" && offset > 0)
+        {
+            // On a content replacement the old offset can be coerced against a
+            // transient extent. Reapply it once the replacement has been laid out.
+            var viewer = body;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!closing && body == viewer && viewer.Content == stack)
+                    viewer.Offset = new Vector(0, Math.Min(offset, Math.Max(0, viewer.Extent.Height - viewer.Viewport.Height)));
+            }, DispatcherPriority.Loaded);
+        }
         renderedSessionState = SessionViewState();
     }
 
@@ -815,6 +883,7 @@ internal sealed partial class MainWindow : Window
         {
             var logText = CopyText(log, palette.Text, 14);
             logText.FontFamily = new Avalonia.Media.FontFamily("monospace");
+            TrackDiagnosticSelection(logText);
             stack.Children.Add(Card(palette, logText, 12));
         }
     }

@@ -24,6 +24,7 @@
 - Create named competition or training sessions, archive previous nonempty live results, browse and export archives, and migrate existing result files without discarding history.
 - Delete a selected archived competition or training with explicit confirmation; preserve the active and other archived sessions.
 - Decode all four remaining observed LV 4.70 configuration settings (target LED count, first-target flash, external display info and bottom-row time); accept their alternate values without dropping synchronization. Virtual labels follow Info display; physical external display validation and bottom-row layout remain pending.
+- Keep the selected diagnostic log snapshot and scroll position stable across window activation changes; resume live presentation with Refresh without pausing serial capture.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)
