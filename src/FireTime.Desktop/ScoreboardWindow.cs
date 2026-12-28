@@ -41,6 +41,7 @@ internal sealed class ScoreboardWindow : Window
         Icon = Branding.CreateWindowIcon();
         Width = 850; Height = 480; MinWidth = 320; MinHeight = 220;
         Background = Brushes.Black;
+        RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
         canvas = new StackPanel { Width = 1000, Spacing = 28, Margin = new Thickness(24) };
         sourceLabel = Text("", Brushes.Orange, 29, true);
@@ -71,8 +72,8 @@ internal sealed class ScoreboardWindow : Window
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
         controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(10) };
-        controls.Children.Add(Button("Celá obrazovka / F11", ToggleFullscreen));
-        controls.Children.Add(Button("Zavřít", Close));
+        controls.Children.Add(Button("Celá obrazovka / F11", ToggleFullscreen, icon: UiIcon.Fullscreen, lightTheme: false));
+        controls.Children.Add(Button("Zavřít", Close, icon: UiIcon.Close, lightTheme: false));
         Grid.SetRow(controls, 1);
         root.Children.Add(controls);
         Content = root;

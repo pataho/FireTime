@@ -267,7 +267,7 @@ internal sealed partial class MainWindow : Window
             copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
             var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
             actions.Children.Add(copyRefreshNotice);
-            var refresh = Button("Obnovit", Refresh);
+            var refresh = Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet);
             Grid.SetColumn(refresh, 1);
             actions.Children.Add(refresh);
             stack.Children.Add(actions);
@@ -276,7 +276,7 @@ internal sealed partial class MainWindow : Window
         {
             var actions = Wrap();
             AddWrapped(actions, copyRefreshNotice);
-            AddWrapped(actions, Button("Obnovit", Refresh));
+            AddWrapped(actions, Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet));
             stack.Children.Add(actions);
         }
     }
@@ -363,11 +363,11 @@ internal sealed partial class MainWindow : Window
                 if (preferences.PreferredPort is { } preferred && !ListenerActive &&
                     session.Connection is DeviceConnection.Disconnected or DeviceConnection.Faulted)
                 {
-                    var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true);
+                    var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true, UiIcon.Plug);
                     quickConnect.IsEnabled = !listingPorts;
                     AddWrapped(connectionActions, quickConnect);
                 }
-                AddWrapped(connectionActions, Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }));
+                AddWrapped(connectionActions, Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }, icon: UiIcon.Settings));
                 state.Children.Add(connectionActions);
                 if (portListError is not null) state.Children.Add(CopyText(portListError, palette.Error));
                 if (session.ConnectionError is not null) state.Children.Add(CopyText(session.ConnectionError, palette.Error));
@@ -402,10 +402,10 @@ internal sealed partial class MainWindow : Window
         actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
         actions.Children.Add(Text("Příprava se odpočítává; simulovaný start přijde již po 5 s. Časy terčů se přehrají v reálném čase.", palette.Muted));
         var buttons = Wrap();
-        var play = Button("Spustit simulaci", StartDemo, true);
+        var play = Button("Spustit simulaci", StartDemo, true, UiIcon.Play);
         play.IsEnabled = !replayActive;
         AddWrapped(buttons, play);
-        AddWrapped(buttons, Button("Reset simulace", ResetDemo));
+        AddWrapped(buttons, Button("Reset simulace", ResetDemo, icon: UiIcon.Refresh));
         actions.Children.Add(buttons);
         stack.Children.Add(Card(palette, actions));
         }
@@ -422,8 +422,8 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation)
         {
             var tests = Wrap();
-            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF])));
-            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
+            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF]), icon: UiIcon.Warning));
+            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0]), icon: UiIcon.Check));
             targets.Children.Add(tests);
         }
         stack.Children.Add(Card(palette, targets));
@@ -549,7 +549,7 @@ internal sealed partial class MainWindow : Window
     {
         stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Dokončené pokusy z časomíry se automaticky ukládají do historie.", palette.Muted));
         if (!session.IsSimulation && UnsavedResults)
-            stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true));
+            stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true, UiIcon.Refresh));
         ResultSession? viewingArchive = null;
         if (!session.IsSimulation)
         {
@@ -581,25 +581,25 @@ internal sealed partial class MainWindow : Window
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
             SessionExports.ResultsCsv(shownAttempts, session.IsSimulation), "csv",
             $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
-            "Výsledky CSV", "Výsledky"), true);
+            "Výsledky CSV", "Výsledky"), icon: UiIcon.Download);
         export.IsEnabled = shownAttempts.Count > 0 && !exporting;
         var actions = Wrap();
         AddWrapped(actions, export);
         if (viewingArchive is { } archived)
         {
-            var delete = Button("Smazat archivovanou soutěž / trénink", () => _ = DeleteArchivedSessionAsync(archived.Id));
+            var delete = Button("Smazat archivovanou soutěž / trénink", () => _ = DeleteArchivedSessionAsync(archived.Id), icon: UiIcon.Trash, style: ActionStyle.Danger);
             delete.IsEnabled = session.CanManageHistory;
             AddWrapped(actions, delete);
         }
         else
         {
-            var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync());
+            var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync(), icon: UiIcon.Trash, style: ActionStyle.Danger);
             clear.IsEnabled = session.History.Count > 0 && session.CanManageHistory;
             AddWrapped(actions, clear);
         }
         if (!session.IsSimulation)
         {
-            var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true);
+            var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true, UiIcon.Plus);
             start.IsEnabled = session.CanManageHistory;
             AddWrapped(actions, start);
         }
@@ -644,9 +644,9 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true));
-        AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left)));
-        AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right)));
+        AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
+        AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left), icon: UiIcon.Monitor));
+        AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right), icon: UiIcon.Monitor));
         options.Children.Add(buttons);
         stack.Children.Add(Card(palette, options));
         DisplayConfiguration(stack);
@@ -654,8 +654,8 @@ internal sealed partial class MainWindow : Window
         {
             var open = Wrap();
             AddWrapped(open, Text(display.Title ?? "Displej", palette.Text, 16, true));
-            AddWrapped(open, Button("Zobrazit", () => display.Activate()));
-            AddWrapped(open, Button("Zavřít", () => display.Close()));
+            AddWrapped(open, Button("Zobrazit", () => display.Activate(), icon: UiIcon.Monitor));
+            AddWrapped(open, Button("Zavřít", () => display.Close(), icon: UiIcon.Close));
             stack.Children.Add(Card(palette, open));
         }
     }
@@ -704,7 +704,7 @@ internal sealed partial class MainWindow : Window
         if (kind == DisplayKind.Both)
             config.Children.Add(Button(current.SideBySide ? "Proudy pod sebou" : "Proudy vedle sebe",
                 () => Change(current with { SideBySide = !current.SideBySide })));
-        config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new())));
+        config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new()), icon: UiIcon.Refresh, style: ActionStyle.Quiet));
         config.Children.Add(Text("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku.", palette.Muted));
         if (preferenceError is not null) config.Children.Add(Text("Nastavení se nepodařilo uložit.", palette.Warning));
         stack.Children.Add(Card(palette, config));
@@ -761,7 +761,7 @@ internal sealed partial class MainWindow : Window
             connection.Children.Add(Text("Sériový port", palette.Text, 14, true));
             connection.Children.Add(portChoice);
             var buttons = Wrap();
-            var connect = Button("Začít poslouchat", StartListening, true);
+            var connect = Button("Začít poslouchat", StartListening, true, UiIcon.Plug);
             connect.IsEnabled = !ListenerActive && selectedPort is not null;
             portChoice.SelectionChanged += (_, _) =>
             {
@@ -773,9 +773,9 @@ internal sealed partial class MainWindow : Window
                 }
                 connect.IsEnabled = !ListenerActive && selectedPort is not null;
             };
-            var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync());
+            var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync(), icon: UiIcon.Refresh);
             scan.IsEnabled = !ListenerActive && !listingPorts;
-            var stop = Button(stopping ? "Odpojuji…" : "Odpojit", () => _ = StopListeningAsync());
+            var stop = Button(stopping ? "Odpojuji…" : "Odpojit", () => _ = StopListeningAsync(), icon: UiIcon.Stop);
             stop.IsEnabled = ListenerActive && !stopping;
             AddWrapped(buttons, scan);
             AddWrapped(buttons, connect);
@@ -953,7 +953,7 @@ internal sealed partial class MainWindow : Window
         var export = Button("Exportovat diagnostiku", () => _ = SaveExportAsync(
             SessionExports.DiagnosticsText(session.Events, session.IsSimulation), "txt",
             $"FireTime-diagnostika-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
-            "Diagnostika TXT", "Diagnostika"), true);
+            "Diagnostika TXT", "Diagnostika"), icon: UiIcon.Download);
         export.IsEnabled = session.Events.Count > 0 && !exporting;
         stack.Children.Add(export);
         stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
