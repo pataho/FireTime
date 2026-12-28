@@ -1,3 +1,6 @@
+# Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 name: Build and regression checks
 on:
   push:
@@ -47,6 +50,17 @@ jobs:
       - run: dotnet build src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release
       - name: Publish preview
         run: dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime ${{ matrix.os == 'windows-latest' && 'win-x64' || 'linux-x64' }} --self-contained true --output artifacts/FireTime
+      - name: Collect exact published dependency licenses
+        run: python packaging/collect-third-party-notices.py --publish-dir artifacts/FireTime
+      - name: Verify published license documents
+        shell: bash
+        run: |
+          for file in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md THIRD_PARTY_NOTICES.md; do
+            test -s "artifacts/FireTime/$file"
+            cmp "$file" "artifacts/FireTime/$file"
+          done
+          test -s artifacts/FireTime/third-party/RESOLVED-PACKAGES.md
+          diff -r third-party artifacts/FireTime/third-party --exclude=packages --exclude=RESOLVED-PACKAGES.md
       - uses: actions/upload-artifact@v7
         with:
           name: FireTime-preview-${{ matrix.os }}
@@ -72,6 +86,13 @@ jobs:
           }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
           $publish = (Resolve-Path artifacts/FireTime).Path
+          $compilerLicense = Join-Path (Split-Path $iscc) 'license.txt'
+          if (Test-Path $compilerLicense -PathType Leaf) {
+            $licenseDir = Join-Path $publish 'third-party/innosetup-compiler'
+            New-Item -ItemType Directory -Force $licenseDir | Out-Null
+            Copy-Item $compilerLicense (Join-Path $licenseDir 'LICENSE.txt')
+            (Get-Item $iscc).VersionInfo.ProductVersion | Set-Content (Join-Path $licenseDir 'VERSION.txt')
+          }
           $out = Join-Path $PWD 'artifacts/installers'
           New-Item -ItemType Directory -Force $out | Out-Null
           & $iscc "/DAppVersion=$env:APP_VERSION" "/DPublishDir=$publish" "/DOutputDir=$out" packaging/windows/FireTime.iss

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 set -euo pipefail
 
 if [[ $# != 3 ]]; then
@@ -18,14 +21,31 @@ trap 'rm -rf -- "$root"' EXIT
 chmod 755 "$root"
 
 test -x "$publish/FireTime"
+for notice in LICENSE NOTICE ADDITIONAL_TERMS.md TRADEMARKS.md THIRD_PARTY_NOTICES.md third-party/RESOLVED-PACKAGES.md; do
+    test -s "$publish/$notice"
+done
 install -d "$root/DEBIAN" "$root/usr/lib/firetime" "$root/usr/bin" \
-    "$root/usr/share/applications" "$root/usr/share/icons/hicolor/scalable/apps"
+    "$root/usr/share/applications" "$root/usr/share/icons/hicolor/scalable/apps" \
+    "$root/usr/share/doc/firetime"
 cp -a "$publish/." "$root/usr/lib/firetime/"
 install -m 755 "$here/firetime" "$root/usr/bin/firetime"
 install -m 755 "$here/firetime-uninstall" "$root/usr/bin/firetime-uninstall"
 install -m 644 "$here/firetime.desktop" "$root/usr/share/applications/firetime.desktop"
 install -m 644 "$here/../../src/FireTime.Desktop/Assets/firetime.svg" \
     "$root/usr/share/icons/hicolor/scalable/apps/firetime.svg"
+
+cat > "$root/usr/share/doc/firetime/copyright" <<'EOF'
+FireTime original project material
+Copyright © 2026 Patrik Horák
+Original project: https://github.com/pataho/FireTime
+License: GPL-3.0-only, with additional terms under section 7(b–e).
+
+The full license and additional terms are installed at
+/usr/lib/firetime/LICENSE and /usr/lib/firetime/ADDITIONAL_TERMS.md.
+See also /usr/lib/firetime/NOTICE and /usr/lib/firetime/TRADEMARKS.md.
+Bundled third-party components are subject to their own licenses; see
+/usr/lib/firetime/THIRD_PARTY_NOTICES.md and /usr/lib/firetime/third-party/.
+EOF
 
 cat > "$root/DEBIAN/control" <<EOF
 Package: firetime

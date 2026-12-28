@@ -2,6 +2,12 @@
 
 The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The current version is v0.2.0-alpha.2. They are currently unsigned; Windows SmartScreen may warn.
 
+## License notices
+
+Packages built from the licensed source revision include `LICENSE`, `NOTICE`, `ADDITIONAL_TERMS.md` and `TRADEMARKS.md` alongside the application. On Debian/Ubuntu, the package also installs `/usr/share/doc/firetime/copyright`. Earlier alpha packages were built before these notices were introduced.
+
+Obtain corresponding FireTime source from the repository at the release tag or exact build revision. Third-party components retain their own licenses. The `THIRD_PARTY_NOTICES.md` index and `third-party/` directory accompany the application; CI also records the exact resolved package versions and copies their supplied notices. For a manually published build, run `python packaging/collect-third-party-notices.py --publish-dir <publish-directory>` from the repository root before creating an installer or redistributing the binaries.
+
 ## Verify downloads
 
 Compare downloaded files against the release's `SHA256SUMS.txt` using `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum -c SHA256SUMS.txt --ignore-missing` on Linux. Checksums detect corruption; they do not replace release signing.

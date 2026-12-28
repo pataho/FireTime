@@ -1,3 +1,6 @@
+# Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 param([Parameter(Mandatory=$true)][string]$Installer)
 $ErrorActionPreference = 'Stop'
 $install = Join-Path $env:LOCALAPPDATA 'Programs\FireTime'
@@ -11,6 +14,10 @@ function Invoke-Checked([string]$File, [string[]]$Arguments) {
 $setupArgs = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-')
 Invoke-Checked $Installer $setupArgs
 if (!(Test-Path (Join-Path $install 'FireTime.exe'))) { throw 'Application missing' }
+foreach ($notice in @('LICENSE', 'NOTICE', 'ADDITIONAL_TERMS.md', 'TRADEMARKS.md', 'THIRD_PARTY_NOTICES.md', 'third-party/RESOLVED-PACKAGES.md', 'third-party/skia-harfbuzz/External-Dependency-Info.txt')) {
+    $file = Join-Path $install $notice
+    if (!(Test-Path $file -PathType Leaf) -or (Get-Item $file).Length -eq 0) { throw "License document missing: $notice" }
+}
 New-Item -ItemType Directory -Path $prefs | Out-Null
 $settings = Join-Path $prefs 'settings.json'
 $orphan = Join-Path $prefs ('settings.json.' + [guid]::NewGuid().ToString('N') + '.tmp')
