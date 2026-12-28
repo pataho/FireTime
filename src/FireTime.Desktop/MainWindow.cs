@@ -328,7 +328,18 @@ internal sealed partial class MainWindow : Window
             if (session.Connection != DeviceConnection.Connected)
             {
                 state.Children.Add(Text(ConnectionHint(session), palette.Muted));
-                state.Children.Add(Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }, true));
+                var connectionActions = Wrap();
+                if (preferences.PreferredPort is { } preferred && !ListenerActive &&
+                    session.Connection is DeviceConnection.Disconnected or DeviceConnection.Faulted)
+                {
+                    var quickConnect = Button($"Začít poslouchat ({preferred})", () => _ = StartPreferredPortAsync(), true);
+                    quickConnect.IsEnabled = !listingPorts;
+                    AddWrapped(connectionActions, quickConnect);
+                }
+                AddWrapped(connectionActions, Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }));
+                state.Children.Add(connectionActions);
+                if (portListError is not null) state.Children.Add(CopyText(portListError, palette.Error));
+                if (session.ConnectionError is not null) state.Children.Add(CopyText(session.ConnectionError, palette.Error));
             }
             lastReceivedLabel = CopyText("", palette.Muted);
             state.Children.Add(lastReceivedLabel);
@@ -810,7 +821,7 @@ internal sealed partial class MainWindow : Window
     {
         if (listingPorts || ListenerActive || closing) return;
         listingPorts = true;
-        if (page == "Nastavení") Refresh();
+        if (page is "Nastavení" or "Přehled") Refresh();
         try
         {
             ports = await Task.Run(Lv470SerialListener.ListPorts);
@@ -822,8 +833,23 @@ internal sealed partial class MainWindow : Window
         finally
         {
             listingPorts = false;
-            if (!closing && page == "Nastavení") Refresh();
+            if (!closing && (page is "Nastavení" or "Přehled")) Refresh();
         }
+    }
+
+    private async Task StartPreferredPortAsync()
+    {
+        if (session.IsSimulation || ListenerActive || listingPorts || closing ||
+            preferences.PreferredPort is not string preferred) return;
+        await RefreshPortsAsync();
+        if (closing || session.IsSimulation || ListenerActive) return;
+        if (portListError is not null || selectedPort is null)
+        {
+            portListError ??= $"Uložený port {preferred} není dostupný.";
+            Refresh();
+            return;
+        }
+        StartListening();
     }
 
     private void SavePreferences()
