@@ -12,7 +12,8 @@ public sealed record WindowPlacement(int X, int Y, double Width, double Height, 
 
 public sealed record ScoreboardPreferences(
     bool ShowBrand = true, bool ShowLabels = true, bool ShowPhase = true,
-    bool HideFullscreenControls = false, bool SideBySide = false);
+    bool HideFullscreenControls = false, bool SideBySide = false,
+    bool FollowTimerLabels = true);
 
 public sealed record AppPreferences
 {

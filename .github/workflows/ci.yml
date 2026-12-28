@@ -111,13 +111,13 @@ jobs:
           if-no-files-found: error
 
   # Owner-approved one-off hardware alpha release, only after all checks pass.
-  release-0-2-alpha-1:
+  release-0-2-alpha-2:
     needs: checks
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.1')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.2')
     runs-on: ubuntu-latest
     concurrency:
-      group: release-v0.2.0-alpha.1
+      group: release-v0.2.0-alpha.2
       cancel-in-progress: false
     permissions:
       contents: write
@@ -133,9 +133,9 @@ jobs:
           test -f release-input/FireTime-preview-windows-latest/FireTime.exe
           test -f release-input/FireTime-preview-ubuntu-latest/FireTime
           mkdir -p release
-          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.1-win-x64.zip .)
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.2-win-x64.zip .)
           chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
-          tar -czf release/FireTime-0.2.0-alpha.1-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          tar -czf release/FireTime-0.2.0-alpha.2-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
           cp release-input/FireTime-installer-windows-latest/*.exe release/
           cp release-input/FireTime-installer-ubuntu-latest/*.deb release/
           (cd release && sha256sum * > SHA256SUMS.txt)
@@ -145,12 +145,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v0.2.0-alpha.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if gh release view v0.2.0-alpha.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Release already exists; refusing to overwrite it."
             exit 1
           fi
           cat > release-notes.md <<'EOF'
-          First receive-only LV 4.70 hardware alpha.
+          LV 4.70 hardware alpha update: configurable virtual display label style.
 
           - One-attack results on either physical lane, preparation and live timing.
           - Configurable scoreboards, durable result archives and CSV export.
@@ -159,4 +159,4 @@ jobs:
 
           Automated build, regression and package lifecycle checks must pass before publication. Owner hardware testing is partial; physical installation, mixed-DPI and other timing modes remain unverified. No transmit support. The physical timer remains authoritative. This is not certified official competition timing.
           EOF
-          gh release create v0.2.0-alpha.1 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.1 — LV 4.70 hardware alpha" --notes-file release-notes.md
+          gh release create v0.2.0-alpha.2 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.2 — Display label style" --notes-file release-notes.md

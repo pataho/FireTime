@@ -658,6 +658,14 @@ internal sealed partial class MainWindow : Window
             () => Change(current with { ShowBrand = !current.ShowBrand })));
         config.Children.Add(Button(current.ShowLabels ? "Skrýt názvy proudů" : "Zobrazit názvy proudů",
             () => Change(current with { ShowLabels = !current.ShowLabels })));
+        config.Children.Add(Text("Styl označení proudů", palette.Text));
+        var labelStyle = new ComboBox { ItemsSource = new[] { "Podle nastavení časomíry (L, P, C)", "Klasické označení FireTime" }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
+        labelStyle.SelectionChanged += (_, _) =>
+        {
+            if (labelStyle.SelectedIndex >= 0 && (labelStyle.SelectedIndex == 0) != current.FollowTimerLabels)
+                Change(current with { FollowTimerLabels = labelStyle.SelectedIndex == 0 });
+        };
+        config.Children.Add(labelStyle);
         config.Children.Add(Button(current.ShowPhase ? "Skrýt běžný stav pokusu" : "Zobrazit stav pokusu",
             () => Change(current with { ShowPhase = !current.ShowPhase })));
         config.Children.Add(Button(current.HideFullscreenControls ? "Zobrazit ovládání na celé obrazovce" : "Skrýt ovládání na celé obrazovce",

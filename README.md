@@ -42,6 +42,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
 | 🛠️ Opt-in diagnostics with received HEX traffic and TXT export | Hardware alpha |
 | Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
+| Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
 
 The hardware development branch saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
