@@ -2,7 +2,7 @@ using FireTime.Protocol;
 
 namespace FireTime.Core;
 
-public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError }
+public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError, Recall }
 public enum DeviceConnection { Disconnected, Opening, WaitingForConfiguration, Connected, Faulted }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
 public sealed record CompletedAttempt(int Number, int Lane, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
@@ -47,6 +47,8 @@ public class TimingSession
     public bool CanManageHistory => Phase is AttemptPhase.Unknown or AttemptPhase.Ready or AttemptPhase.Complete;
     public int? ActiveLane { get; private set; }
     private AttackSide? firstSide;
+    private CompletedAttempt? lastCapturedAttempt;
+    private AttackSide? lastCapturedFirstSide;
     public event Action? Changed;
 
     public TimingSession(bool simulation, TimeProvider? clock = null, IReadOnlyList<CompletedAttempt>? restoredHistory = null)
@@ -88,7 +90,7 @@ public class TimingSession
 
     /// <summary>Only a completed, verified one-attack pair has an overall result. Both sides match on a tie.</summary>
     public bool IsResultSide(AttackSide side) =>
-        Phase == AttemptPhase.Complete && Configuration?.Mode == LaneMode.OneAttack &&
+        (Phase is AttemptPhase.Complete or AttemptPhase.Recall) && Configuration?.Mode == LaneMode.OneAttack &&
         LeftMilliseconds is int left && RightMilliseconds is int right &&
         (side == AttackSide.Left ? left >= right : side == AttackSide.Right && right >= left);
 
@@ -204,6 +206,8 @@ public class TimingSession
     private void InvalidateCurrent()
     {
         ClearAttempt();
+        lastCapturedAttempt = null;
+        lastCapturedFirstSide = null;
         Configuration = null;
         Targets = null;
         SwitchingTargets = null;
@@ -280,6 +284,20 @@ public class TimingSession
                 BottomRowTime = bottom;
                 description = "Čas spodní řádek";
             }
+            else if (b == 0xA5)
+            {
+                ClearAttempt();
+                Phase = AttemptPhase.Recall;
+                if (Configuration?.Mode == LaneMode.OneAttack && lastCapturedAttempt is { } recalled)
+                {
+                    AttemptNumber = recalled.Number;
+                    ActiveLane = recalled.Lane;
+                    LeftMilliseconds = recalled.LeftMilliseconds;
+                    RightMilliseconds = recalled.RightMilliseconds;
+                    firstSide = lastCapturedFirstSide;
+                }
+                description = "Vyvolání posledních časů";
+            }
             else if (b == 0xAA)
             {
                 ClearAttempt();
@@ -289,6 +307,8 @@ public class TimingSession
             else if (b == 0xAB)
             {
                 ClearAttempt();
+                lastCapturedAttempt = null;
+                lastCapturedFirstSide = null;
                 AttemptNumber = ++attemptSequence;
                 Phase = AttemptPhase.Running;
                 phaseStarted = clock.GetTimestamp();
@@ -350,7 +370,10 @@ public class TimingSession
         else LeftMilliseconds = result.Milliseconds;
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
-        history.Add(new(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow()));
+        var completed = new CompletedAttempt(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow());
+        lastCapturedAttempt = completed;
+        lastCapturedFirstSide = firstSide;
+        history.Add(completed);
         return label;
     }
 
