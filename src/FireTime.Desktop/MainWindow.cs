@@ -34,6 +34,7 @@ internal sealed partial class MainWindow : Window
     private string page = "Přehled";
     private bool light, debug, compact;
     private PixelRect? displayMonitorBounds;
+    private DisplayKind editedDisplayKind = DisplayKind.Both;
     private int replayStep;
     private bool replayActive;
     private long preparationStarted;
@@ -363,6 +364,7 @@ internal sealed partial class MainWindow : Window
         AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right)));
         options.Children.Add(buttons);
         stack.Children.Add(Card(palette, options));
+        DisplayConfiguration(stack);
         foreach (var display in displays.ToArray())
         {
             var open = Wrap();
@@ -373,9 +375,51 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    private ScoreboardPreferences DisplayOptions(DisplayKind kind) =>
+        preferences.DisplayOptions.TryGetValue(kind.ToString(), out var option) ? option : new();
+
+    private void DisplayConfiguration(StackPanel stack)
+    {
+        var config = Stack(10);
+        config.Children.Add(Text("Nastavení virtuálních displejů", palette.Text, 19, true));
+        var kinds = new[] { "Oba proudy", "Levý proud", "Pravý proud" };
+        var choice = new ComboBox { ItemsSource = kinds, SelectedIndex = (int)editedDisplayKind };
+        choice.SelectionChanged += (_, _) =>
+        {
+            if (choice.SelectedIndex < 0) return;
+            editedDisplayKind = (DisplayKind)choice.SelectedIndex;
+            Refresh();
+        };
+        config.Children.Add(choice);
+        var kind = editedDisplayKind;
+        var current = DisplayOptions(kind);
+        void Change(ScoreboardPreferences next)
+        {
+            preferences.DisplayOptions[kind.ToString()] = next;
+            SavePreferences();
+            foreach (var display in displays.Where(d => d.Kind == kind)) display.ApplyOptions(next);
+            Refresh();
+        }
+        config.Children.Add(Button(current.ShowBrand ? "Skrýt značku FireTime" : "Zobrazit značku FireTime",
+            () => Change(current with { ShowBrand = !current.ShowBrand })));
+        config.Children.Add(Button(current.ShowLabels ? "Skrýt názvy proudů" : "Zobrazit názvy proudů",
+            () => Change(current with { ShowLabels = !current.ShowLabels })));
+        config.Children.Add(Button(current.ShowPhase ? "Skrýt běžný stav pokusu" : "Zobrazit stav pokusu",
+            () => Change(current with { ShowPhase = !current.ShowPhase })));
+        config.Children.Add(Button(current.HideFullscreenControls ? "Zobrazit ovládání na celé obrazovce" : "Skrýt ovládání na celé obrazovce",
+            () => Change(current with { HideFullscreenControls = !current.HideFullscreenControls })));
+        if (kind == DisplayKind.Both)
+            config.Children.Add(Button(current.SideBySide ? "Proudy pod sebou" : "Proudy vedle sebe",
+                () => Change(current with { SideBySide = !current.SideBySide })));
+        config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new())));
+        config.Children.Add(Text("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku.", palette.Muted));
+        if (preferenceError is not null) config.Children.Add(Text("Nastavení se nepodařilo uložit.", palette.Warning));
+        stack.Children.Add(Card(palette, config));
+    }
+
     private void OpenDisplay(DisplayKind kind)
     {
-        var display = new ScoreboardWindow(session, kind);
+        var display = new ScoreboardWindow(session, kind, DisplayOptions(kind));
         preferences.DisplayWindows.TryGetValue(kind.ToString(), out var saved);
         if (Screens.All.FirstOrDefault(screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) is { } screen)
         {

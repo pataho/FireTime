@@ -10,6 +10,10 @@ public sealed record WindowPlacement(int X, int Y, double Width, double Height, 
         Width is >= 200 and <= 20000 && Height is >= 150 and <= 20000;
 }
 
+public sealed record ScoreboardPreferences(
+    bool ShowBrand = true, bool ShowLabels = true, bool ShowPhase = true,
+    bool HideFullscreenControls = false, bool SideBySide = false);
+
 public sealed record AppPreferences
 {
     public const int CurrentSchema = 1;
@@ -21,6 +25,7 @@ public sealed record AppPreferences
     public bool DiagnosticsEnabled { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
+    public Dictionary<string, ScoreboardPreferences> DisplayOptions { get; init; } = new();
 
     public AppPreferences Normalize()
     {
@@ -29,6 +34,11 @@ public sealed record AppPreferences
             foreach (var (kind, placement) in DisplayWindows)
                 if (kind is "Both" or "Left" or "Right" && placement is { IsValid: true })
                     displays[kind] = placement;
+        var options = new Dictionary<string, ScoreboardPreferences>(StringComparer.Ordinal);
+        if (DisplayOptions is not null)
+            foreach (var (kind, option) in DisplayOptions)
+                if (kind is "Both" or "Left" or "Right" && option is not null)
+                    options[kind] = kind == "Both" ? option : option with { SideBySide = false };
         string? port = PreferredPort?.Trim();
         if (string.IsNullOrEmpty(port) || port.Length > 512 || port.Any(char.IsControl)) port = null;
         return this with
@@ -36,7 +46,8 @@ public sealed record AppPreferences
             TimerVersion = SupportedTimerVersion,
             PreferredPort = port,
             MainWindow = MainWindow is { IsValid: true } ? MainWindow : null,
-            DisplayWindows = displays
+            DisplayWindows = displays,
+            DisplayOptions = options
         };
     }
 }

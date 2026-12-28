@@ -16,7 +16,10 @@ internal sealed class ScoreboardWindow : Window
     private TimingSession session;
     private readonly TextBlock sourceLabel;
     private readonly TextBlock phase, countdown;
-    private readonly StackPanel preparationPanel, resultPanel;
+    private readonly StackPanel preparationPanel, resultPanel, canvas, controls;
+    private readonly TextBlock? leftCaption, rightCaption;
+    private ScoreboardPreferences options;
+    public DisplayKind Kind { get; }
     private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
     private static readonly IBrush EstimateBrush = new SolidColorBrush(Color.Parse("#9BC7FF"));
     private static readonly IBrush StartBrush = new SolidColorBrush(Color.Parse("#FFCE45"));
@@ -25,15 +28,17 @@ internal sealed class ScoreboardWindow : Window
     private static readonly IBrush ResultBackground = new SolidColorBrush(Color.Parse("#12663D"));
     private WindowState previous = WindowState.Normal;
 
-    public ScoreboardWindow(TimingSession session, DisplayKind kind)
+    public ScoreboardWindow(TimingSession session, DisplayKind kind, ScoreboardPreferences options)
     {
         this.session = session;
+        this.options = options;
+        Kind = kind;
         Title = kind switch { DisplayKind.Left => "FireTime — LP", DisplayKind.Right => "FireTime — PP", _ => "FireTime — LP + PP" };
         Icon = Branding.CreateWindowIcon();
         Width = 850; Height = 480; MinWidth = 320; MinHeight = 220;
         Background = Brushes.Black;
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
-        var canvas = new StackPanel { Width = 1000, Spacing = 28, Margin = new Thickness(24) };
+        canvas = new StackPanel { Width = 1000, Spacing = 28, Margin = new Thickness(24) };
         sourceLabel = Text("", Brushes.Orange, 29, true);
         sourceLabel.TextAlignment = TextAlignment.Center;
         canvas.Children.Add(sourceLabel);
@@ -50,18 +55,18 @@ internal sealed class ScoreboardWindow : Window
         if (kind != DisplayKind.Right)
         {
             left = Digits();
-            leftCard = Line("LEVÝ PROUD", left);
+            leftCard = Line("LEVÝ PROUD", left, out leftCaption);
             resultPanel.Children.Add(leftCard);
         }
         if (kind != DisplayKind.Left)
         {
             right = Digits();
-            rightCard = Line("PRAVÝ PROUD", right);
+            rightCard = Line("PRAVÝ PROUD", right, out rightCaption);
             resultPanel.Children.Add(rightCard);
         }
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
-        var controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(10) };
+        controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(10) };
         controls.Children.Add(Button("Celá obrazovka / F11", ToggleFullscreen));
         controls.Children.Add(Button("Zavřít", Close));
         Grid.SetRow(controls, 1);
@@ -74,7 +79,7 @@ internal sealed class ScoreboardWindow : Window
         };
         session.Changed += Refresh;
         Closed += (_, _) => session.Changed -= Refresh;
-        Refresh();
+        ApplyOptions(options);
     }
 
     private static TextBlock Digits() => new()
@@ -86,14 +91,28 @@ internal sealed class ScoreboardWindow : Window
         TextWrapping = TextWrapping.NoWrap
     };
 
-    private static Border Line(string label, TextBlock value)
+    private static Border Line(string label, TextBlock value, out TextBlock caption)
     {
         var group = Stack(0);
-        var caption = Text(label, Brushes.White, 30, true);
+        caption = Text(label, Brushes.White, 30, true);
         caption.TextAlignment = TextAlignment.Center;
         group.Children.Add(caption);
         group.Children.Add(value);
         return new Border { Child = group, CornerRadius = new CornerRadius(14), Padding = new Thickness(10), Background = Brushes.Black };
+    }
+
+    internal void ApplyOptions(ScoreboardPreferences next)
+    {
+        options = next;
+        bool horizontal = Kind == DisplayKind.Both && options.SideBySide;
+        canvas.Width = horizontal ? 1700 : 1000;
+        resultPanel.Orientation = horizontal ? Orientation.Horizontal : Orientation.Vertical;
+        resultPanel.HorizontalAlignment = horizontal ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+        if (leftCard is not null) leftCard.Width = horizontal ? 800 : double.NaN;
+        if (rightCard is not null) rightCard.Width = horizontal ? 800 : double.NaN;
+        if (leftCaption is not null) leftCaption.IsVisible = options.ShowLabels;
+        if (rightCaption is not null) rightCaption.IsVisible = options.ShowLabels;
+        Refresh();
     }
 
     private void Refresh()
@@ -113,10 +132,14 @@ internal sealed class ScoreboardWindow : Window
     {
         sourceLabel.Text = session.IsSimulation ? "FIRETIME   /   SIMULACE" : "FIRETIME";
         sourceLabel.Foreground = session.IsSimulation ? Brushes.Orange : Brushes.White;
+        sourceLabel.IsVisible = session.IsSimulation || options.ShowBrand;
+        controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
         bool supported = session.Configuration?.Mode == LaneMode.OneAttack;
         phase.Text = !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
             ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing);
+        phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
+            session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError;
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
         bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;

@@ -223,24 +223,27 @@ try
     {
         PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true,
         MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
-        DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) }
+        DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
+        DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
     };
     Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
     var restored = new AppPreferenceStore(prefPath).Load(out loadError);
     Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
         restored.DiagnosticsEnabled && restored.MainWindow == configured.MainWindow &&
-        restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"], "Preferences round-trip");
+        restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
+        restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
     Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false }, out _), "Replace settings atomically");
     Check(new AppPreferenceStore(prefPath).Load(out _).PreferredPort == "/dev/ttyUSB0", "Updated settings");
     Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
     var sanitized = (configured with
     {
         TimerVersion = "unknown", PreferredPort = "\n", MainWindow = new(0, 0, -1, 0),
-        DisplayWindows = new() { ["Invalid"] = new(0,0,500,500), ["Right"] = new(0,0,500,500) }
+        DisplayWindows = new() { ["Invalid"] = new(0,0,500,500), ["Right"] = new(0,0,500,500) },
+        DisplayOptions = new() { ["Invalid"] = new(), ["Right"] = new(SideBySide: true) }
     }).Normalize();
     Check(sanitized.TimerVersion == "LV 4.70" && sanitized.PreferredPort is null &&
         sanitized.MainWindow is null && sanitized.DisplayWindows.Count == 1 &&
-        sanitized.DisplayWindows.ContainsKey("Right"), "Normalize invalid preferences");
+        sanitized.DisplayWindows.ContainsKey("Right") && sanitized.DisplayOptions.Count == 1 && !sanitized.DisplayOptions["Right"].SideBySide, "Normalize invalid preferences");
     foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
     {
         File.WriteAllText(prefPath, invalid);
