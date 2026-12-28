@@ -1,8 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- CI maintenance: upgrade official GitHub Actions to Node.js 24 using major tags; no application version change.
+
 ## 0.2.0-alpha.2 — Display label style
 
-- Choose timer-controlled L/P/C labels or classic FireTime current names independently for each virtual display. Existing preferences default to timer-controlled labels.
+- Choose timer-controlled L/P/C labels or classic FireTime side names (LEVÝ PROUD / PRAVÝ PROUD) independently for each virtual display kind. Changes apply immediately to open displays and persist locally; existing preferences default to timer-controlled labels. Hidden labels remain hidden. Timing and stored results are unchanged.
 
 ## 0.2.0-alpha.1 — Hardware alpha
 
