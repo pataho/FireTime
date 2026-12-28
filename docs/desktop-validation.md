@@ -1,6 +1,6 @@
 # Desktop preview validation
 
-Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only implementation, pending validation of the new timing behavior. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardware alpha, pending hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -10,7 +10,7 @@ Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only 
 - Windows launch, simulation, window resize, light theme, result history and combined display were confirmed by the owner (2026-12-28). The new timing behavior below still needs manual validation.
 
 ## Manual acceptance — pending
-- Launch on Windows and Debian, verify the simulation banner and no serial port access.
+- Launch on Windows and Debian, select Simulace in Nastavení, verify the simulation banner and no serial port access.
 - Start simulation: preparation counts down from 3:00 (estimated), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state. Owner preference: clean digits without approximation symbols or estimate disclaimers; running and captured times remain visually distinct.
 - For a completed one-attack pair, only the card with the greater captured time has a green background in the dashboard and scoreboards; both on a tie. No green background after just one captured result, or after reset. History shows the greater time. Independent lanes should highlight each lane's own result, and two attacks should compare within each attack; their wire mappings are not yet verified.
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
@@ -20,8 +20,14 @@ Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only 
 - Switch light/dark theme; open LP, PP and combined scoreboards on different monitors; check all update together and scale, F11/Escape return to previous size, main close closes displays.
 - Close and reopen: no persistent demo history or preferences are expected yet.
 
+## Hardware acceptance — pending
+- Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
+- Verify live AA/D0/D1/D2/D3, 55 countdown, AB, both BA results and reset; verify 5-minute expiration sends AA without generating an attempt; compare paired results directly with physical timer.
+- Change known configuration parameters, confirm UI updates; unknown fields remain unknown. Check reconnect after unplugging, busy port, permission error, close/reopen, device already on, and silence with no heartbeat. The connected badge means a configuration was received, not that power or connection is continuously proven. Last data time is visible. No commands are transmitted, RTS/DTR disabled (driver behavior needs hardware verification).
+- Switch to simulation only after disconnect; ensure results and settings are isolated between sources. Test Debian serial permissions and device discovery.
+
 ## Known limitations
-No hardware connection, serial stream parser, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
+No automatic reconnect, heartbeat or confirmed compatibility outside the observed startup pattern, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
 
 ## CI checkout troubleshooting
 

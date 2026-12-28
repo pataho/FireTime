@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using FireTime.Core;
+using FireTime.Devices;
 using FireTime.Protocol;
 using static FireTime.Desktop.Presentation;
 
@@ -12,7 +13,16 @@ namespace FireTime.Desktop;
 
 internal sealed class MainWindow : Window
 {
-    private readonly DemoSession session = new();
+    private readonly TimingSession liveSession = new(false);
+    private readonly DemoSession demoSession = new();
+    private TimingSession session;
+    private string[] ports = [];
+    private string? selectedPort, portListError;
+    private bool listingPorts, stopping, closing;
+    private CancellationTokenSource? listenerCancellation;
+    private Task? listenerTask;
+    private int listenerGeneration;
+    private bool ListenerActive => listenerTask is { IsCompleted: false } || stopping;
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly List<ScoreboardWindow> displays = [];
     private Palette palette = new(false);
@@ -27,6 +37,7 @@ internal sealed class MainWindow : Window
 
     public MainWindow()
     {
+        session = liveSession;
         Title = "FireTime — LV 4.70";
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -39,12 +50,16 @@ internal sealed class MainWindow : Window
         };
         Closed += (_, _) =>
         {
+            closing = true;
+            listenerGeneration++;
+            listenerCancellation?.Cancel();
             ticker.Stop();
             session.Changed -= Refresh;
             foreach (var display in displays.ToArray()) display.Close();
         };
         BuildShell();
         ticker.Start();
+        _ = RefreshPortsAsync();
     }
 
     private void BuildShell()
@@ -57,7 +72,7 @@ internal sealed class MainWindow : Window
             root.ColumnDefinitions = new ColumnDefinitions("224,*");
         var navigation = Stack(16);
         navigation.Children.Add(Text("FireTime", palette.Text, 27, true));
-        navigation.Children.Add(Text("LV 4.70  ·  0.1 alpha", palette.Muted, 12));
+        navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
         Panel items = compact ? Wrap() : Stack(6);
         foreach (string name in new[] { "Přehled", "Výsledky", "Displeje", "Nastavení", "Diagnostika" })
         {
@@ -82,7 +97,9 @@ internal sealed class MainWindow : Window
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
         header.Children.Add(Text(page, palette.Text, 30, true));
-        header.Children.Add(Text("SIMULACE  •  Bez připojené časomíry  •  Neoficiální výsledky", palette.Warning, 13, true));
+        header.Children.Add(Text(session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
+            "LV 4.70  •  " + ConnectionLabel(session), session.IsSimulation ? palette.Warning :
+            session.Connection == DeviceConnection.Connected ? palette.Good : palette.Warning, 13, true));
         stack.Children.Add(header);
         switch (page)
         {
@@ -105,7 +122,25 @@ internal sealed class MainWindow : Window
         preparationLabel = Text("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
         state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
+        if (!session.IsSimulation)
+        {
+            if (session.Connection != DeviceConnection.Connected)
+            {
+                state.Children.Add(Text(ConnectionHint(session), palette.Muted));
+                state.Children.Add(Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }, true));
+            }
+            if (session.LastReceivedAt is { } received)
+                state.Children.Add(Text($"Poslední data: {received:HH:mm:ss}", palette.Muted));
+        }
         stack.Children.Add(Card(palette, state));
+        if (session.Configuration is { Mode: not LaneMode.OneAttack })
+        {
+            leftCard = rightCard = null;
+            leftNumber = rightNumber = leftSource = rightSource = leftTitle = rightTitle = null;
+            RefreshTiming(session.GetTimingSnapshot());
+            stack.Children.Add(Card(palette, Text("Zobrazení výsledků tohoto režimu zatím není podporované.", palette.Warning, 17, true)));
+            return;
+        }
         var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource, out leftTitle);
         leftCard = left;
@@ -117,7 +152,9 @@ internal sealed class MainWindow : Window
         pair.Children.Add(left); pair.Children.Add(right);
         stack.Children.Add(pair);
 
-        var actions = Stack(10);
+        if (session.IsSimulation)
+        {
+            var actions = Stack(10);
         actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
         actions.Children.Add(Text("Příprava se odpočítává; simulovaný start přijde již po 5 s. Časy terčů se přehrají v reálném čase.", palette.Muted));
         var buttons = Wrap();
@@ -127,16 +164,20 @@ internal sealed class MainWindow : Window
         AddWrapped(buttons, Button("Reset simulace", ResetDemo));
         actions.Children.Add(buttons);
         stack.Children.Add(Card(palette, actions));
+        }
 
         var targets = Stack(10);
         targets.Children.Add(Text("Stav terčů", palette.Text, 19, true));
         bool? l = session.Targets?.L1Error, r = session.Targets?.P1Error;
         targets.Children.Add(Text($"L1 — {Target(l)}", l == true ? palette.Error : l == false ? palette.Good : palette.Muted, 16, true));
         targets.Children.Add(Text($"P1 — {Target(r)}", r == true ? palette.Error : r == false ? palette.Good : palette.Muted, 16, true));
-        var tests = Wrap();
+        if (session.IsSimulation)
+        {
+            var tests = Wrap();
         AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xD3])));
         AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
         targets.Children.Add(tests);
+        }
         stack.Children.Add(Card(palette, targets));
         RefreshTiming(session.GetTimingSnapshot());
     }
@@ -158,7 +199,8 @@ internal sealed class MainWindow : Window
     private void RefreshTiming(TimingSnapshot timing)
     {
         if (page != "Přehled" || phaseLabel is null || preparationLabel is null) return;
-        phaseLabel.Text = LivePhase(session.Phase, timing);
+        phaseLabel.Text = session.IsSimulation || session.Connection == DeviceConnection.Connected
+            ? LivePhase(session.Phase, timing) : ConnectionLabel(session);
         phaseLabel.Foreground = timing.StartHighlight ? palette.Warning
             : session.Phase == AttemptPhase.Complete ? palette.Good : palette.Accent;
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
@@ -179,12 +221,12 @@ internal sealed class MainWindow : Window
         number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
             : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
         source.Foreground = isResult ? palette.ResultText : palette.Muted;
-        source.Text = isResult ? "Výsledný čas" : TimeSource(captured, timing);
+        source.Text = isResult ? "Výsledný čas" : TimeSource(captured, timing, session.IsSimulation);
     }
 
     private void Tick()
     {
-        if (replayActive) AdvanceDemo();
+        if (session.IsSimulation && replayActive) AdvanceDemo();
         var timing = session.GetTimingSnapshot();
         RefreshTiming(timing);
         foreach (var display in displays) display.RefreshTiming(timing);
@@ -192,7 +234,7 @@ internal sealed class MainWindow : Window
 
     private void StartDemo()
     {
-        if (replayActive) return;
+        if (!session.IsSimulation || replayActive) return;
         ResetDemo();
         replayStep = 0;
         replayActive = true;
@@ -224,12 +266,12 @@ internal sealed class MainWindow : Window
     private void ResetDemo()
     {
         replayActive = false;
-        session.Apply([0xAA]);
+        if (session.IsSimulation) session.Apply([0xAA]);
     }
 
     private void Results(StackPanel stack)
     {
-        stack.Children.Add(Text("Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá.", palette.Muted));
+        stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Historie pokusů z časomíry v této relaci. Po zavření aplikace se neukládá.", palette.Muted));
         if (session.History.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in session.History.Reverse())
@@ -274,9 +316,50 @@ internal sealed class MainWindow : Window
 
     private void Settings(StackPanel stack)
     {
+        var connection = Stack(12);
+        connection.Children.Add(Text("Připojení časomíry", palette.Text, 19, true));
+        var modeButtons = Wrap();
+        var liveMode = Button("Skutečná časomíra", () => SwitchSession(liveSession), !session.IsSimulation);
+        liveMode.IsEnabled = session.IsSimulation;
+        var simulationMode = Button("Simulace", () => SwitchSession(demoSession), session.IsSimulation);
+        simulationMode.IsEnabled = !session.IsSimulation && !ListenerActive;
+        AddWrapped(modeButtons, liveMode);
+        AddWrapped(modeButtons, simulationMode);
+        connection.Children.Add(modeButtons);
+        if (!session.IsSimulation)
+        {
+            connection.Children.Add(Text(ConnectionHint(session), palette.Muted));
+            var version = new ComboBox { ItemsSource = new[] { "LV 4.70" }, SelectedIndex = 0, IsEnabled = !ListenerActive };
+            connection.Children.Add(Text("Verze časomíry", palette.Text, 14, true));
+            connection.Children.Add(version);
+            var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = "Vyber sériový port", MinWidth = 200, IsEnabled = !ListenerActive };
+            connection.Children.Add(Text("Sériový port", palette.Text, 14, true));
+            connection.Children.Add(portChoice);
+            var buttons = Wrap();
+            var connect = Button("Začít poslouchat", StartListening, true);
+            connect.IsEnabled = !ListenerActive && selectedPort is not null;
+            portChoice.SelectionChanged += (_, _) =>
+            {
+                selectedPort = portChoice.SelectedItem as string;
+                connect.IsEnabled = !ListenerActive && selectedPort is not null;
+            };
+            var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync());
+            scan.IsEnabled = !ListenerActive && !listingPorts;
+            var stop = Button(stopping ? "Odpojuji…" : "Odpojit", () => _ = StopListeningAsync());
+            stop.IsEnabled = ListenerActive && !stopping;
+            AddWrapped(buttons, scan);
+            AddWrapped(buttons, connect);
+            AddWrapped(buttons, stop);
+            connection.Children.Add(buttons);
+            if (ports.Length == 0 && !listingPorts) connection.Children.Add(Text("Nebyl nalezen žádný sériový port.", palette.Warning));
+            if (portListError is not null) connection.Children.Add(Text(portListError, palette.Error));
+            if (session.ConnectionError is not null) connection.Children.Add(Text(session.ConnectionError, palette.Error));
+        }
+        stack.Children.Add(Card(palette, connection));
         var device = Stack(12);
         device.Children.Add(Text("Časomíra LV 4.70", palette.Text, 19, true));
-        device.Children.Add(Text("Pouze čtení – hodnoty ze simulované konfigurace.", palette.Muted));
+        device.Children.Add(Text(session.IsSimulation ? "Pouze čtení – hodnoty ze simulované konfigurace." :
+            session.Connection == DeviceConnection.Connected ? "Nastavení přijaté z časomíry (pouze čtení)." : "Čeká na konfiguraci z časomíry.", palette.Muted));
         device.Children.Add(Text($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
         device.Children.Add(Text($"Dráhy: {Mode(session.Configuration?.Mode)}", palette.Text));
         device.Children.Add(Text($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
@@ -301,9 +384,82 @@ internal sealed class MainWindow : Window
         stack.Children.Add(Card(palette, appearance));
     }
 
+    private void SwitchSession(TimingSession next)
+    {
+        if (session == next || ListenerActive) return;
+        if (session.IsSimulation) ResetDemo();
+        session.Changed -= Refresh;
+        session = next;
+        session.Changed += Refresh;
+        foreach (var display in displays) display.SetSession(next);
+        BuildShell();
+    }
+
+    private async Task RefreshPortsAsync()
+    {
+        if (listingPorts || ListenerActive || closing) return;
+        listingPorts = true;
+        if (page == "Nastavení") Refresh();
+        try
+        {
+            ports = await Task.Run(Lv470SerialListener.ListPorts);
+            if (selectedPort is not null && !ports.Contains(selectedPort, StringComparer.OrdinalIgnoreCase)) selectedPort = null;
+            portListError = null;
+        }
+        catch (Exception ex) { portListError = "Nelze načíst porty: " + ex.Message; }
+        finally
+        {
+            listingPorts = false;
+            if (!closing && page == "Nastavení") Refresh();
+        }
+    }
+
+    private void StartListening()
+    {
+        if (session.IsSimulation || ListenerActive || selectedPort is null || closing) return;
+        listenerCancellation?.Dispose();
+        var cancellation = new CancellationTokenSource();
+        listenerCancellation = cancellation;
+        int generation = ++listenerGeneration;
+        string port = selectedPort;
+        liveSession.BeginConnection();
+        void Post(Action action) => Dispatcher.UIThread.Post(() =>
+        {
+            if (!closing && generation == listenerGeneration) action();
+        });
+        listenerTask = Lv470SerialListener.ListenAsync(port,
+            () => Post(liveSession.PortOpened),
+            frames => Post(() => liveSession.Receive(frames)),
+            error => Post(() => liveSession.Disconnect("Připojení selhalo. Zkontroluj port, kabel a oprávnění. " + error.Message)),
+            cancellation.Token);
+        _ = ObserveListenerAsync(listenerTask, generation);
+        Refresh();
+    }
+
+    private async Task ObserveListenerAsync(Task worker, int generation)
+    {
+        await worker;
+        if (!closing && generation == listenerGeneration) Refresh();
+    }
+
+    private async Task StopListeningAsync()
+    {
+        if (stopping) return;
+        stopping = true;
+        listenerGeneration++;
+        listenerCancellation?.Cancel();
+        liveSession.Disconnect();
+        if (listenerTask is { } worker) await worker;
+        listenerTask = null;
+        listenerCancellation?.Dispose();
+        listenerCancellation = null;
+        stopping = false;
+        if (!closing) Refresh();
+    }
+
     private void Diagnostics(StackPanel stack)
     {
-        stack.Children.Add(Text("Technický protokol přijatých simulačních zpráv (nejvýše 500). Žádný sériový port není otevřen.", palette.Muted));
+        stack.Children.Add(Text(session.IsSimulation ? "Technický protokol simulace (nejvýše 500)." : "Technický protokol přijatých zpráv (nejvýše 500). Pouze příjem.", palette.Muted));
         foreach (var entry in session.Events.Reverse())
         {
             var row = Stack(3);

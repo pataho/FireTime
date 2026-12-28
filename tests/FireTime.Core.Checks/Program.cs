@@ -71,7 +71,55 @@ Check(timed.GetTimingSnapshot() == default && timed.LeftMilliseconds is null, "R
 timed.Apply([0x55]);
 timed.Apply([0xAA]);
 Check(timed.GetTimingSnapshot() == default, "Reset cancels countdown");
-Console.WriteLine("All FireTime session checks passed.");
+// The same capture can arrive in any partition of the serial read buffer.
+byte[] startup = [0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0];
+byte[] attemptBytes = [0xAB, 0xBA, 1, 0, 0x68, 0x08, 0xBA, 2, 1, 0x28, 0x14];
+byte[] capture = [.. startup, .. attemptBytes];
+for (int split = 0; split <= capture.Length; split++)
+{
+    var parser = new Lv470StreamDecoder();
+    var live = new TimingSession(false);
+    Check(live.Configuration is null && live.Connection == DeviceConnection.Disconnected, "Live mode does not start with simulated settings");
+    live.BeginConnection();
+    live.PortOpened();
+    live.Receive(parser.Feed(capture.AsSpan(0, split)));
+    live.Receive(parser.Feed(capture.AsSpan(split)));
+    Check(live.Connection == DeviceConnection.Connected && live.Configuration is { Mode: LaneMode.OneAttack, PreparationSeconds: 180 }, "Startup sync at any split");
+    Check(live.History.Count == 1 && live.History[0].ResultMilliseconds == 12814 && live.IsResultSide(AttackSide.Left), "Live authoritative result");
+    live.Disconnect();
+    Check(live.Connection == DeviceConnection.Disconnected && live.Configuration is null && live.GetTimingSnapshot() == default && live.LeftMilliseconds is null && live.History.Count == 1, "Disconnect clears stale state but retains history");
+}
+var decoder = new Lv470StreamDecoder();
+var liveClock = new ManualClock();
+var sync = new TimingSession(false, liveClock);
+sync.BeginConnection();
+sync.PortOpened();
+sync.Receive(decoder.Feed([0xAB, 0xAA, 0xD0]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.Phase == AttemptPhase.Unknown && sync.Targets is null, "Traffic alone cannot declare device connected");
+sync.Receive(decoder.Feed([0x5A, 0xAA, 0xA1]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration, "Partial config does not synchronize");
+sync.Receive(decoder.Feed([0xAE, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.PreparationSeconds == 150 && sync.Phase == AttemptPhase.Unknown, "AA inside configuration is not reset");
+sync.Receive(decoder.Feed([0x5A, 0xBA, 0xA2, 0xFF, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Configuration?.PreparationSeconds == 210 && sync.SwitchingTargets == true && sync.TargetTime is null, "BA config payload; unknown FF setting remains unknown");
+sync.Receive(decoder.Feed([0x5A, 0x5A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0, 0x55]));
+Check(sync.Configuration?.PreparationSeconds == 300 && sync.GetTimingSnapshot().PreparationRemainingSeconds == 300, "5A configuration payload; five-minute preparation");
+liveClock.Advance(300000);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 0 && sync.Phase == AttemptPhase.Preparation, "No synthetic reset at zero");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready && sync.History.Count == 0, "Observed five-minute expiry AA resets preparation without result");
+sync.Receive(decoder.Feed([0xAB, 0xBA, 1, 0]));
+sync.Receive(decoder.FlushGap());
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.LeftMilliseconds is null, "Truncated result invalidates synchronization");
+sync.Receive(decoder.Feed(startup));
+sync.Receive(decoder.Feed([0x5A, 0x54, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAB, 0xBA, 1, 0xAA, 0xAB, 0x55, 0xD0]));
+sync.Receive(decoder.FlushGap());
+Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.Running && sync.Targets is null, "Unknown multi-lane result payload cannot synthesize reset/start/target events");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
+sync.Disconnect("test fault");
+Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
+Console.WriteLine("All FireTime session and serial framing checks passed.");
 
 sealed class ManualClock : TimeProvider
 {

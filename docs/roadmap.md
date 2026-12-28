@@ -11,8 +11,8 @@
 - Independent virtual display windows (LP, PP, combined) with fullscreen and scale-aware rendering; manual monitor placement.
 - In-memory demo result history; Windows/Linux desktop build and state checks in CI.
 
-## 0.2 — hardware alpha
-- Serial transport and robust streaming decoder, reconnect and status handling.
+## 0.2 — hardware alpha (initial RX implemented; hardware verification pending)
+- Passive serial transport, conservative streaming decoder and manual reconnect/status handling; validate on hardware. No heartbeat assumed.
 - Real LV 4.70 one-attack support. Safely report unsupported messages/modes.
 - Hardware test checklist and data fixtures; validate settings readout.
 

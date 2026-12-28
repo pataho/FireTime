@@ -1,0 +1,98 @@
+namespace FireTime.Protocol;
+
+public enum Lv470FrameKind { Configuration, Event, Unknown, Invalid }
+public sealed record Lv470Frame(Lv470FrameKind Kind, byte[] Bytes);
+
+/// <summary>Conservative decoder for observed LV 4.70 bursts. Call FlushGap after a quiet interval.</summary>
+public sealed class Lv470StreamDecoder
+{
+    private readonly List<byte> pending = [];
+    private int expected;
+    private bool opaque;
+    private LaneMode? mode;
+
+    public static bool IsConfiguration(ReadOnlySpan<byte> bytes) =>
+        bytes.Length == 8 &&
+        Lcd466Decoder.TryDecodeConfiguration(bytes[..2], out _) &&
+        bytes[2] is 0xA1 or 0xA2 &&
+        bytes[3] is 0xAC or 0xAE or 0xF4 or 0xFF &&
+        bytes[4] == 0xAD && bytes[5] == 0xA3 && bytes[6] == 0xA6 && bytes[7] == 0xA9;
+
+    public IReadOnlyList<Lv470Frame> Feed(ReadOnlySpan<byte> bytes)
+    {
+        var frames = new List<Lv470Frame>();
+        foreach (byte value in bytes)
+        {
+            if (opaque)
+            {
+                pending.Add(value);
+                if (pending.Count == 256) Emit(frames, Lv470FrameKind.Unknown);
+                continue;
+            }
+
+            if (expected != 0)
+            {
+                pending.Add(value);
+                if (pending.Count != expected) continue;
+                byte[] frame = pending.ToArray();
+                if (frame[0] == 0x5A)
+                {
+                    if (IsConfiguration(frame) && Lcd466Decoder.TryDecodeConfiguration(frame.AsSpan(0, 2), out var config))
+                    {
+                        mode = config.Mode;
+                        Emit(frames, Lv470FrameKind.Configuration);
+                    }
+                    else
+                    {
+                        mode = null;
+                        Emit(frames, Lv470FrameKind.Invalid);
+                        opaque = true; // do not interpret remaining payload as events
+                    }
+                }
+                else if (Lcd466Decoder.TryDecodeOneAttackResult(frame, mode, out _))
+                    Emit(frames, Lv470FrameKind.Event);
+                else
+                {
+                    Emit(frames, Lv470FrameKind.Invalid);
+                    opaque = true;
+                }
+                expected = 0;
+                continue;
+            }
+
+            if (value == 0x5A)
+            {
+                expected = 8;
+                pending.Add(value);
+            }
+            else if (value == 0xBA)
+            {
+                pending.Add(value);
+                if (mode == LaneMode.OneAttack) expected = 5;
+                else opaque = true; // layout in other modes is unknown; quarantine until silence
+            }
+            else
+            {
+                bool known = value is 0x55 or 0xAA or 0xAB or >= 0xD0 and <= 0xD3;
+                frames.Add(new(known ? Lv470FrameKind.Event : Lv470FrameKind.Unknown, [value]));
+            }
+        }
+        return frames;
+    }
+
+    public IReadOnlyList<Lv470Frame> FlushGap()
+    {
+        var frames = new List<Lv470Frame>();
+        if (pending.Count > 0) Emit(frames, opaque ? Lv470FrameKind.Unknown : Lv470FrameKind.Invalid);
+        if (expected == 8) mode = null;
+        expected = 0;
+        opaque = false;
+        return frames;
+    }
+
+    private void Emit(List<Lv470Frame> frames, Lv470FrameKind kind)
+    {
+        frames.Add(new(kind, pending.ToArray()));
+        pending.Clear();
+    }
+}

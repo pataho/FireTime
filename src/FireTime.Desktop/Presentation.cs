@@ -40,8 +40,8 @@ internal static class Presentation
     public static string DisplayTime(int? captured, TimingSnapshot timing) => captured.HasValue
         ? Time(captured) : timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—";
 
-    public static string TimeSource(int? captured, TimingSnapshot timing) => captured.HasValue
-        ? "Čas z časomíry (simulace)" : timing.ElapsedMilliseconds.HasValue ? "Průběžný čas" : "sekundy";
+    public static string TimeSource(int? captured, TimingSnapshot timing, bool simulation) => captured.HasValue
+        ? (simulation ? "Čas z časomíry (simulace)" : "Čas z časomíry") : timing.ElapsedMilliseconds.HasValue ? "Průběžný čas" : "sekundy";
 
     public static string LivePhase(AttemptPhase phase, TimingSnapshot timing) =>
         timing.StartHighlight ? "START!" : Phase(phase);
@@ -51,7 +51,26 @@ internal static class Presentation
         AttemptPhase.Preparation => "Příprava probíhá",
         AttemptPhase.Running => "Měření probíhá",
         AttemptPhase.Complete => "Pokus dokončen",
+        AttemptPhase.Unknown => "Čeká na reset nebo start",
         _ => "Připraveno"
+    };
+
+    public static string ConnectionLabel(TimingSession session) => session.Connection switch
+    {
+        DeviceConnection.Opening => "Otevírání portu",
+        DeviceConnection.WaitingForConfiguration => "Poslouchám – čekám na časomíru",
+        DeviceConnection.Connected => "Časomíra připojena",
+        DeviceConnection.Faulted => "Chyba připojení",
+        _ => "Časomíra nepřipojena"
+    };
+
+    public static string ConnectionHint(TimingSession session) => session.Connection switch
+    {
+        DeviceConnection.Opening => "Otevírám sériový port.",
+        DeviceConnection.WaitingForConfiguration => "Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu.",
+        DeviceConnection.Connected => "Konfigurace byla přijata. Aplikace pouze poslouchá.",
+        DeviceConnection.Faulted => "Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program.",
+        _ => "Nejdřív vyber port a začni poslouchat. Potom zapni časomíru."
     };
 
     public static string Mode(LaneMode? mode) => mode switch

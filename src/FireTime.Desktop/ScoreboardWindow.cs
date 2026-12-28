@@ -13,7 +13,8 @@ internal enum DisplayKind { Both, Left, Right }
 
 internal sealed class ScoreboardWindow : Window
 {
-    private readonly DemoSession session;
+    private TimingSession session;
+    private readonly TextBlock sourceLabel;
     private readonly TextBlock phase, countdown;
     private readonly StackPanel preparationPanel, resultPanel;
     private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
@@ -24,7 +25,7 @@ internal sealed class ScoreboardWindow : Window
     private static readonly IBrush ResultBackground = new SolidColorBrush(Color.Parse("#12663D"));
     private WindowState previous = WindowState.Normal;
 
-    public ScoreboardWindow(DemoSession session, DisplayKind kind)
+    public ScoreboardWindow(TimingSession session, DisplayKind kind)
     {
         this.session = session;
         Title = kind switch { DisplayKind.Left => "FireTime — LP", DisplayKind.Right => "FireTime — PP", _ => "FireTime — LP + PP" };
@@ -32,9 +33,9 @@ internal sealed class ScoreboardWindow : Window
         Background = Brushes.Black;
         var root = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
         var canvas = new StackPanel { Width = 1000, Spacing = 28, Margin = new Thickness(24) };
-        var demo = Text("FIRETIME   /   SIMULACE", Brushes.Orange, 29, true);
-        demo.TextAlignment = TextAlignment.Center;
-        canvas.Children.Add(demo);
+        sourceLabel = Text("", Brushes.Orange, 29, true);
+        sourceLabel.TextAlignment = TextAlignment.Center;
+        canvas.Children.Add(sourceLabel);
         phase = Text("", Brushes.White, 38, true);
         phase.TextAlignment = TextAlignment.Center;
         canvas.Children.Add(phase);
@@ -99,13 +100,26 @@ internal sealed class ScoreboardWindow : Window
         RefreshTiming(session.GetTimingSnapshot());
     }
 
+    internal void SetSession(TimingSession next)
+    {
+        session.Changed -= Refresh;
+        session = next;
+        session.Changed += Refresh;
+        Refresh();
+    }
+
     internal void RefreshTiming(TimingSnapshot timing)
     {
-        phase.Text = LivePhase(session.Phase, timing);
+        sourceLabel.Text = session.IsSimulation ? "FIRETIME   /   SIMULACE" : "FIRETIME";
+        sourceLabel.Foreground = session.IsSimulation ? Brushes.Orange : Brushes.White;
+        bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
+        bool supported = session.Configuration?.Mode == LaneMode.OneAttack;
+        phase.Text = !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
+            ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing);
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : Brushes.White;
-        bool preparing = session.Phase == AttemptPhase.Preparation;
+        bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;
-        resultPanel.IsVisible = !preparing;
+        resultPanel.IsVisible = available && supported && !preparing;
         countdown.Text = timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—";
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
