@@ -114,7 +114,8 @@ public class TimingSession
         }
         if (Phase == AttemptPhase.Running)
         {
-            int ms = (int)Math.Clamp(elapsed.TotalMilliseconds, 0, int.MaxValue);
+            // Match the physical timer's maximum without synthesizing a completed result.
+            int ms = (int)Math.Clamp(elapsed.TotalMilliseconds, 0, 999_999);
             return new(null, ms, elapsed < TimeSpan.FromSeconds(1.2));
         }
         return default;
