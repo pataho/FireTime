@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased — 0.2.0-alpha.1 hardware alpha
+## 0.2.0-alpha.2 — Display label style
+
+- Choose timer-controlled L/P/C labels or classic FireTime current names independently for each virtual display. Existing preferences default to timer-controlled labels.
+
+## 0.2.0-alpha.1 — Hardware alpha
 
 - Passive LV 4.70 serial connection with port selection and configuration-based synchronization.
 - Separate live and simulated sessions; serial framing and countdown expiration regression checks.
