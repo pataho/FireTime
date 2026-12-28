@@ -14,6 +14,7 @@
 - Export the opt-in diagnostic buffer as UTF-8 text with timestamps and HEX; omit OS error details.
 - Detect enumerated serial adapter removal after two consecutive checks; invalidate incomplete live state, preserve completed attempts and guide manual resynchronization. No heartbeat or automatic reconnect assumption.
 - Automatically persist completed live results in an atomic local archive, restore history on launch, warn on save errors and protect against closing with unsaved results. Simulation stays in memory; uninstall preserves results.
+- Choose a connected monitor for each new virtual display, or reuse its saved placement; account for per-monitor scaling.
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

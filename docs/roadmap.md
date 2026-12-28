@@ -17,7 +17,7 @@
 - Hardware test checklist and data fixtures; validate settings readout.
 
 ## 0.3 — results and displays
-- Additional display configuration, explicit monitor selection and persisted layout.
+- Additional display configuration; explicit monitor selection and persisted layout (implemented in hardware alpha; manual validation pending).
 - Durable live attempt history and CSV export (implemented in hardware alpha); verified additional modes as tests permit.
 - Integration design and local event API only after explicit security decisions.
 

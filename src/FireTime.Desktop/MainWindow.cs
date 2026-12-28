@@ -33,6 +33,7 @@ internal sealed partial class MainWindow : Window
     private ScrollViewer body = new();
     private string page = "Přehled";
     private bool light, debug, compact;
+    private PixelRect? displayMonitorBounds;
     private int replayStep;
     private bool replayActive;
     private long preparationStarted;
@@ -344,9 +345,18 @@ internal sealed partial class MainWindow : Window
 
     private void Displays(StackPanel stack)
     {
-        stack.Children.Add(Text("Otevři samostatné okno, přesuň jej na požadovaný monitor a přepni na celou obrazovku (F11).", palette.Muted));
+        stack.Children.Add(Text("Vyber monitor pro nové okno nebo použij poslední umístění. F11 přepíná celou obrazovku.", palette.Muted));
         var options = Stack(10);
         options.Children.Add(Text("Nový virtuální displej", palette.Text, 19, true));
+        var screens = Screens.All.ToArray();
+        var monitorNames = new[] { "Poslední umístění / výchozí monitor" }.Concat(
+            screens.Select((screen, index) => $"Monitor {index + 1} — {screen.Bounds.Width} × {screen.Bounds.Height} px ({screen.Scaling:P0})")).ToArray();
+        int selectedMonitor = Array.FindIndex(screens, screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) + 1;
+        var monitor = new ComboBox { ItemsSource = monitorNames, SelectedIndex = selectedMonitor };
+        monitor.SelectionChanged += (_, _) => displayMonitorBounds = monitor.SelectedIndex > 0
+            && monitor.SelectedIndex <= screens.Length ? screens[monitor.SelectedIndex - 1].Bounds : null;
+        options.Children.Add(Text("Monitor", palette.Muted, 14, true));
+        options.Children.Add(monitor);
         var buttons = Wrap();
         AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true));
         AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left)));
@@ -367,6 +377,16 @@ internal sealed partial class MainWindow : Window
     {
         var display = new ScoreboardWindow(session, kind);
         preferences.DisplayWindows.TryGetValue(kind.ToString(), out var saved);
+        if (Screens.All.FirstOrDefault(screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) is { } screen)
+        {
+            var area = screen.WorkingArea;
+            double scale = screen.Scaling > 0 ? screen.Scaling : 1;
+            double width = Math.Clamp(saved?.Width ?? display.Width, display.MinWidth, Math.Max(display.MinWidth, area.Width / scale));
+            double height = Math.Clamp(saved?.Height ?? display.Height, display.MinHeight, Math.Max(display.MinHeight, area.Height / scale));
+            int x = area.X + Math.Max(0, (area.Width - (int)Math.Ceiling(width * scale)) / 2);
+            int y = area.Y + Math.Max(0, (area.Height - (int)Math.Ceiling(height * scale)) / 2);
+            saved = new WindowPlacement(x, y, width, height);
+        }
         var placement = new WindowPlacementTracker(display, saved);
         display.Closing += (_, _) =>
         {
