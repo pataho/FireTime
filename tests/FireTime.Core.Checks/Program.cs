@@ -264,6 +264,12 @@ finally
 {
     if (Directory.Exists(prefDir)) Directory.Delete(prefDir, recursive: true);
 }
+// CSV keeps authoritative millisecond precision and clearly marks simulation.
+var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
+var resultCsv = SessionExports.ResultsCsv([exported], false);
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace\r\n"), "CSV simulation source");
+Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
 Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
 
 sealed class ManualClock : TimeProvider

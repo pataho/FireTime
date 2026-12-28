@@ -11,7 +11,7 @@ using static FireTime.Desktop.Presentation;
 
 namespace FireTime.Desktop;
 
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     private readonly TimingSession liveSession = new(false);
     private readonly DemoSession demoSession = new();
@@ -308,6 +308,13 @@ internal sealed class MainWindow : Window
     private void Results(StackPanel stack)
     {
         stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Historie pokusů z časomíry v této relaci. Po zavření aplikace se neukládá.", palette.Muted));
+        var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
+            SessionExports.ResultsCsv(session.History, session.IsSimulation), "csv",
+            $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
+            "Výsledky CSV", "Výsledky"), true);
+        export.IsEnabled = session.History.Count > 0 && !exporting;
+        stack.Children.Add(export);
+        ExportStatus(stack, "Výsledky");
         if (session.History.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in session.History.Reverse())

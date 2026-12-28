@@ -10,6 +10,7 @@
 - Show all four target states grouped by physical lane; decode the D0–DF error mask and name failed targets in diagnostics.
 - Persist local port/version, theme, diagnostics and normal window geometry (last display placement per kind); never auto-connect or auto-open scoreboards.
 - Versioned Windows per-user installer and universal Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS amd64 package, with preference cleanup on uninstall and automated installation lifecycle checks.
+- Export completed live or simulated attempts as Czech spreadsheet-compatible CSV (UTF-8, semicolons, exact three-decimal times).
 - Hardware and physical desktop installation acceptance remain pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)
