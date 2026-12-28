@@ -14,7 +14,7 @@ public enum AttackSide { Right, Left }
 public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
 /// <summary>First-side or final attack time. A final message has no encoded side.</summary>
 public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int Milliseconds);
-public readonly record struct TargetStatus(bool L1Error, bool P1Error);
+public readonly record struct TargetStatus(bool L1Error, bool P1Error, bool L2Error, bool P2Error);
 
 /// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
 public static class Lcd466Decoder
@@ -55,9 +55,9 @@ public static class Lcd466Decoder
     public static bool TryDecodeTargetStatus(byte b, out TargetStatus value)
     {
         value = default;
-        if (b is < 0xD0 or > 0xD3)
+        if (b is < 0xD0 or > 0xDF)
             return false;
-        value = new((b & 1) != 0, (b & 2) != 0);
+        value = new((b & 1) != 0, (b & 2) != 0, (b & 4) != 0, (b & 8) != 0);
         return true;
     }
 

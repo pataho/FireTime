@@ -8,7 +8,7 @@ static void Check(bool condition, string name)
 
 var session = new DemoSession();
 Check(session.Configuration is { Mode: LaneMode.OneAttack, PreparationSeconds: 180 }, "Initial configuration");
-Check(session.Targets is { L1Error: false, P1Error: false }, "Initial targets");
+Check(session.Targets is { L1Error: false, P1Error: false, L2Error: false, P2Error: false }, "Initial targets");
 session.Apply([0x55]);
 Check(session.Phase == AttemptPhase.Preparation, "Preparation");
 session.Apply([0xAB]);
@@ -26,7 +26,7 @@ Check(session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.
 session.Apply([0xBA, 1, 0, 0x68, 0x08]);
 Check(session.History.Count == 1, "No duplicate completion");
 session.Apply([0xD3]);
-Check(session.Targets is { L1Error: true, P1Error: true }, "Target failure");
+Check(session.Targets is { L1Error: true, P1Error: true, L2Error: false, P2Error: false }, "Target failure");
 session.Apply([0xAA]);
 Check(session.History.Count == 1 && session.LeftMilliseconds is null, "Reset retains completed history");
 Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Reset clears result highlights");
@@ -149,6 +149,21 @@ laneSelection.Apply([0xAB]);
 laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
 laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
 Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Conflicting first side cannot complete");
+// Every target mask must reach the live session on the observed one-attack mode.
+var targetParser = new Lv470StreamDecoder();
+var targetSession = new TimingSession(false);
+targetSession.BeginConnection();
+targetSession.PortOpened();
+targetSession.Receive(targetParser.Feed(startup));
+for (byte b = 0xD0; b <= 0xDF; b++)
+{
+    targetSession.Receive(targetParser.Feed([b]));
+    Check(targetSession.Targets == new TargetStatus((b & 1) != 0, (b & 2) != 0, (b & 4) != 0, (b & 8) != 0) &&
+        targetSession.Connection == DeviceConnection.Connected && targetSession.Phase == AttemptPhase.Ready, $"Live target mask {b:X2}");
+}
+Check(targetSession.Events[^1].Description.Contains("L1, P1, L2, P2"), "Diagnostics names all failed targets");
+targetSession.Receive(targetParser.Feed([0xD0]));
+Check(targetSession.Targets == new TargetStatus(false, false, false, false), "All targets restored");
 var decoder = new Lv470StreamDecoder();
 var liveClock = new ManualClock();
 var sync = new TimingSession(false, liveClock);

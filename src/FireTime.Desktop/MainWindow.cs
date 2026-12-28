@@ -168,18 +168,31 @@ internal sealed class MainWindow : Window
 
         var targets = Stack(10);
         targets.Children.Add(Text("Stav terčů", palette.Text, 19, true));
-        bool? l = session.Targets?.L1Error, r = session.Targets?.P1Error;
-        targets.Children.Add(Text($"L1 — {Target(l)}", l == true ? palette.Error : l == false ? palette.Good : palette.Muted, 16, true));
-        targets.Children.Add(Text($"P1 — {Target(r)}", r == true ? palette.Error : r == false ? palette.Good : palette.Muted, 16, true));
+        var targetGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        var lane1 = TargetLane(1, session.Targets?.L1Error, session.Targets?.P1Error);
+        var lane2 = TargetLane(2, session.Targets?.L2Error, session.Targets?.P2Error);
+        Grid.SetColumn(lane2, 1);
+        targetGrid.Children.Add(lane1);
+        targetGrid.Children.Add(lane2);
+        targets.Children.Add(targetGrid);
         if (session.IsSimulation)
         {
             var tests = Wrap();
-        AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xD3])));
-        AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
-        targets.Children.Add(tests);
+            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF])));
+            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
+            targets.Children.Add(tests);
         }
         stack.Children.Add(Card(palette, targets));
         RefreshTiming(session.GetTimingSnapshot());
+    }
+
+    private StackPanel TargetLane(int lane, bool? left, bool? right)
+    {
+        var group = Stack(6);
+        group.Children.Add(Text($"Dráha {lane}", palette.Muted, 14, true));
+        group.Children.Add(Text($"L{lane} — {Target(left)}", left == true ? palette.Error : left == false ? palette.Good : palette.Muted, 16, true));
+        group.Children.Add(Text($"P{lane} — {Target(right)}", right == true ? palette.Error : right == false ? palette.Good : palette.Muted, 16, true));
+        return group;
     }
 
     private Border TimeCard(string title, out TextBlock number, out TextBlock source, out TextBlock heading)

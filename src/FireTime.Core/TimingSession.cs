@@ -183,7 +183,12 @@ public class TimingSession
             if ((IsSimulation || Configuration?.Mode == LaneMode.OneAttack) && Lcd466Decoder.TryDecodeTargetStatus(b, out var targets))
             {
                 Targets = targets;
-                description = "Stav terčů";
+                var errors = new List<string>(4);
+                if (targets.L1Error) errors.Add("L1");
+                if (targets.P1Error) errors.Add("P1");
+                if (targets.L2Error) errors.Add("L2");
+                if (targets.P2Error) errors.Add("P2");
+                description = errors.Count == 0 ? "Stav terčů – vše připraveno" : $"Stav terčů – chyba: {string.Join(", ", errors)}";
             }
             else if (Lcd466Decoder.DecodeSwitchingTargets(b) is bool switching)
             {

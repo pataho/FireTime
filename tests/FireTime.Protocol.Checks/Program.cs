@@ -29,9 +29,24 @@ Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.Two
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x6A,0x08], LaneMode.OneAttack, out _), "Invalid BCD");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1], LaneMode.OneAttack, out _), "Truncated result");
 Check(!Lcd466Decoder.TryDecodeConfiguration([0x5A,0xDA], out _), "5:30 not supported");
-for (byte b = 0xD0; b <= 0xD3; b++)
-    Check(Lcd466Decoder.TryDecodeTargetStatus(b, out var status) && status.L1Error == ((b & 1) != 0) && status.P1Error == ((b & 2) != 0), $"Target {b:X2}");
-Check(!Lcd466Decoder.TryDecodeTargetStatus(0xD4, out _), "Unknown target bits");
+foreach (var (b, expected) in new (byte, TargetStatus)[]
+{
+    (0xD0, new(false, false, false, false)),
+    (0xD1, new(true, false, false, false)),
+    (0xD2, new(false, true, false, false)),
+    (0xD3, new(true, true, false, false)),
+    (0xD4, new(false, false, true, false)),
+    (0xD8, new(false, false, false, true)),
+    (0xDC, new(false, false, true, true)),
+    (0xDF, new(true, true, true, true))
+})
+    Check(Lcd466Decoder.TryDecodeTargetStatus(b, out var status) && status == expected, $"Observed target {b:X2}");
+for (byte b = 0xD0; b <= 0xDF; b++)
+    Check(Lcd466Decoder.TryDecodeTargetStatus(b, out var status) &&
+        status == new TargetStatus((b & 1) != 0, (b & 2) != 0, (b & 4) != 0, (b & 8) != 0),
+        $"Target mask {b:X2}");
+Check(!Lcd466Decoder.TryDecodeTargetStatus(0xCF, out _) &&
+    !Lcd466Decoder.TryDecodeTargetStatus(0xE0, out _), "Outside target mask");
 Check(Lcd466Decoder.DecodeSwitchingTargets(0xA1) == false && Lcd466Decoder.DecodeSwitchingTargets(0xA2) == true, "Target polarity");
 Check(Lcd466Decoder.DecodeTargetTime(0xAC) == false && Lcd466Decoder.DecodeTargetTime(0xAE) == true && Lcd466Decoder.DecodeTargetTime(0xFF) == null && Lcd466Decoder.DecodeTargetTime(0xF4) == null, "Target time / unknown");
 Console.WriteLine("All LCD466/4 protocol checks passed.");
