@@ -71,6 +71,8 @@ The default branch contains the hardware alpha. Choose **Simulace** in **Nastave
 
 ## 🔌 Hardware
 
+FireTime is an independent companion application. Its protocol notes describe observed behavior, not official vendor documentation.
+
 The first supported hardware in the alpha is the **LV timing system, version 4.70**, from [casomiry.com](https://casomiry.com/).
 
 | Parameter | Value |
@@ -135,6 +137,10 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 - Prepare integrations with other competition systems.
 
 Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The initial hardware alpha and label-style update were merged in [PR #6](https://github.com/pataho/FireTime/pull/6) and [PR #12](https://github.com/pataho/FireTime/pull/12).
+
+## 🤝 Feedback and contributions
+
+Report reproducible bugs or request features through [GitHub Issues](https://github.com/pataho/FireTime/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include in a report. Please share only sanitized diagnostic excerpts. For security-sensitive reports, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
 ## 📄 License
 
