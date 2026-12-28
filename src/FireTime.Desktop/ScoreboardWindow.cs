@@ -116,7 +116,7 @@ internal sealed class ScoreboardWindow : Window
         bool supported = session.Configuration?.Mode == LaneMode.OneAttack;
         phase.Text = !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
             ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing);
-        phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : Brushes.White;
+        phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
         bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;
         resultPanel.IsVisible = available && supported && !preparing;

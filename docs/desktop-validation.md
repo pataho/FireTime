@@ -11,7 +11,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 
 ## Manual acceptance — pending
 - Launch on Windows and Debian, select Simulace in Nastavení, verify the simulation banner and no serial port access.
-- Start simulation: preparation counts down from 3:00 (estimated), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state. Owner preference: clean digits without approximation symbols or estimate disclaimers; running and captured times remain visually distinct.
+- Start simulation: preparation counts down from 2:59 (configured 3:00), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state. Owner preference: clean digits without approximation symbols or estimate disclaimers; running and captured times remain visually distinct.
 - For a completed one-attack pair, only the card with the greater captured time has a green background in the dashboard and scoreboards; both on a tie. No green background after just one captured result, or after reset. History shows the greater time. Independent lanes should highlight each lane's own result, and two attacks should compare within each attack; their wire mappings are not yet verified.
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
 - Show a target error and restore both targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
@@ -22,6 +22,7 @@ Target version: 0.2.0-alpha.1; target device LV 4.70. Initial receive-only hardw
 
 ## Hardware acceptance — pending
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
+- Owner observed countdown display starts at configured duration minus one second, and the L1-first capture BA 00 00 40 73 (4.073 s) previously invalidated synchronization. Retest both changes on hardware, verify PP-second identifier with a capture.
 - Verify live AA/D0/D1/D2/D3, 55 countdown, AB, both BA results and reset; verify 5-minute expiration sends AA without generating an attempt; compare paired results directly with physical timer.
 - Change known configuration parameters, confirm UI updates; unknown fields remain unknown. Check reconnect after unplugging, busy port, permission error, close/reopen, device already on, and silence with no heartbeat. The connected badge means a configuration was received, not that power or connection is continuously proven. Last data time is visible. No commands are transmitted, RTS/DTR disabled (driver behavior needs hardware verification).
 - Switch to simulation only after disconnect; ensure results and settings are isolated between sources. Test Debian serial permissions and device discovery.

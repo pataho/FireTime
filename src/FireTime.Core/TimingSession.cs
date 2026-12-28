@@ -2,7 +2,7 @@ using FireTime.Protocol;
 
 namespace FireTime.Core;
 
-public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete }
+public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError }
 public enum DeviceConnection { Disconnected, Opening, WaitingForConfiguration, Connected, Faulted }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
 public sealed record CompletedAttempt(int Number, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
@@ -66,7 +66,8 @@ public class TimingSession
         var elapsed = clock.GetElapsedTime(started);
         if (Phase == AttemptPhase.Preparation && preparationDurationSeconds is int duration)
         {
-            int remaining = (int)Math.Ceiling(Math.Max(0, duration - elapsed.TotalSeconds));
+            // LV 4.70 shows one second less than the configured duration immediately.
+            int remaining = (int)Math.Max(0, duration - 1 - Math.Floor(elapsed.TotalSeconds));
             return new(remaining, null, false);
         }
         if (Phase == AttemptPhase.Running)
@@ -100,6 +101,7 @@ public class TimingSession
         InvalidateCurrent();
         ConnectionError = error;
         Connection = error is null ? DeviceConnection.Disconnected : DeviceConnection.Faulted;
+        if (error is not null) Log([], $"Chyba sériového portu: {error}");
         Changed?.Invoke();
     }
 
@@ -124,6 +126,16 @@ public class TimingSession
                 InvalidateCurrent();
                 Connection = DeviceConnection.WaitingForConfiguration;
                 Log(frame.Bytes, "Neúplná nebo neznámá struktura – čeká na konfiguraci");
+            }
+            else if (frame.Kind == Lv470FrameKind.InvalidResult)
+            {
+                // A bad result is not evidence that the serial port or configuration was lost.
+                if (Connection == DeviceConnection.Connected && Phase == AttemptPhase.Running)
+                {
+                    Phase = AttemptPhase.DataError;
+                    phaseStarted = null;
+                }
+                Log(frame.Bytes, "Neplatná nebo neúplná zpráva výsledku");
             }
             else if (frame.Kind == Lv470FrameKind.Event && Connection == DeviceConnection.Connected)
                 ApplyMessage(frame.Bytes);

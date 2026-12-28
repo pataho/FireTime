@@ -202,7 +202,7 @@ internal sealed class MainWindow : Window
         phaseLabel.Text = session.IsSimulation || session.Connection == DeviceConnection.Connected
             ? LivePhase(session.Phase, timing) : ConnectionLabel(session);
         phaseLabel.Foreground = timing.StartHighlight ? palette.Warning
-            : session.Phase == AttemptPhase.Complete ? palette.Good : palette.Accent;
+            : session.Phase == AttemptPhase.Complete ? palette.Good : session.Phase == AttemptPhase.DataError ? palette.Error : palette.Accent;
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         preparationLabel.Text = timing.PreparationRemainingSeconds is int seconds
             ? Countdown(seconds) : "Čas přípravy neznámý";

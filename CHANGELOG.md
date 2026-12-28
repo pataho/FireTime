@@ -4,6 +4,8 @@
 
 - Passive LV 4.70 serial connection with port selection and configuration-based synchronization.
 - Separate live and simulated sessions; serial framing and countdown expiration regression checks.
+- Match the physical preparation display (configured duration minus one second).
+- Recognize observed L1-first result ID 00; malformed results no longer clear valid device configuration or disconnect the session.
 - Hardware acceptance remains pending; no transmit support.
 
 ## 0.1.0 — Desktop preview (pre-release)

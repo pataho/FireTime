@@ -13,6 +13,8 @@ foreach (var (b, mode) in new (byte, LaneMode)[] { (0x51,LaneMode.OneLane),(0x52
 
 Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.OneAttack, out var pp) && pp == new AttackResult(AttackSide.Right,6808), "PP");
 Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,2,1,0x28,0x14], LaneMode.OneAttack, out var lp) && lp == new AttackResult(AttackSide.Left,12814), "LP");
+Check(Lcd466Decoder.TryDecodeOneAttackResult([0xBA,0,0,0x40,0x73], LaneMode.OneAttack, out var firstLeft) && firstLeft == new AttackResult(AttackSide.Left,4073), "Observed first LP");
+Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,4,0,0x40,0x73], LaneMode.OneAttack, out _), "Unknown result ID");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.TwoAttacks, out _), "Unverified mode");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x6A,0x08], LaneMode.OneAttack, out _), "Invalid BCD");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1], LaneMode.OneAttack, out _), "Truncated result");

@@ -35,7 +35,7 @@ public static class Lcd466Decoder
     public static bool TryDecodeOneAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
     {
         value = default;
-        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] is not (1 or 2))
+        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] is not (0 or 1 or 2))
             return false;
         int ms = 0;
         foreach (byte b in message[2..])

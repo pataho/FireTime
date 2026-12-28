@@ -37,7 +37,7 @@ Check(session.RightMilliseconds is null && session.History.Count == 1, "Unsuppor
 Check(!session.IsResultSide(AttackSide.Left) && !session.IsResultSide(AttackSide.Right), "Unsupported mode never highlights");
 var reversed = new DemoSession();
 reversed.Apply([0xAB]);
-reversed.Apply([0xBA, 2, 0, 0x68, 0x08]);
+reversed.Apply([0xBA, 0, 0, 0x40, 0x73]);
 reversed.Apply([0xBA, 1, 1, 0x28, 0x14]);
 Check(!reversed.IsResultSide(AttackSide.Left) && reversed.IsResultSide(AttackSide.Right), "Slower right current is the result");
 var tied = new DemoSession();
@@ -49,9 +49,11 @@ var clock = new ManualClock();
 var timed = new DemoSession(clock);
 Check(timed.GetTimingSnapshot() == default, "Ready has no estimate");
 timed.Apply([0x55]);
-Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Preparation starts at configured duration");
-clock.Advance(1001);
-Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "Countdown rounds up");
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "Preparation starts at duration minus one second");
+clock.Advance(999);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "First countdown second");
+clock.Advance(1);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 178, "Countdown second boundary");
 clock.Advance(180000);
 Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 0 && timed.Phase == AttemptPhase.Preparation && timed.History.Count == 0, "Countdown expiration does not invent a start");
 timed.Apply([0xAB]);
@@ -89,6 +91,18 @@ for (int split = 0; split <= capture.Length; split++)
     live.Disconnect();
     Check(live.Connection == DeviceConnection.Disconnected && live.Configuration is null && live.GetTimingSnapshot() == default && live.LeftMilliseconds is null && live.History.Count == 1, "Disconnect clears stale state but retains history");
 }
+// Replay exact L1-first frame at every serial read boundary.
+byte[] leftFirstCapture = [.. startup, 0xAB, 0xBA, 0, 0, 0x40, 0x73];
+for (int split = 0; split <= leftFirstCapture.Length; split++)
+{
+    var parser = new Lv470StreamDecoder();
+    var live = new TimingSession(false);
+    live.BeginConnection();
+    live.PortOpened();
+    live.Receive(parser.Feed(leftFirstCapture.AsSpan(0, split)));
+    live.Receive(parser.Feed(leftFirstCapture.AsSpan(split)));
+    Check(live.Connection == DeviceConnection.Connected && live.Phase == AttemptPhase.Running && live.LeftMilliseconds == 4073 && live.RightMilliseconds is null && live.History.Count == 0, "L1-first frame at any split");
+}
 var decoder = new Lv470StreamDecoder();
 var liveClock = new ManualClock();
 var sync = new TimingSession(false, liveClock);
@@ -103,14 +117,30 @@ Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.Prepa
 sync.Receive(decoder.Feed([0x5A, 0xBA, 0xA2, 0xFF, 0xAD, 0xA3, 0xA6, 0xA9]));
 Check(sync.Configuration?.PreparationSeconds == 210 && sync.SwitchingTargets == true && sync.TargetTime is null, "BA config payload; unknown FF setting remains unknown");
 sync.Receive(decoder.Feed([0x5A, 0x5A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0, 0x55]));
-Check(sync.Configuration?.PreparationSeconds == 300 && sync.GetTimingSnapshot().PreparationRemainingSeconds == 300, "5A configuration payload; five-minute preparation");
-liveClock.Advance(300000);
+Check(sync.Configuration?.PreparationSeconds == 300 && sync.GetTimingSnapshot().PreparationRemainingSeconds == 299, "5A configuration payload; five-minute preparation starts at 4:59");
+liveClock.Advance(298999);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 1, "Last nonzero second");
+liveClock.Advance(1);
+Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 0 && sync.Phase == AttemptPhase.Preparation, "Zero for final second");
+liveClock.Advance(1000);
 Check(sync.GetTimingSnapshot().PreparationRemainingSeconds == 0 && sync.Phase == AttemptPhase.Preparation, "No synthetic reset at zero");
 sync.Receive(decoder.Feed([0xAA]));
 Check(sync.Phase == AttemptPhase.Ready && sync.History.Count == 0, "Observed five-minute expiry AA resets preparation without result");
 sync.Receive(decoder.Feed([0xAB, 0xBA, 1, 0]));
 sync.Receive(decoder.FlushGap());
-Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.LeftMilliseconds is null, "Truncated result invalidates synchronization");
+Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.PreparationSeconds == 300 && sync.Phase == AttemptPhase.DataError && sync.History.Count == 0 && sync.GetTimingSnapshot() == default, "Truncated result marks attempt, not connection");
+sync.Receive(decoder.Feed([0xAA, 0xAB, 0xBA, 0, 0, 0x40, 0x73]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Phase == AttemptPhase.Running && sync.LeftMilliseconds == 4073 && sync.RightMilliseconds is null && sync.History.Count == 0, "Observed L1-first capture preserves connection");
+sync.Receive(decoder.Feed([0xBA, 1, 0, 0x6A, 0x08]));
+Check(sync.Connection == DeviceConnection.Connected && sync.Phase == AttemptPhase.DataError && sync.LeftMilliseconds == 4073 && sync.History.Count == 0 && !sync.IsResultSide(AttackSide.Left), "Invalid BCD cannot complete attempt");
+sync.Receive(decoder.FlushGap());
+sync.Receive(decoder.Feed([0xBA, 1, 0, 0x68, 0x08]));
+Check(sync.Phase == AttemptPhase.DataError && sync.History.Count == 0, "Bad attempt cannot recover as a completed result");
+sync.Receive(decoder.Feed([0xAA]));
+Check(sync.Phase == AttemptPhase.Ready && sync.Connection == DeviceConnection.Connected, "Reset recovers from malformed result without power cycle");
+sync.Receive(decoder.Feed([0x5A, 0xDA, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9]));
+Check(sync.Connection == DeviceConnection.WaitingForConfiguration && sync.Configuration is null, "Invalid configuration still invalidates synchronization");
+sync.Receive(decoder.FlushGap());
 sync.Receive(decoder.Feed(startup));
 sync.Receive(decoder.Feed([0x5A, 0x54, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAB, 0xBA, 1, 0xAA, 0xAB, 0x55, 0xD0]));
 sync.Receive(decoder.FlushGap());

@@ -1,6 +1,6 @@
 namespace FireTime.Protocol;
 
-public enum Lv470FrameKind { Configuration, Event, Unknown, Invalid }
+public enum Lv470FrameKind { Configuration, Event, Unknown, Invalid, InvalidResult }
 public sealed record Lv470Frame(Lv470FrameKind Kind, byte[] Bytes);
 
 /// <summary>Conservative decoder for observed LV 4.70 bursts. Call FlushGap after a quiet interval.</summary>
@@ -53,7 +53,7 @@ public sealed class Lv470StreamDecoder
                     Emit(frames, Lv470FrameKind.Event);
                 else
                 {
-                    Emit(frames, Lv470FrameKind.Invalid);
+                    Emit(frames, Lv470FrameKind.InvalidResult);
                     opaque = true;
                 }
                 expected = 0;
@@ -83,7 +83,7 @@ public sealed class Lv470StreamDecoder
     public IReadOnlyList<Lv470Frame> FlushGap()
     {
         var frames = new List<Lv470Frame>();
-        if (pending.Count > 0) Emit(frames, opaque ? Lv470FrameKind.Unknown : Lv470FrameKind.Invalid);
+        if (pending.Count > 0) Emit(frames, opaque ? Lv470FrameKind.Unknown : expected == 5 ? Lv470FrameKind.InvalidResult : Lv470FrameKind.Invalid);
         if (expected == 8) mode = null;
         expected = 0;
         opaque = false;

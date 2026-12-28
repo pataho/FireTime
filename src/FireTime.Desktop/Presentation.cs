@@ -51,6 +51,7 @@ internal static class Presentation
         AttemptPhase.Preparation => "Příprava probíhá",
         AttemptPhase.Running => "Měření probíhá",
         AttemptPhase.Complete => "Pokus dokončen",
+        AttemptPhase.DataError => "Chyba dat měření – čeká na reset nebo start",
         AttemptPhase.Unknown => "Čeká na reset nebo start",
         _ => "Připraveno"
     };
