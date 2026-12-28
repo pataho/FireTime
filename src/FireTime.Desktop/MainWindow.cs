@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -11,20 +12,23 @@ namespace FireTime.Desktop;
 internal sealed class MainWindow : Window
 {
     private readonly DemoSession session = new();
-    private readonly DispatcherTimer replay = new() { Interval = TimeSpan.FromSeconds(1.3) };
+    private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly List<ScoreboardWindow> displays = [];
     private Palette palette = new(false);
     private ScrollViewer body = new();
     private string page = "Přehled";
     private bool light, debug, compact;
     private int replayStep;
+    private bool replayActive;
+    private long preparationStarted;
+    private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource;
 
     public MainWindow()
     {
         Title = "FireTime — LV 4.70";
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        replay.Tick += (_, _) => AdvanceDemo();
+        ticker.Tick += (_, _) => Tick();
         session.Changed += Refresh;
         SizeChanged += (_, _) =>
         {
@@ -33,11 +37,12 @@ internal sealed class MainWindow : Window
         };
         Closed += (_, _) =>
         {
-            replay.Stop();
+            ticker.Stop();
             session.Changed -= Refresh;
             foreach (var display in displays.ToArray()) display.Close();
         };
         BuildShell();
+        ticker.Start();
     }
 
     private void BuildShell()
@@ -93,13 +98,16 @@ internal sealed class MainWindow : Window
     private void Dashboard(StackPanel stack)
     {
         var state = Stack(5);
-        state.Children.Add(Text(Phase(session.Phase), palette.Accent, 24, true));
+        phaseLabel = Text("", palette.Accent, 24, true);
+        state.Children.Add(phaseLabel);
+        preparationLabel = Text("", palette.Warning, 32, true);
+        state.Children.Add(preparationLabel);
         state.Children.Add(Text($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted));
         stack.Children.Add(Card(palette, state));
         var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        var left = TimeCard("LEVÝ PROUD", session.LeftMilliseconds);
+        var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource);
         left.Margin = new Thickness(0, 0, 7, 0);
-        var right = TimeCard("PRAVÝ PROUD", session.RightMilliseconds);
+        var right = TimeCard("PRAVÝ PROUD", out rightNumber, out rightSource);
         right.Margin = new Thickness(7, 0, 0, 0);
         Grid.SetColumn(right, 1);
         pair.Children.Add(left); pair.Children.Add(right);
@@ -107,10 +115,10 @@ internal sealed class MainWindow : Window
 
         var actions = Stack(10);
         actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
-        actions.Children.Add(Text("Zrychlené přehrání zachycené přípravy, startu, obou výsledků; reset je samostatný.", palette.Muted));
+        actions.Children.Add(Text("Příprava se odpočítává; simulovaný start přijde již po 5 s. Časy terčů se přehrají v reálném čase.", palette.Muted));
         var buttons = Wrap();
         var play = Button("Spustit simulaci", StartDemo, true);
-        play.IsEnabled = !replay.IsEnabled;
+        play.IsEnabled = !replayActive;
         AddWrapped(buttons, play);
         AddWrapped(buttons, Button("Reset simulace", ResetDemo));
         actions.Children.Add(buttons);
@@ -126,45 +134,85 @@ internal sealed class MainWindow : Window
         AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
         targets.Children.Add(tests);
         stack.Children.Add(Card(palette, targets));
+        RefreshTiming(session.GetTimingSnapshot());
     }
 
-    private Border TimeCard(string title, int? milliseconds)
+    private Border TimeCard(string title, out TextBlock number, out TextBlock source)
     {
         var content = Stack(10);
         content.Children.Add(Text(title, palette.Muted, 13, true));
-        var number = Text(Time(milliseconds), milliseconds.HasValue ? palette.Good : palette.Text, 64, true);
+        number = Text("—", palette.Text, 64, true);
         number.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
         var view = new Viewbox { Stretch = Avalonia.Media.Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, Child = number, MaxHeight = 92 };
         content.Children.Add(view);
-        content.Children.Add(Text("sekundy", palette.Muted));
+        source = Text("sekundy", palette.Muted);
+        content.Children.Add(source);
         return Card(palette, content, 18);
+    }
+
+    private void RefreshTiming(TimingSnapshot timing)
+    {
+        if (page != "Přehled" || phaseLabel is null || preparationLabel is null) return;
+        phaseLabel.Text = LivePhase(session.Phase, timing);
+        phaseLabel.Foreground = timing.StartHighlight ? palette.Warning
+            : session.Phase == AttemptPhase.Complete ? palette.Good : palette.Accent;
+        preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
+        preparationLabel.Text = timing.PreparationRemainingSeconds is int seconds
+            ? Countdown(seconds) + "  ·  odhad PC" : "Čas přípravy neznámý";
+        UpdateTime(leftNumber, leftSource, session.LeftMilliseconds, timing);
+        UpdateTime(rightNumber, rightSource, session.RightMilliseconds, timing);
+    }
+
+    private void UpdateTime(TextBlock? number, TextBlock? source, int? captured, TimingSnapshot timing)
+    {
+        if (number is null || source is null) return;
+        number.Text = DisplayTime(captured, timing);
+        number.Foreground = captured.HasValue ? palette.Good : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
+        source.Text = TimeSource(captured, timing);
+    }
+
+    private void Tick()
+    {
+        if (replayActive) AdvanceDemo();
+        var timing = session.GetTimingSnapshot();
+        RefreshTiming(timing);
+        foreach (var display in displays) display.RefreshTiming(timing);
     }
 
     private void StartDemo()
     {
+        if (replayActive) return;
         ResetDemo();
         replayStep = 0;
-        replay.Start();
+        replayActive = true;
+        preparationStarted = Stopwatch.GetTimestamp();
         session.Apply([0x55]);
     }
 
     private void AdvanceDemo()
     {
-        switch (replayStep++)
+        if (replayStep == 0 && Stopwatch.GetElapsedTime(preparationStarted) >= TimeSpan.FromSeconds(5))
         {
-            case 0: session.Apply([0xAB]); break;
-            case 1: session.Apply([0xBA, 0x01, 0x00, 0x68, 0x08]); break;
-            case 2:
-                replay.Stop();
-                session.Apply([0xBA, 0x02, 0x01, 0x28, 0x14]);
-                break;
-            default: replay.Stop(); break;
+            replayStep = 1;
+            session.Apply([0xAB]);
+        }
+
+        int? elapsed = session.GetTimingSnapshot().ElapsedMilliseconds;
+        if (replayStep == 1 && elapsed >= 6808)
+        {
+            replayStep = 2;
+            session.Apply([0xBA, 0x01, 0x00, 0x68, 0x08]);
+        }
+        if (replayStep == 2 && elapsed >= 12814)
+        {
+            replayActive = false;
+            session.Apply([0xBA, 0x02, 0x01, 0x28, 0x14]);
         }
     }
 
     private void ResetDemo()
     {
-        replay.Stop();
+        replayActive = false;
         session.Apply([0xAA]);
     }
 

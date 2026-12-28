@@ -31,4 +31,39 @@ session.Apply([0x5A, 0x54]);
 session.Apply([0xAB]);
 session.Apply([0xBA, 1, 0, 0x68, 0x08]);
 Check(session.RightMilliseconds is null && session.History.Count == 1, "Unsupported mode not mapped");
+var clock = new ManualClock();
+var timed = new DemoSession(clock);
+Check(timed.GetTimingSnapshot() == default, "Ready has no estimate");
+timed.Apply([0x55]);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Preparation starts at configured duration");
+clock.Advance(1001);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 179, "Countdown rounds up");
+clock.Advance(180000);
+Check(timed.GetTimingSnapshot().PreparationRemainingSeconds == 0 && timed.Phase == AttemptPhase.Preparation && timed.History.Count == 0, "Countdown expiration does not invent a start");
+timed.Apply([0xAB]);
+Check(timed.GetTimingSnapshot() is { ElapsedMilliseconds: 0, StartHighlight: true }, "Start highlight");
+clock.Advance(1199);
+Check(timed.GetTimingSnapshot().StartHighlight, "Highlight before expiry");
+clock.Advance(1);
+Check(timed.GetTimingSnapshot() is { ElapsedMilliseconds: 1200, StartHighlight: false }, "Highlight expires");
+clock.Advance(5608);
+timed.Apply([0xBA, 1, 0, 0x68, 0x08]);
+clock.Advance(400);
+Check(timed.RightMilliseconds == 6808 && timed.LeftMilliseconds is null && timed.GetTimingSnapshot().ElapsedMilliseconds == 7208 && timed.History.Count == 0, "Captured PP frozen while LP estimate continues");
+timed.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(timed.GetTimingSnapshot() == default && timed.History[0] is { LeftMilliseconds: 12814, RightMilliseconds: 6808 }, "Captured results override estimates regardless of PC time");
+timed.Apply([0xAA]);
+Check(timed.GetTimingSnapshot() == default && timed.LeftMilliseconds is null, "Reset clears estimates and results");
+timed.Apply([0x55]);
+timed.Apply([0xAA]);
+Check(timed.GetTimingSnapshot() == default, "Reset cancels countdown");
 Console.WriteLine("All FireTime session checks passed.");
+
+sealed class ManualClock : TimeProvider
+{
+    private long timestamp;
+    public override long TimestampFrequency => 1000;
+    public override long GetTimestamp() => timestamp;
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(timestamp);
+    public void Advance(long milliseconds) => timestamp += milliseconds;
+}

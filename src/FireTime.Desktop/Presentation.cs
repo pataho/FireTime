@@ -30,6 +30,19 @@ internal static class Presentation
         ? (ms / 1000m).ToString("0.000", Czech)
         : "—";
 
+    public static string Estimate(int milliseconds) => "≈ " + (milliseconds / 1000m).ToString("0.00", Czech);
+
+    public static string Countdown(int seconds) => $"≈ {seconds / 60}:{seconds % 60:00}";
+
+    public static string DisplayTime(int? captured, TimingSnapshot timing) => captured.HasValue
+        ? Time(captured) : timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—";
+
+    public static string TimeSource(int? captured, TimingSnapshot timing) => captured.HasValue
+        ? "Čas z časomíry (simulace)" : timing.ElapsedMilliseconds.HasValue ? "Orientační čas z PC" : "sekundy";
+
+    public static string LivePhase(AttemptPhase phase, TimingSnapshot timing) =>
+        timing.StartHighlight ? "START!" : Phase(phase);
+
     public static string Phase(AttemptPhase phase) => phase switch
     {
         AttemptPhase.Preparation => "Příprava probíhá",

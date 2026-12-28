@@ -6,9 +6,15 @@ public enum AttemptPhase { Ready, Preparation, Running, Complete }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
 public sealed record CompletedAttempt(int Number, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt);
 
+/// <summary>PC-derived timing estimates, separate from the captured result fields.</summary>
+public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, int? ElapsedMilliseconds, bool StartHighlight);
+
 /// <summary>In-memory replay of observed LV 4.70 messages. Never opens a device or produces official results.</summary>
 public sealed class DemoSession
 {
+    private readonly TimeProvider clock;
+    private long? phaseStarted;
+    private int? preparationDurationSeconds;
     private readonly List<SessionEvent> events = [];
     private readonly List<CompletedAttempt> history = [];
     public IReadOnlyList<SessionEvent> Events => events;
@@ -23,8 +29,9 @@ public sealed class DemoSession
     public int AttemptNumber { get; private set; }
     public event Action? Changed;
 
-    public DemoSession()
+    public DemoSession(TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         Apply([0x5A, 0x3A]);
         Apply([0xA1]);
         Apply([0xAE]);
@@ -34,6 +41,24 @@ public sealed class DemoSession
         Apply([0xA9]);
         Apply([0xAA]);
         Apply([0xD0]);
+    }
+
+    /// <summary>Read-only display estimate based on monotonic PC time; never records a result.</summary>
+    public TimingSnapshot GetTimingSnapshot()
+    {
+        if (phaseStarted is not long started) return default;
+        var elapsed = clock.GetElapsedTime(started);
+        if (Phase == AttemptPhase.Preparation && preparationDurationSeconds is int duration)
+        {
+            int remaining = (int)Math.Ceiling(Math.Max(0, duration - elapsed.TotalSeconds));
+            return new(remaining, null, false);
+        }
+        if (Phase == AttemptPhase.Running)
+        {
+            int ms = (int)Math.Clamp(elapsed.TotalMilliseconds, 0, int.MaxValue);
+            return new(null, ms, elapsed < TimeSpan.FromSeconds(1.2));
+        }
+        return default;
     }
 
     /// <summary>Applies an already-delimited captured message, not an arbitrary stream fragment.</summary>
@@ -56,7 +81,8 @@ public sealed class DemoSession
                 if (LeftMilliseconds is int left && RightMilliseconds is int right)
                 {
                     Phase = AttemptPhase.Complete;
-                    history.Add(new(AttemptNumber, left, right, DateTimeOffset.Now));
+                    phaseStarted = null;
+                    history.Add(new(AttemptNumber, left, right, clock.GetLocalNow()));
                 }
             }
         }
@@ -89,22 +115,27 @@ public sealed class DemoSession
                 ClearAttempt();
                 AttemptNumber++;
                 Phase = AttemptPhase.Running;
+                phaseStarted = clock.GetTimestamp();
                 description = "Start měření";
             }
             else if (b == 0x55)
             {
                 ClearAttempt();
                 Phase = AttemptPhase.Preparation;
+                phaseStarted = clock.GetTimestamp();
+                preparationDurationSeconds = Configuration?.PreparationSeconds;
                 description = "Start přípravy";
             }
         }
-        events.Add(new(DateTimeOffset.Now, description, Convert.ToHexString(message.ToArray())));
+        events.Add(new(clock.GetLocalNow(), description, Convert.ToHexString(message.ToArray())));
         if (events.Count > 500) events.RemoveAt(0);
         Changed?.Invoke();
     }
 
     private void ClearAttempt()
     {
+        phaseStarted = null;
+        preparationDurationSeconds = null;
         LeftMilliseconds = null;
         RightMilliseconds = null;
     }

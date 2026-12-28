@@ -13,7 +13,11 @@ internal enum DisplayKind { Both, Left, Right }
 internal sealed class ScoreboardWindow : Window
 {
     private readonly DemoSession session;
-    private readonly TextBlock phase;
+    private readonly TextBlock phase, countdown;
+    private readonly StackPanel preparationPanel, resultPanel;
+    private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
+    private static readonly IBrush EstimateBrush = new SolidColorBrush(Color.Parse("#9BC7FF"));
+    private static readonly IBrush StartBrush = new SolidColorBrush(Color.Parse("#FFCE45"));
     private readonly TextBlock? left, right;
     private WindowState previous = WindowState.Normal;
 
@@ -31,15 +35,25 @@ internal sealed class ScoreboardWindow : Window
         phase = Text("", Brushes.White, 38, true);
         phase.TextAlignment = TextAlignment.Center;
         canvas.Children.Add(phase);
+        preparationPanel = Stack(8);
+        countdown = Digits();
+        countdown.Foreground = StartBrush;
+        preparationPanel.Children.Add(countdown);
+        var estimateLabel = Text("Orientační odpočet z PC", Brushes.White, 30, true);
+        estimateLabel.TextAlignment = TextAlignment.Center;
+        preparationPanel.Children.Add(estimateLabel);
+        canvas.Children.Add(preparationPanel);
+        resultPanel = Stack(28);
+        canvas.Children.Add(resultPanel);
         if (kind != DisplayKind.Right)
         {
             left = Digits();
-            canvas.Children.Add(Line("LEVÝ PROUD", left));
+            resultPanel.Children.Add(Line("LEVÝ PROUD", left));
         }
         if (kind != DisplayKind.Left)
         {
             right = Digits();
-            canvas.Children.Add(Line("PRAVÝ PROUD", right));
+            resultPanel.Children.Add(Line("PRAVÝ PROUD", right));
         }
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
@@ -61,7 +75,7 @@ internal sealed class ScoreboardWindow : Window
 
     private static TextBlock Digits() => new()
     {
-        Foreground = new SolidColorBrush(Color.Parse("#68F2A7")),
+        Foreground = FinishedBrush,
         FontSize = 154, FontWeight = FontWeight.Bold,
         FontFamily = new FontFamily("monospace"),
         TextAlignment = TextAlignment.Center,
@@ -80,9 +94,26 @@ internal sealed class ScoreboardWindow : Window
 
     private void Refresh()
     {
-        phase.Text = Phase(session.Phase);
-        if (left is not null) left.Text = Time(session.LeftMilliseconds);
-        if (right is not null) right.Text = Time(session.RightMilliseconds);
+        RefreshTiming(session.GetTimingSnapshot());
+    }
+
+    internal void RefreshTiming(TimingSnapshot timing)
+    {
+        phase.Text = LivePhase(session.Phase, timing);
+        phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : Brushes.White;
+        bool preparing = session.Phase == AttemptPhase.Preparation;
+        preparationPanel.IsVisible = preparing;
+        resultPanel.IsVisible = !preparing;
+        countdown.Text = timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—";
+        UpdateDigits(left, session.LeftMilliseconds, timing);
+        UpdateDigits(right, session.RightMilliseconds, timing);
+    }
+
+    private static void UpdateDigits(TextBlock? digits, int? captured, TimingSnapshot timing)
+    {
+        if (digits is null) return;
+        digits.Text = DisplayTime(captured, timing);
+        digits.Foreground = captured.HasValue ? FinishedBrush : timing.ElapsedMilliseconds.HasValue ? EstimateBrush : Brushes.White;
     }
 
     private void ToggleFullscreen()

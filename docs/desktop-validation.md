@@ -1,14 +1,17 @@
 # Desktop preview validation
 
-Target version: 0.1.0-alpha.1; target device LV 4.70. This is a simulation-only implementation, pending compilation and manual validation. Do not treat it as a stable release.
+Target version: 0.1.0-alpha.2; target device LV 4.70. This is a simulation-only implementation, pending validation of the new timing behavior. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
 - CI publishes self-contained preview artifacts only after checks pass. These are portable build outputs, not installers.
 
+## Owner feedback on 0.1.0-alpha.1
+- Windows launch, simulation, window resize, light theme, result history and combined display were confirmed by the owner (2026-12-28). The new timing behavior below still needs manual validation.
+
 ## Manual acceptance — pending
 - Launch on Windows and Debian, verify the simulation banner and no serial port access.
-- Start simulation: preparation, start, PP 6.808 s, LP 12.814 s; completed history once; reset clears current times but retains history.
+- Start simulation: preparation counts down from 3:00 (estimated), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state.
 - Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
 - Show a target error and restore both targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
 - Enable diagnostics, verify HEX including 5A3A and BA frames; disable it and verify navigation is hidden.
@@ -17,10 +20,10 @@ Target version: 0.1.0-alpha.1; target device LV 4.70. This is a simulation-only 
 - Close and reopen: no persistent demo history or preferences are expected yet.
 
 ## Known limitations
-No hardware connection, serial stream parser, live elapsed estimate, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The replay is intentionally accelerated; only recorded result bytes supply its final times.
+No hardware connection, serial stream parser, multi-lane result mapping, official results, settings writes, persistence, monitor selection or installer. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
 
 ## CI checkout troubleshooting
 
 The existing Actions logs report a 64-character commit ID and fail in `git fetch` with `couldn't find remote ref` before .NET is installed. This is consistent with the SHA-256 initialization issue reported upstream in [actions/checkout#1843](https://github.com/actions/checkout/issues/1843). CI now selects the Git object format from the workflow commit hash length, passes it only to checkout, disables credential persistence, and checks that HEAD is exactly GITHUB_SHA. The local SHA-1/SHA-256 exact-commit fetch smoke test passed; hosted runner behavior remains to be verified. No switch to a mutable branch ref or authentication permission change is required.
 
-The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Full build still pending.
+The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs subsequently built and published alpha.1 preview artifacts successfully; alpha.2 validation is pending.
