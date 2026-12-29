@@ -12,7 +12,7 @@ The `third-party/` directory contains upstream license and notice documents, cop
 | HarfBuzzSharp and NativeAssets | 8.3.1.3 | MIT | Same license and native notices as SkiaSharp; verified identical upstream files at [v3.119.2](https://github.com/dotnet/SkiaSharp/tree/v3.119.2) |
 | MicroCom.Runtime | 0.11.7 | MIT | [License](third-party/microcom/LICENSE.txt) — [package metadata](https://www.nuget.org/packages/MicroCom.Runtime/0.11.7), unchanged upstream license |
 | Tmds.DBus.Protocol | 0.94.1 | MIT | [License](third-party/tmds-dbus-0.94.1/COPYING) — [upstream release branch](https://github.com/tmds/Tmds.DBus/tree/rel/0.94.1) |
-| System.IO.Ports and native runtime packs | 10.0.0 | MIT | [License](third-party/dotnet-10.0.0/LICENSE.txt), [notices](third-party/dotnet-10.0.0/THIRD-PARTY-NOTICES.txt) — [upstream tag](https://github.com/dotnet/runtime/tree/v10.0.0) |
+| System.IO.Ports and native runtime packs | 11.0.1 | MIT | [License](third-party/dotnet-11.0.1/LICENSE.txt), [notices](third-party/dotnet-11.0.1/THIRD-PARTY-NOTICES.txt) — [upstream tag](https://github.com/dotnet/runtime/tree/v11.0.1) |
 | Microsoft.NETCore.App.Runtime.linux-x64 / win-x64 | 10.0.16 (reviewed build) | MIT | [License](third-party/dotnet-10.0.16/LICENSE.txt), [notices](third-party/dotnet-10.0.16/THIRD-PARTY-NOTICES.txt) — [upstream tag](https://github.com/dotnet/runtime/tree/v10.0.16); the exact runtime package notices are included in each CI build when supplied |
 
 The package-level MIT declarations do not imply that every embedded native component uses MIT. In particular, SkiaSharp, HarfBuzzSharp, Avalonia and .NET include third-party material with separate licenses; preserve the corresponding upstream notices and the legal documents provided in the exact restored packages.

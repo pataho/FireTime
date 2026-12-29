@@ -29,7 +29,7 @@ REVIEWED = {
     **{(name, "12.2.2"): "avalonia-12.2.2" for name in AVALONIA},
     **{(name, "3.119.4"): "skia-harfbuzz-3.119.4" for name in SKIA},
     **{(name, "8.3.1.3"): "skia-harfbuzz-3.119.4" for name in HARFBUZZ},
-    **{(name, "10.0.0"): "dotnet-10.0.0" for name in PORTS},
+    **{(name, "11.0.1"): "dotnet-11.0.1" for name in PORTS},
     **{(name, "10.0.16"): "dotnet-10.0.16" for name in RUNTIME},
     ("avalonia.angle.windows.natives", "2.1.27548.20260419"): "angle",
     ("microcom.runtime", "0.11.7"): "microcom",
