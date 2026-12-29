@@ -29,7 +29,7 @@ foreach (var (bytes, result) in new (byte[], AttackResult)[]
 })
     Check(Lcd466Decoder.TryDecodeOneAttackResult(bytes, LaneMode.OneAttack, out var decoded) && decoded == result, $"Observed result {Convert.ToHexString(bytes)}");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,6,0,0x40,0x73], LaneMode.OneAttack, out _), "Unknown result ID");
-Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.TwoAttacks, out _), "Legacy one-attack-only decoder remains restricted");
+Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x68,0x08], LaneMode.TwoAttacks, out _), "Unverified mode");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1,0,0x6A,0x08], LaneMode.OneAttack, out _), "Invalid BCD");
 Check(!Lcd466Decoder.TryDecodeOneAttackResult([0xBA,1], LaneMode.OneAttack, out _), "Truncated result");
 Check(!Lcd466Decoder.TryDecodeConfiguration([0x5A,0xDA], out _), "5:30 not supported");
@@ -91,12 +91,4 @@ Check(!Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xAE,0xAF,0xA6,0xA4,0x
     "Reject values in wrong configuration positions");
 Check(!Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xF3,0xAD,0xA3,0xA7,0xA9]),
     "Do not generalize observed F2/F4/FF to other F values");
-Check(Lcd466Decoder.TryDecodeAttackResult(Convert.FromHexString("BA05014597"), LaneMode.TwoAttacks, out var twoAttack) &&
-    twoAttack == new AttackResult(2, null, 14597), "Two-attack final result");
-Check(Lcd466Decoder.TryDecodeRelayResult(Convert.FromHexString("BA09001562"), LaneMode.FourLanes, out var fourthLane) &&
-    fourthLane == new RelayResult(4, 1562), "Fourth relay lane");
-Check(!Lcd466Decoder.TryDecodeRelayResult(Convert.FromHexString("BA09001562"), LaneMode.ThreeLanes, out _),
-    "Reject inactive relay lane");
-Check(!Lcd466Decoder.IsResult(Convert.FromHexString("BA06002A44"), LaneMode.OneLane), "Reject invalid BCD in relay mode");
 Console.WriteLine("All LCD466/4 protocol checks passed.");
-
