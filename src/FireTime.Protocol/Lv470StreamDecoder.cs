@@ -56,7 +56,7 @@ public sealed class Lv470StreamDecoder
                         opaque = true; // do not interpret remaining payload as events
                     }
                 }
-                else if (Lcd466Decoder.TryDecodeOneAttackResult(frame, mode, out _))
+                else if (Lcd466Decoder.IsResult(frame, mode))
                     Emit(frames, Lv470FrameKind.Event);
                 else
                 {
@@ -75,8 +75,8 @@ public sealed class Lv470StreamDecoder
             else if (value == 0xBA)
             {
                 pending.Add(value);
-                if (mode == LaneMode.OneAttack) expected = 5;
-                else opaque = true; // layout in other modes is unknown; quarantine until silence
+                if (mode.HasValue) expected = 5;
+                else opaque = true; // no synchronized mode; quarantine until silence
             }
             else
             {
@@ -103,3 +103,4 @@ public sealed class Lv470StreamDecoder
         pending.Clear();
     }
 }
+

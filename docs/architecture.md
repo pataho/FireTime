@@ -13,6 +13,9 @@ FireTime complements a physical timer rather than replacing its measurement. Sta
 
 Dependency direction: Desktop -> Core and Devices; Core -> Protocol; Devices -> Protocol. Pure decoding has no dependency on GUI, serial APIs or database. Keep I/O cancellation explicit. Preserve original bytes and receive timestamps in opt-in diagnostics; use integer milliseconds for results.
 
+## Multi-mode timing (alpha.5)
+All six LV 4.70 measurement formats are supported from observed hardware captures. Independent lanes retain their own finish times; simultaneous attacks track each pair independently. Completed results are stored once per start, with mode-aware history and CSV export. Schema-3 archives migrate earlier schemas; optional local attempt labels are captured at start. Physical UI acceptance and remaining protocol edge cases are pending.
+
 ## UI decisions
 Czech-first; avoid raw HEX details in normal views except the concise unknown target-time configuration value in read-only Settings; keep full traffic in opt-in Diagnostics. User selects serial device in Settings (Windows COM ports, Linux /dev/tty*). Read hardware configuration separately from preferences; do not offer unsupported writes. Handle unknown configuration, disconnected/stale values, incomplete attempts, and unverified modes explicitly. Design for keyboard access, large digits, 4K, mixed-DPI displays and scalable windows. Simulator visibly marked; never mix demo and live results.
 
