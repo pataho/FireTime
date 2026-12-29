@@ -713,7 +713,7 @@ internal sealed partial class MainWindow : Window
             result.LineSpacing = 6;
             if (attempt.LaneResults is { } lanes)
             {
-                result.Text = $"Pokus {attempt.Number}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:HH:mm:ss}\n" +
+                result.Text = $"Pokus {attempt.Number}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:dd.MM.yyyy HH:mm:ss}\n" +
                     string.Join("\n", lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane).Select(lane =>
                         lane.RelayMilliseconds.HasValue
                             ? $"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s"
@@ -723,7 +723,7 @@ internal sealed partial class MainWindow : Window
             }
             result.Inlines = new InlineCollection
             {
-                new Run { Text = $"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}" },
+                new Run { Text = $"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:dd.MM.yyyy HH:mm:ss}" },
                 new LineBreak(),
                 new Run { Text = $"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s" },
                 new LineBreak(),
