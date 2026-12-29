@@ -9,9 +9,17 @@ namespace FireTime.Core;
 public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError, Recall }
 public enum DeviceConnection { Disconnected, Opening, WaitingForConfiguration, Connected, Faulted }
 public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
-public sealed record CompletedAttempt(int Number, int Lane, int LeftMilliseconds, int RightMilliseconds, DateTimeOffset FinishedAt)
+public sealed record LaneMeasurement(int Lane, int? LeftMilliseconds, int? RightMilliseconds, int? RelayMilliseconds)
 {
-    public int ResultMilliseconds => Math.Max(LeftMilliseconds, RightMilliseconds);
+    public int? ResultMilliseconds => RelayMilliseconds ??
+        (LeftMilliseconds is int left && RightMilliseconds is int right ? Math.Max(left, right) : null);
+}
+public sealed record CompletedAttempt(int Number, int Lane, int? LeftMilliseconds, int? RightMilliseconds, DateTimeOffset FinishedAt,
+    LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null)
+{
+    public int ResultMilliseconds => LaneResults is { Length: > 0 } lanes
+        ? lanes.Min(lane => lane.ResultMilliseconds!.Value)
+        : Math.Max(LeftMilliseconds!.Value, RightMilliseconds!.Value);
 }
 
 /// <summary>PC-derived timing estimates, separate from the captured result fields.</summary>
@@ -53,6 +61,16 @@ public class TimingSession
     public bool CanManageHistory => Phase is AttemptPhase.Unknown or AttemptPhase.Ready or AttemptPhase.Complete;
     public int? ActiveLane { get; private set; }
     private AttackSide? firstSide;
+    private readonly Dictionary<int, LaneMeasurement> laneMeasurements = [];
+    private readonly Dictionary<int, AttackSide> laneFirstSides = [];
+    public IReadOnlyList<LaneMeasurement> LaneMeasurements => laneMeasurements.Values.OrderBy(lane => lane.Lane).ToArray();
+    public LaneMeasurement GetLaneMeasurement(int lane) => laneMeasurements.GetValueOrDefault(lane) ?? new(lane, null, null, null);
+    public bool IsMultiAttackResultSide(int lane, AttackSide side)
+    {
+        var measurement = GetLaneMeasurement(lane);
+        return Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall) && measurement.ResultMilliseconds is int result &&
+            (side == AttackSide.Left ? measurement.LeftMilliseconds : measurement.RightMilliseconds) == result;
+    }
     private CompletedAttempt? lastCapturedAttempt;
     private AttackSide? lastCapturedFirstSide;
     public event Action? Changed;
@@ -168,7 +186,7 @@ public class TimingSession
             // without assigning its result to a lane or accepting it into history.
             bool recognizableTimeBeforeSync = Connection == DeviceConnection.WaitingForConfiguration &&
                 frame.Kind == Lv470FrameKind.Unknown &&
-                Lcd466Decoder.TryDecodeOneAttackResult(frame.Bytes, LaneMode.OneAttack, out _);
+                (Lcd466Decoder.IsResult(frame.Bytes, LaneMode.OneAttack) || Lcd466Decoder.IsResult(frame.Bytes, LaneMode.FourLanes));
             if (!recognizableTimeBeforeSync &&
                 frame.Kind is (Lv470FrameKind.Unknown or Lv470FrameKind.Invalid or Lv470FrameKind.InvalidResult))
                 UnknownCommunicationHex = Convert.ToHexString(frame.Bytes);
@@ -244,18 +262,29 @@ public class TimingSession
         string description = "Neznámá zpráva";
         if (Lcd466Decoder.TryDecodeConfiguration(message, out var config))
         {
+            ClearAttempt();
+            lastCapturedAttempt = null;
+            lastCapturedFirstSide = null;
             Configuration = config;
             description = "Konfigurace časomíry";
         }
-        else if (Lcd466Decoder.TryDecodeOneAttackResult(message, Configuration?.Mode, out var result))
+        else if (Lcd466Decoder.TryDecodeAttackResult(message, Configuration?.Mode, out var result))
         {
-            description = ApplyAttackResult(result);
+            description = Configuration?.Mode == LaneMode.TwoAttacks ? ApplyMultiAttackResult(result) : ApplyAttackResult(result);
+        }
+        else if (Lcd466Decoder.TryDecodeRelayResult(message, Configuration?.Mode, out var relay))
+        {
+            description = ApplyRelayResult(relay);
         }
         else if (message.Length == 1)
         {
             byte b = message[0];
-            if ((IsSimulation || Configuration?.Mode == LaneMode.OneAttack) && Lcd466Decoder.TryDecodeTargetStatus(b, out var targets))
+            if ((IsSimulation || Configuration.HasValue) && Lcd466Decoder.TryDecodeTargetStatus(b, out var targets))
             {
+                int count = Lcd466Decoder.RelayLaneCount(Configuration?.Mode);
+                if (count > 0)
+                    targets = new(targets.L1Error, count >= 2 && targets.P1Error,
+                        count >= 3 && targets.L2Error, count >= 4 && targets.P2Error);
                 Targets = targets;
                 var errors = new List<string>(4);
                 if (targets.L1Error) errors.Add("L1");
@@ -300,10 +329,12 @@ public class TimingSession
             {
                 ClearAttempt();
                 Phase = AttemptPhase.Recall;
-                if (Configuration?.Mode == LaneMode.OneAttack && lastCapturedAttempt is { } recalled)
+                if (lastCapturedAttempt is { } recalled && recalled.Mode == Configuration?.Mode)
                 {
                     AttemptNumber = recalled.Number;
-                    ActiveLane = recalled.Lane;
+                    ActiveLane = recalled.Mode == LaneMode.OneAttack ? recalled.Lane : null;
+                    if (recalled.LaneResults is { } lanes)
+                        foreach (var lane in lanes) laneMeasurements[lane.Lane] = lane;
                     LeftMilliseconds = recalled.LeftMilliseconds;
                     RightMilliseconds = recalled.RightMilliseconds;
                     firstSide = lastCapturedFirstSide;
@@ -389,6 +420,78 @@ public class TimingSession
         return label;
     }
 
+    private string ApplyRelayResult(RelayResult result)
+    {
+        string label = $"Výsledný čas – dráha {result.Lane}";
+        if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
+        var previous = GetLaneMeasurement(result.Lane);
+        if (previous.RelayMilliseconds is int old)
+        {
+            if (old == result.Milliseconds) return label + " (opakovaná zpráva)";
+            MarkDataError();
+            return label + " (rozpor s výsledkem)";
+        }
+        laneMeasurements[result.Lane] = previous with { RelayMilliseconds = result.Milliseconds };
+        if (laneMeasurements.Count == Lcd466Decoder.RelayLaneCount(Configuration?.Mode)) CompleteMulti();
+        return label;
+    }
+
+    private string ApplyMultiAttackResult(AttackResult result)
+    {
+        string label = result.FirstSide switch
+        {
+            AttackSide.Left => $"První terč L{result.Lane}",
+            AttackSide.Right => $"První terč P{result.Lane}",
+            _ => $"Výsledný čas – dráha {result.Lane}"
+        };
+        if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
+        var current = GetLaneMeasurement(result.Lane);
+        if (result.FirstSide is AttackSide side)
+        {
+            if (laneFirstSides.TryGetValue(result.Lane, out var previous))
+            {
+                if (previous == side && (side == AttackSide.Left ? current.LeftMilliseconds : current.RightMilliseconds) == result.Milliseconds)
+                    return label + " (opakovaná zpráva)";
+                MarkDataError();
+                return label + " (rozpor s prvním terčem)";
+            }
+            laneFirstSides[result.Lane] = side;
+            laneMeasurements[result.Lane] = side == AttackSide.Left
+                ? current with { LeftMilliseconds = result.Milliseconds }
+                : current with { RightMilliseconds = result.Milliseconds };
+            return label;
+        }
+        if (current.ResultMilliseconds is int completed)
+        {
+            if (completed == result.Milliseconds) return label + " (opakovaná zpráva)";
+            MarkDataError();
+            return label + " (rozpor s výsledkem)";
+        }
+        if (!laneFirstSides.TryGetValue(result.Lane, out var first) ||
+            (first == AttackSide.Left ? current.LeftMilliseconds : current.RightMilliseconds) is not int firstTime ||
+            result.Milliseconds < firstTime)
+        {
+            MarkDataError();
+            return label + " (chybí nebo nesouhlasí první čas)";
+        }
+        laneMeasurements[result.Lane] = first == AttackSide.Left
+            ? current with { RightMilliseconds = result.Milliseconds }
+            : current with { LeftMilliseconds = result.Milliseconds };
+        if (laneMeasurements.Count == 2 && laneMeasurements.Values.All(lane => lane.ResultMilliseconds.HasValue))
+            CompleteMulti();
+        return label;
+    }
+
+    private void CompleteMulti()
+    {
+        Phase = AttemptPhase.Complete;
+        phaseStarted = null;
+        var completed = new CompletedAttempt(AttemptNumber, 0, null, null, clock.GetLocalNow(),
+            Configuration!.Value.Mode, LaneMeasurements.ToArray());
+        lastCapturedAttempt = completed;
+        history.Add(completed);
+    }
+
     private void MarkDataError()
     {
         Phase = AttemptPhase.DataError;
@@ -407,8 +510,11 @@ public class TimingSession
         phaseStarted = null;
         preparationDurationSeconds = null;
         ActiveLane = null;
+        laneMeasurements.Clear();
+        laneFirstSides.Clear();
         firstSide = null;
         LeftMilliseconds = null;
         RightMilliseconds = null;
     }
 }
+

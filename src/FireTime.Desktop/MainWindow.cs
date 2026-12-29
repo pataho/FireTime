@@ -54,6 +54,10 @@ internal sealed partial class MainWindow : Window
     private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
+    private readonly List<(int Lane, AttackSide Side, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> multiAttackCards = [];
+    private readonly List<TextBlock> relayRows = [];
+    private TextBlock? relayClock;
+    private Border? relayClockCard;
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
     private Button? selectedDisplayKindButton;
 
@@ -188,7 +192,7 @@ internal sealed partial class MainWindow : Window
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
             session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
-        "Displeje" => (session.Connection, historyError),
+        "Displeje" => (session.Connection, session.Configuration, historyError),
         "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
         "Diagnostika" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
         _ => null
@@ -350,6 +354,11 @@ internal sealed partial class MainWindow : Window
 
     private void Dashboard(StackPanel stack)
     {
+        multiAttackCards.Clear();
+        relayRows.Clear();
+        relayClock = null;
+        relayClockCard = null;
+        leftCard = rightCard = null;
         var state = Stack(5);
         phaseLabel = CopyText("", palette.Accent, 24, true);
         state.Children.Add(phaseLabel);
@@ -380,24 +389,53 @@ internal sealed partial class MainWindow : Window
         }
         stateCard = Card(palette, state);
         stack.Children.Add(stateCard);
-        if (session.Configuration is { Mode: not LaneMode.OneAttack })
+        int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
+        if (relayCount > 0)
         {
-            leftCard = rightCard = null;
-            leftNumber = rightNumber = leftSource = rightSource = leftTitle = rightTitle = null;
-            RefreshTiming(session.GetTimingSnapshot());
-            stack.Children.Add(Card(palette, Text("Zobrazení výsledků tohoto režimu zatím není podporované.", palette.Warning, 17, true)));
-            return;
+            relayClockCard = TimeCard("PRŮBĚŽNÝ ČAS", out var clockNumber, out _, out _);
+            relayClock = clockNumber;
+            stack.Children.Add(relayClockCard);
+            var results = Stack(8);
+            for (int i = 0; i < relayCount; i++)
+            {
+                var row = CopyText("", palette.Good, 27, true);
+                relayRows.Add(row);
+                results.Children.Add(row);
+            }
+            stack.Children.Add(Card(palette, results));
         }
-        var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource, out leftTitle);
-        leftCard = left;
-        left.Margin = new Thickness(0, 0, 7, 0);
-        var right = TimeCard("PRAVÝ PROUD", out rightNumber, out rightSource, out rightTitle);
-        rightCard = right;
-        right.Margin = new Thickness(7, 0, 0, 0);
-        Grid.SetColumn(right, 1);
-        pair.Children.Add(left); pair.Children.Add(right);
-        stack.Children.Add(pair);
+        else if (session.Configuration?.Mode == LaneMode.TwoAttacks)
+        {
+            var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
+            for (int lane = 1; lane <= 2; lane++)
+            {
+                var column = Stack(10);
+                column.Children.Add(Text($"Dráha {lane}", palette.Text, 20, true));
+                foreach (var side in new[] { AttackSide.Left, AttackSide.Right })
+                {
+                    var card = TimeCard(side == AttackSide.Left ? "LEVÝ PROUD" : "PRAVÝ PROUD",
+                        out var number, out var source, out var heading);
+                    multiAttackCards.Add((lane, side, card, number, source, heading));
+                    column.Children.Add(card);
+                }
+                Grid.SetColumn(column, lane - 1);
+                pair.Children.Add(column);
+            }
+            stack.Children.Add(pair);
+        }
+        else
+        {
+            var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+            var left = TimeCard("LEVÝ PROUD", out leftNumber, out leftSource, out leftTitle);
+            leftCard = left;
+            left.Margin = new Thickness(0, 0, 7, 0);
+            var right = TimeCard("PRAVÝ PROUD", out rightNumber, out rightSource, out rightTitle);
+            rightCard = right;
+            right.Margin = new Thickness(7, 0, 0, 0);
+            Grid.SetColumn(right, 1);
+            pair.Children.Add(left); pair.Children.Add(right);
+            stack.Children.Add(pair);
+        }
 
         if (session.IsSimulation)
         {
@@ -419,9 +457,19 @@ internal sealed partial class MainWindow : Window
         var lane1 = TargetLane(1, session.Targets?.L1Error, session.Targets?.P1Error);
         var lane2 = TargetLane(2, session.Targets?.L2Error, session.Targets?.P2Error);
         Grid.SetColumn(lane2, 1);
-        targetGrid.Children.Add(lane1);
-        targetGrid.Children.Add(lane2);
-        targets.Children.Add(targetGrid);
+        if (relayCount == 0)
+        {
+            targetGrid.Children.Add(lane1);
+            targetGrid.Children.Add(lane2);
+            targets.Children.Add(targetGrid);
+        }
+        else
+        {
+            bool?[] errors = [session.Targets?.L1Error, session.Targets?.P1Error, session.Targets?.L2Error, session.Targets?.P2Error];
+            for (int i = 0; i < relayCount; i++)
+                targets.Children.Add(CopyText($"Dráha {i + 1} — {Target(errors[i])}",
+                    errors[i] == true ? palette.Error : errors[i] == false ? palette.Good : palette.Muted, 16, true));
+        }
         if (session.IsSimulation)
         {
             var tests = Wrap();
@@ -482,6 +530,26 @@ internal sealed partial class MainWindow : Window
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         SetDisplayText(preparationLabel, timing.PreparationRemainingSeconds is int seconds
             ? Countdown(seconds) : "Čas přípravy neznámý");
+        if (relayClock is not null && relayClockCard is not null)
+        {
+            relayClockCard.IsVisible = session.Phase == AttemptPhase.Running;
+            SetDisplayText(relayClock, timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—");
+            var ordered = session.LaneMeasurements.Where(lane => lane.RelayMilliseconds.HasValue)
+                .OrderBy(lane => lane.RelayMilliseconds).ThenBy(lane => lane.Lane).ToArray();
+            for (int i = 0; i < relayRows.Count; i++)
+            {
+                relayRows[i].IsVisible = i < ordered.Length;
+                if (i < ordered.Length)
+                    SetDisplayText(relayRows[i], $"Dráha {ordered[i].Lane}     {Time(ordered[i].RelayMilliseconds)} s");
+            }
+        }
+        foreach (var item in multiAttackCards)
+        {
+            var lane = session.GetLaneMeasurement(item.Lane);
+            int? captured = item.Side == AttackSide.Left ? lane.LeftMilliseconds : lane.RightMilliseconds;
+            UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, timing,
+                session.IsMultiAttackResultSide(item.Lane, item.Side));
+        }
         UpdateTime(leftCard, leftTitle, leftNumber, leftSource, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateTime(rightCard, rightTitle, rightNumber, rightSource, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
@@ -619,6 +687,16 @@ internal sealed partial class MainWindow : Window
             // Use one font size so Avalonia's selection foreground does not alter layout.
             var result = CopyText("", palette.Text, 18, true);
             result.LineSpacing = 6;
+            if (attempt.LaneResults is { } lanes)
+            {
+                result.Text = $"Pokus {attempt.Number}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:HH:mm:ss}\n" +
+                    string.Join("\n", lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane).Select(lane =>
+                        lane.RelayMilliseconds.HasValue
+                            ? $"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s"
+                            : $"Dráha {lane.Lane}  ·  LP {Time(lane.LeftMilliseconds)} s  ·  PP {Time(lane.RightMilliseconds)} s  ·  C {Time(lane.ResultMilliseconds)} s"));
+                stack.Children.Add(Card(palette, result));
+                continue;
+            }
             result.Inlines = new InlineCollection
             {
                 new Run { Text = $"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}" },
@@ -657,9 +735,22 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
-        AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left), icon: UiIcon.Monitor));
-        AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right), icon: UiIcon.Monitor));
+        int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
+        if (relayCount > 0 || session.Configuration?.Mode == LaneMode.TwoAttacks)
+        {
+            AddWrapped(buttons, Button("Všechny dráhy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
+            for (int lane = 1; lane <= (relayCount > 0 ? relayCount : 2); lane++)
+            {
+                int selected = lane;
+                AddWrapped(buttons, Button($"Dráha {lane}", () => OpenDisplay(DisplayKind.Both, selected), icon: UiIcon.Monitor));
+            }
+        }
+        else
+        {
+            AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
+            AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left), icon: UiIcon.Monitor));
+            AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right), icon: UiIcon.Monitor));
+        }
         options.Children.Add(buttons);
         stack.Children.Add(Card(palette, options));
         DisplayConfiguration(stack);
@@ -775,10 +866,11 @@ internal sealed partial class MainWindow : Window
         return config;
     }
 
-    private void OpenDisplay(DisplayKind kind)
+    private void OpenDisplay(DisplayKind kind, int? lane = null)
     {
-        var display = new ScoreboardWindow(session, kind, DisplayOptions(kind));
-        preferences.DisplayWindows.TryGetValue(kind.ToString(), out var saved);
+        var display = new ScoreboardWindow(session, kind, DisplayOptions(kind), lane);
+        string placementKey = lane is int selectedLane ? $"Lane{selectedLane}" : kind.ToString();
+        preferences.DisplayWindows.TryGetValue(placementKey, out var saved);
         if (Screens.All.FirstOrDefault(screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) is { } screen)
         {
             var area = screen.WorkingArea;
@@ -794,7 +886,7 @@ internal sealed partial class MainWindow : Window
         {
             if (placement.Snapshot() is { } snapshot)
             {
-                preferences.DisplayWindows[kind.ToString()] = snapshot;
+                preferences.DisplayWindows[placementKey] = snapshot;
                 SavePreferences();
             }
         };
@@ -1082,3 +1174,4 @@ internal sealed partial class MainWindow : Window
         }
     }
 }
+

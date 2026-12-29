@@ -11,7 +11,7 @@
 
 ## 0.2 — hardware alpha (alpha.4 pre-release; acceptance ongoing)
 - Passive serial transport, conservative streaming decoder, configuration synchronization and manual reconnect/status handling. No heartbeat assumed.
-- LV 4.70 one-attack support on both physical lanes; safely report unsupported messages/modes.
+- LV 4.70 one-attack support on both physical lanes; alpha.5 development adds four relay modes and simultaneous two attacks from verified hardware captures.
 - Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
 - Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
 - Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
@@ -26,10 +26,11 @@
 - Complete the [desktop and hardware checklist](desktop-validation.md), including archive safeguards and copy/export behavior.
 
 ## 0.3 — results and displays (planned)
-- Capture two-attack and relay-mode results on hardware before implementing their mappings (issue #5).
+- Complete hardware acceptance for the two-attack and relay-mode application views (issue #5).
 - Integration design and local event API only after explicit security decisions.
 
 ## 0.4 — distribution (planned)
 - Release signing to be decided.
 
 The order may change with new hardware evidence. No stable release promised until validated. See [Releases](https://github.com/pataho/FireTime/releases) for published builds.
+

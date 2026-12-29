@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Support LV 4.70 one-, two-, three- and four-lane relay measurements and two simultaneous attacks from the verified 2026-12-29 captures.
+- Add mode-aware dashboard and virtual displays, independent attack-side tracking, and one complete history record per start.
+- Migrate older history archives to schema 3 and export individual lanes with mode and rank; relay LP/PP cells remain blank.
+- Add exact capture regression cases, split-frame coverage and interrupted/invalid measurement checks. Physical UI acceptance is still pending.
+
 ## 0.2.0-alpha.4 — Update channels and single-file Windows installer
 
 - Make the original project URL clickable in About and simplify the displayed license label (license terms unchanged).
@@ -64,3 +69,4 @@
 - Windows x64 and Linux x64 portable self-contained archives built after regression checks.
 
 This release contains no serial I/O and cannot measure real competitions. Actual hardware, Debian and mixed-DPI verification, installation packages, persistence, additional lane-mode mappings, and integrations remain future work.
+
