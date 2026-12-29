@@ -97,6 +97,7 @@ public sealed class AttemptHistoryStore
         foreach (var attempt in attempts)
         {
             if (attempt is null || attempt.Number <= previous || !Enum.IsDefined(attempt.Mode)) return false;
+            if (attempt.Label is { } label && (label.Length > TimingSession.MaxAttemptLabelLength || label.Any(char.IsControl))) return false;
             static bool ValidTime(int? time) => time is >= 0 and <= 999_999;
             if (attempt.Mode == FireTime.Protocol.LaneMode.OneAttack)
             {

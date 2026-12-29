@@ -54,6 +54,7 @@ internal sealed partial class MainWindow : Window
     private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
+    private TextBox? attemptLabelInput;
     private readonly List<(int Lane, AttackSide Side, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> multiAttackCards = [];
     private readonly List<(int Lane, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> relayCards = [];
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
@@ -282,6 +283,9 @@ internal sealed partial class MainWindow : Window
 
     private void Refresh()
     {
+        bool restoreLabelFocus = attemptLabelInput?.IsFocused == true;
+        int labelCaret = attemptLabelInput?.CaretIndex ?? 0;
+        attemptLabelInput = null;
         preferenceToggles.Clear();
         selectedDisplayKindButton = null;
         updateCheckButton = null;
@@ -314,6 +318,15 @@ internal sealed partial class MainWindow : Window
         double offset = body.Offset.Y;
         body.Content = stack;
         body.Offset = new Vector(0, offset);
+        if (restoreLabelFocus && attemptLabelInput is { IsReadOnly: false } input)
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!closing && attemptLabelInput == input && !input.IsReadOnly)
+                {
+                    input.Focus();
+                    input.CaretIndex = Math.Min(labelCaret, input.Text?.Length ?? 0);
+                }
+            }, DispatcherPriority.Loaded);
         if (page == "Diagnostika" && offset > 0)
         {
             // On a content replacement the old offset can be coerced against a
@@ -393,6 +406,29 @@ internal sealed partial class MainWindow : Window
         {
             RefreshTiming(session.GetTimingSnapshot());
             return;
+        }
+        if (preferences.ShowAttemptLabel)
+        {
+            var owner = session;
+            bool running = owner.Phase == AttemptPhase.Running;
+            var group = Stack(6);
+            group.Children.Add(Text("Označení týmu / pokusu", palette.Text, 14, true));
+            var input = new TextBox
+            {
+                Text = running ? owner.CurrentAttemptLabel ?? "" : owner.NextAttemptLabel,
+                PlaceholderText = "Např. SDH Nová Ves",
+                MaxLength = TimingSession.MaxAttemptLabelLength,
+                IsReadOnly = running
+            };
+            AutomationProperties.SetName(input, "Označení týmu nebo pokusu");
+            input.TextChanged += (_, _) =>
+            {
+                if (session == owner && !input.IsReadOnly && preferences.ShowAttemptLabel)
+                    owner.SetNextAttemptLabel(input.Text);
+            };
+            attemptLabelInput = input;
+            group.Children.Add(input);
+            stack.Children.Add(Card(palette, group, 14));
         }
         int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
         if (relayCount > 0)
@@ -537,6 +573,15 @@ internal sealed partial class MainWindow : Window
     private void RefreshTiming(TimingSnapshot timing)
     {
         if (page != "Přehled" || phaseLabel is null || preparationLabel is null) return;
+        if (attemptLabelInput is { } labelInput)
+        {
+            bool running = session.Phase == AttemptPhase.Running;
+            if (labelInput.IsReadOnly != running)
+            {
+                labelInput.IsReadOnly = running;
+                labelInput.Text = running ? session.CurrentAttemptLabel ?? "" : session.NextAttemptLabel;
+            }
+        }
         SetDisplayText(phaseLabel, session.IsSimulation || session.Connection == DeviceConnection.Connected
             ? LivePhase(session.Phase, timing) : ConnectionLabel(session));
         if (lastReceivedLabel is not null)
@@ -711,9 +756,10 @@ internal sealed partial class MainWindow : Window
             // Use one font size so Avalonia's selection foreground does not alter layout.
             var result = CopyText("", palette.Text, 18, true);
             result.LineSpacing = 6;
+            string attemptLabel = string.IsNullOrWhiteSpace(attempt.Label) ? "" : $"  ·  {attempt.Label}";
             if (attempt.LaneResults is { } lanes)
             {
-                result.Text = $"Pokus {attempt.Number}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n" +
+                result.Text = $"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n" +
                     string.Join("\n", lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane).Select(lane =>
                         lane.RelayMilliseconds.HasValue
                             ? $"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s"
@@ -723,7 +769,7 @@ internal sealed partial class MainWindow : Window
             }
             result.Inlines = new InlineCollection
             {
-                new Run { Text = $"Pokus {attempt.Number}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}" },
+                new Run { Text = $"Pokus {attempt.Number}{attemptLabel}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}" },
                 new LineBreak(),
                 new Run { Text = $"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s" },
                 new LineBreak(),
@@ -1038,6 +1084,17 @@ internal sealed partial class MainWindow : Window
         {
             debug = value;
             preferences = preferences with { DiagnosticsEnabled = debug };
+            SavePreferences();
+            BuildShell();
+        }));
+        appearance.Children.Add(PreferenceToggle("app-attempt-label", "Označení týmu / pokusu v přehledu", preferences.ShowAttemptLabel, value =>
+        {
+            preferences = preferences with { ShowAttemptLabel = value };
+            if (!value)
+            {
+                liveSession.SetNextAttemptLabel(null);
+                demoSession.SetNextAttemptLabel(null);
+            }
             SavePreferences();
             BuildShell();
         }));

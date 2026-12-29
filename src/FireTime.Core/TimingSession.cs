@@ -15,7 +15,7 @@ public sealed record LaneMeasurement(int Lane, int? LeftMilliseconds, int? Right
         (LeftMilliseconds is int left && RightMilliseconds is int right ? Math.Max(left, right) : null);
 }
 public sealed record CompletedAttempt(int Number, int Lane, int? LeftMilliseconds, int? RightMilliseconds, DateTimeOffset FinishedAt,
-    LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null)
+    LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null, string? Label = null)
 {
     public int ResultMilliseconds => LaneResults is { Length: > 0 } lanes
         ? lanes.Min(lane => lane.ResultMilliseconds!.Value)
@@ -56,7 +56,17 @@ public class TimingSession
     public DateTimeOffset? LastReceivedAt { get; private set; }
     public int? LeftMilliseconds { get; private set; }
     public int? RightMilliseconds { get; private set; }
+    public const int MaxAttemptLabelLength = 80;
+    public string NextAttemptLabel { get; private set; } = "";
+    public string? CurrentAttemptLabel { get; private set; }
     public int AttemptNumber { get; private set; }
+
+    /// <summary>Local metadata only; consumed at the next start, not transmitted to the timing device.</summary>
+    public void SetNextAttemptLabel(string? value)
+    {
+        if (Phase == AttemptPhase.Running) return;
+        NextAttemptLabel = new string((value ?? "").Where(c => !char.IsControl(c)).Take(MaxAttemptLabelLength).ToArray());
+    }
     private int attemptSequence;
     public bool CanManageHistory => Phase is AttemptPhase.Unknown or AttemptPhase.Ready or AttemptPhase.Complete;
     public int? ActiveLane { get; private set; }
@@ -332,6 +342,7 @@ public class TimingSession
                 if (lastCapturedAttempt is { } recalled && recalled.Mode == Configuration?.Mode)
                 {
                     AttemptNumber = recalled.Number;
+                    CurrentAttemptLabel = recalled.Label;
                     ActiveLane = recalled.Mode == LaneMode.OneAttack ? recalled.Lane : null;
                     if (recalled.LaneResults is { } lanes)
                         foreach (var lane in lanes) laneMeasurements[lane.Lane] = lane;
@@ -353,6 +364,9 @@ public class TimingSession
                 lastCapturedAttempt = null;
                 lastCapturedFirstSide = null;
                 AttemptNumber = ++attemptSequence;
+                string label = NextAttemptLabel.Trim();
+                CurrentAttemptLabel = label.Length > 0 ? label : null;
+                NextAttemptLabel = "";
                 Phase = AttemptPhase.Running;
                 phaseStarted = clock.GetTimestamp();
                 description = "Start měření";
@@ -413,7 +427,7 @@ public class TimingSession
         else LeftMilliseconds = result.Milliseconds;
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
-        var completed = new CompletedAttempt(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow());
+        var completed = new CompletedAttempt(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow(), Label: CurrentAttemptLabel);
         lastCapturedAttempt = completed;
         lastCapturedFirstSide = firstSide;
         history.Add(completed);
@@ -487,7 +501,7 @@ public class TimingSession
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
         var completed = new CompletedAttempt(AttemptNumber, 0, null, null, clock.GetLocalNow(),
-            Configuration!.Value.Mode, LaneMeasurements.ToArray());
+            Configuration!.Value.Mode, LaneMeasurements.ToArray(), CurrentAttemptLabel);
         lastCapturedAttempt = completed;
         history.Add(completed);
     }
@@ -507,6 +521,7 @@ public class TimingSession
     private void ClearAttempt()
     {
         AttemptNumber = attemptSequence;
+        CurrentAttemptLabel = null;
         phaseStarted = null;
         preparationDurationSeconds = null;
         ActiveLane = null;

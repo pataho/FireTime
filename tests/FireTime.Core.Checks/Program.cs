@@ -319,10 +319,10 @@ try
     var store = new AppPreferenceStore(prefPath);
     var initial = store.Load(out var loadError);
     Check(loadError is null && initial.PreferredPort is null && !initial.LightTheme &&
-        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && initial.PreferredUpdateChannel is null, "Default preferences");
+        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && !initial.ShowAttemptLabel && initial.PreferredUpdateChannel is null, "Default preferences");
     var configured = initial with
     {
-        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
+        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, ShowAttemptLabel = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
         MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
         DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
         DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
@@ -330,13 +330,13 @@ try
     Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
     var restored = new AppPreferenceStore(prefPath).Load(out loadError);
     Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
-        restored.DiagnosticsEnabled && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
+        restored.DiagnosticsEnabled && restored.ShowAttemptLabel && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
         restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
         restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
     Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false, PreferredUpdateChannel = UpdateChannel.Release }, out _), "Replace settings atomically");
     Check(new AppPreferenceStore(prefPath).Load(out _) is { PreferredPort: "/dev/ttyUSB0", PreferredUpdateChannel: UpdateChannel.Release }, "Updated settings");
     File.WriteAllText(prefPath, "{\"SchemaVersion\":1,\"PreferredPort\":\"COM10\"}");
-    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null } && loadError is null, "Legacy settings retain automatic channel default");
+    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null, ShowAttemptLabel: false } && loadError is null, "Legacy settings retain automatic channel default");
     Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
     var sanitized = (configured with
     {
@@ -373,9 +373,40 @@ finally
 // CSV keeps authoritative millisecond precision and clearly marks simulation.
 var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
 var resultCsv = SessionExports.ResultsCsv([exported], false);
-Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
-Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1\r\n"), "CSV simulation source");
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
+// Labels belong to one physical start, not to the following attempt.
+var labeled = new DemoSession();
+labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
+labeled.Apply([0xAB]);
+Check(labeled.CurrentAttemptLabel == "SDH Nová Ves" && labeled.NextAttemptLabel == "", "Capture and consume draft at start");
+labeled.SetNextAttemptLabel("wrong team");
+labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
+labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(labeled.History[0].Label == "SDH Nová Ves", "Store label with completed attempt");
+labeled.Apply([0xAA]);
+labeled.Apply([0xA5]);
+Check(labeled.CurrentAttemptLabel == "SDH Nová Ves", "Recall preserves label");
+labeled.Apply([0xAA]);
+labeled.SetNextAttemptLabel("aborted");
+labeled.Apply([0xAB]);
+labeled.Apply([0xAA]);
+labeled.Apply([0xAB]);
+labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
+labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(labeled.History.Count == 2 && labeled.History[1].Label is null, "Reset discards aborted label");
+var labeledRelay = new TimingSession(false);
+var labeledParser = new Lv470StreamDecoder();
+labeledRelay.BeginConnection();
+labeledRelay.PortOpened();
+labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("5A22A1AEADA3A6A9")));
+labeledRelay.SetNextAttemptLabel("Štafeta A");
+labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("ABBA06001951BA07004308")));
+Check(labeledRelay.History.Count == 1 && labeledRelay.History[0].Label == "Štafeta A", "Multi-lane history preserves one label per start");
+Check(SessionExports.ResultsCsv(labeledRelay.History, false).Split("\r\n").Count(line => line.Contains("\"Štafeta A\"")) == 2, "CSV includes attempt label for each lane");
+var labeledExport = exported with { Label = "=1;\"team\"" };
+Check(SessionExports.ResultsCsv([labeledExport], false).Contains("\"'=1;\"\"team\"\"\""), "Quote and neutralize spreadsheet formulas in label");
 var diagnosticText = SessionExports.DiagnosticsText([
     new(DateTimeOffset.UnixEpoch, "Konfigurace LV 4.70", "5A3A"),
     new(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "")
@@ -504,9 +535,9 @@ try
         new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
 
-    Check(store.TrySave(initialArchive.WithAttempts([exported, multiArchiveAttempt]), out _), "Save mixed-mode history");
+    Check(store.TrySave(initialArchive.WithAttempts([exported with { Label = "SDH Nová Ves" }, multiArchiveAttempt]), out _), "Save mixed-mode history");
     var mixedArchive = new AttemptHistoryStore(historyPath).Load(out archiveError);
-    Check(archiveError is null && mixedArchive.Active.Attempts.Length == 2 &&
+    Check(archiveError is null && mixedArchive.Active.Attempts.Length == 2 && mixedArchive.Active.Attempts[0].Label == "SDH Nová Ves" &&
         mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!),
         "Mixed-mode archive round trip");
     // A prior alpha's archive is imported before any replacement.

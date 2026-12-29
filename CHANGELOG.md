@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an optional dashboard field for a local team or attempt label, captured at start and preserved in completed results and CSV. Disabled by default; up to 80 characters.
+
 - Support LV 4.70 one-, two-, three- and four-lane relay measurements and two simultaneous attacks from the verified 2026-12-29 captures.
 - Add mode-aware dashboard and virtual displays, independent attack-side tracking, and one complete history record per start.
 - Migrate older history archives to schema 3 and export individual lanes with mode and rank; relay LP/PP cells remain blank.

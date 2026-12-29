@@ -28,6 +28,7 @@ public sealed record AppPreferences
     public string? PreferredPort { get; init; }
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
+    public bool ShowAttemptLabel { get; init; }
     public UpdateChannel? PreferredUpdateChannel { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
