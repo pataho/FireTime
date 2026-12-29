@@ -1,6 +1,6 @@
 # Installation and complete removal
 
-The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The current version is v0.2.0-alpha.3. They are currently unsigned; Windows SmartScreen may warn.
+The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The current pre-release is [v0.2.0-alpha.3](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3). Packages are currently unsigned; Windows SmartScreen may warn.
 
 ## License notices
 
@@ -24,7 +24,7 @@ To completely uninstall, close FireTime and select FireTime in **Settings → Ap
 
 The same `.deb` targets Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04 LTS. The package declares alternative ICU and OpenSSL dependencies so APT selects the versions available in the distribution. No separate Ubuntu build is required.
 
-Download the `.deb` from the release page and install it:
+Download the `.deb` from the release page and install it (substitute the filename for the version you downloaded):
 
 ```bash
 sudo apt install ./FireTime-0.2.0-alpha.3-linux-amd64.deb
