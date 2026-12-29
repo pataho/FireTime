@@ -553,7 +553,7 @@ internal sealed partial class MainWindow : Window
                 int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
                 bool finished = captured.HasValue &&
                     session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
-                UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, default, finished, "---");
+                UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, default, finished);
             }
         }
         foreach (var item in multiAttackCards)
@@ -568,14 +568,13 @@ internal sealed partial class MainWindow : Window
     }
 
     private void UpdateTime(Border? card, TextBlock? heading, TextBlock? number, TextBlock? source,
-        int? captured, TimingSnapshot timing, bool isResult, string emptyTime = "—")
+        int? captured, TimingSnapshot timing, bool isResult)
     {
         if (card is null || heading is null || number is null || source is null) return;
         card.Background = isResult ? palette.ResultBackground : palette.Surface;
         card.BorderBrush = isResult ? palette.ResultBorder : palette.Border;
         heading.Foreground = isResult ? palette.ResultText : palette.Muted;
-        SetDisplayText(number, !captured.HasValue && !timing.ElapsedMilliseconds.HasValue
-            ? emptyTime : DisplayTime(captured, timing));
+        SetDisplayText(number, DisplayTime(captured, timing));
         number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
             : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
         source.Foreground = isResult ? palette.ResultText : palette.Muted;
