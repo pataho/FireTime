@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3"><img alt="Hardware alpha 0.2.0-alpha.3" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.3-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4"><img alt="Hardware alpha 0.2.0-alpha.4" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.4-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** The current [v0.2.0-alpha.3 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3) supports passive serial reception for LV 4.70 with modern desktop controls and author-confirmed protocol clarifications. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). It is not a production release. The physical timing system remains authoritative.
+> **Early development.** The current [v0.2.0-alpha.4 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4) supports passive serial reception for LV 4.70, manual update checks with a selectable channel and a single-file Windows installer. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). It is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -46,8 +46,9 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
 | Modern navigation, action controls and display preferences | 0.2.0-alpha.3 |
 | Anomalous target-time configuration warning (FF/F2/F4) | 0.2.0-alpha.3 |
+| Manual update availability check with selectable channel in Settings > About | 0.2.0-alpha.4 |
 
-The hardware alpha saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
+The hardware alpha saves local appearance, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
 ## 🚀 Getting started
 
@@ -58,7 +59,7 @@ Visit the [releases page](https://github.com/pataho/FireTime/releases) for avail
 - **Windows x64:** portable self-contained application.
 - **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
 
-The current pre-release includes portable archives, a Windows per-user installer, a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS, and SHA256 checksums. See the [installation guide](docs/installation.md).
+The current pre-release includes portable archives, a Windows per-user installer with a single-file application executable, a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS, and SHA256 checksums. See the [installation guide](docs/installation.md).
 
 ### Build from source
 
@@ -137,9 +138,9 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 - Retest serial removal/reconnect, countdown alignment and both first-target orders ([#4](https://github.com/pataho/FireTime/issues/4), [#8](https://github.com/pataho/FireTime/issues/8), [#9](https://github.com/pataho/FireTime/issues/9)).
 - Verify external LED display settings and investigate FF/F2/F4 with the display attached ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)).
 - Capture and validate additional timing modes before implementing them ([#5](https://github.com/pataho/FireTime/issues/5)).
-- Prepare integrations with other competition systems; defer update availability checks until the repository is public ([#10](https://github.com/pataho/FireTime/issues/10)).
+- Prepare integrations with other competition systems. Manual update checks are implemented as of alpha.4 ([#10](https://github.com/pataho/FireTime/issues/10)); no background checks or automatic installation.
 
-Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha, label-style update, protocol clarification and UI modernization were merged in [PR #6](https://github.com/pataho/FireTime/pull/6), [PR #12](https://github.com/pataho/FireTime/pull/12), [PR #17](https://github.com/pataho/FireTime/pull/17) and [PR #18](https://github.com/pataho/FireTime/pull/18).
+Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha, label-style update, protocol clarification and UI modernization were merged in [PR #6](https://github.com/pataho/FireTime/pull/6), [PR #12](https://github.com/pataho/FireTime/pull/12), [PR #17](https://github.com/pataho/FireTime/pull/17) and [PR #18](https://github.com/pataho/FireTime/pull/18). Alpha.4 includes audited dependency updates ([PR #24](https://github.com/pataho/FireTime/pull/24), [PR #25](https://github.com/pataho/FireTime/pull/25)) and update channels/single-file installer ([PR #26](https://github.com/pataho/FireTime/pull/26)).
 
 ## 🤝 Feedback and contributions
 

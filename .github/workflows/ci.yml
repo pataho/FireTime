@@ -73,6 +73,50 @@ jobs:
         run: |
           version=$(dotnet msbuild src/FireTime.Desktop/FireTime.Desktop.csproj -getProperty:Version)
           echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish Windows installer single-file bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $audit = Join-Path $PWD 'artifacts/bundle-audit'
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
+          $publish = 'artifacts/FireTime-singlefile'
+          # Third-party native PDBs are debug symbols, not required runtime files.
+          # FireTime's own managed symbols are embedded by DebugType=embedded.
+          foreach ($symbol in @('libSkiaSharp.pdb','libHarfBuzzSharp.pdb')) {
+            $path = Join-Path $publish $symbol
+            if (Test-Path $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+          }
+          $legal = @('LICENSE','NOTICE','ADDITIONAL_TERMS.md','TRADEMARKS.md','THIRD_PARTY_NOTICES.md','third-party')
+          $expected = @('FireTime.exe') + $legal
+          $actual = @(Get-ChildItem $publish -Force)
+          if (Compare-Object ($expected | Sort-Object) ($actual.Name | Sort-Object)) {
+            throw "Unexpected single-file publish layout: $($actual.Name -join ', ')"
+          }
+          $manifest = Join-Path $audit 'FireTime.deps.json'
+          $bundleFiles = Get-Content (Join-Path $audit 'bundle-files.txt')
+          # The self-contained single-file apphost embeds the native runtime;
+          # validate its managed core library and the actual native dependency inputs.
+          Write-Host "Bundle input count: $($bundleFiles.Count)"
+          foreach ($required in @('FireTime.dll','FireTime.deps.json','FireTime.runtimeconfig.json','libSkiaSharp.dll','libHarfBuzzSharp.dll','System.Private.CoreLib.dll')) {
+            if ($required -notin $bundleFiles) { throw "Missing bundle input: $required" }
+          }
+          python packaging/collect-third-party-notices.py --publish-dir $publish --deps-file $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file dependency audit failed' }
+          foreach ($file in ($legal | Where-Object { $_ -ne 'third-party' })) {
+            if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path $publish $file)).Hash) { throw "License mismatch: $file" }
+          }
+          # Verify all generated inventory and third-party legal bytes against the standard publish.
+          $reference = (Resolve-Path artifacts/FireTime/third-party).Path
+          $referenceFiles = @(Get-ChildItem $reference -Recurse -File)
+          if ($referenceFiles.Count -ne @(Get-ChildItem "$publish/third-party" -Recurse -File).Count) { throw 'Third-party license file count differs' }
+          foreach ($file in $referenceFiles) {
+            $relative = [IO.Path]::GetRelativePath($reference, $file.FullName)
+            $target = Join-Path "$publish/third-party" $relative
+            if (!(Test-Path $target -PathType Leaf) -or (Get-FileHash $target).Hash -ne (Get-FileHash $file.FullName).Hash) {
+              throw "Single-file third-party notice mismatch: $relative"
+            }
+          }
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,7 +129,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
-          $publish = (Resolve-Path artifacts/FireTime).Path
+          $publish = (Resolve-Path artifacts/FireTime-singlefile).Path
           $compilerLicense = Join-Path (Split-Path $iscc) 'license.txt'
           if (Test-Path $compilerLicense -PathType Leaf) {
             $licenseDir = Join-Path $publish 'third-party/innosetup-compiler'
@@ -102,7 +146,13 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem artifacts/installers/*.exe | Select-Object -First 1).FullName
-          & packaging/windows/smoke-test.ps1 -Installer $installer
+          # Pin the previously published flat-layout installer and verify its bytes.
+          $legacy = Join-Path $env:RUNNER_TEMP 'FireTime-alpha3-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-alpha.3/FireTime-0.2.0-alpha.3-win-x64-setup.exe' -OutFile $legacy
+          if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
+            throw 'Legacy installer checksum mismatch'
+          }
+          & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy
       - name: Build Debian and Ubuntu package
         if: runner.os == 'Linux'
         shell: bash
@@ -131,14 +181,14 @@ jobs:
           path: artifacts/installers/
           if-no-files-found: error
 
-  # Owner-approved one-off hardware alpha release, only after all checks pass.
-  release-0-2-alpha-3:
+  # One-off alpha.4 release: only an explicitly titled merge to main may publish.
+  release-0-2-alpha-4:
     needs: checks
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.3')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.4')
     runs-on: ubuntu-latest
     concurrency:
-      group: release-v0.2.0-alpha.3
+      group: release-v0.2.0-alpha.4
       cancel-in-progress: false
     permissions:
       contents: write
@@ -153,34 +203,42 @@ jobs:
           set -euo pipefail
           test -f release-input/FireTime-preview-windows-latest/FireTime.exe
           test -f release-input/FireTime-preview-ubuntu-latest/FireTime
+          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.4-win-x64-setup.exe
+          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.4-linux-amd64.deb
           mkdir -p release
-          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.3-win-x64.zip .)
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.4-win-x64.zip .)
           chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
-          tar -czf release/FireTime-0.2.0-alpha.3-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
-          cp release-input/FireTime-installer-windows-latest/*.exe release/
-          cp release-input/FireTime-installer-ubuntu-latest/*.deb release/
-          (cd release && sha256sum * > SHA256SUMS.txt)
+          tar -czf release/FireTime-0.2.0-alpha.4-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.4-win-x64-setup.exe release/
+          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.4-linux-amd64.deb release/
+          (cd release && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - name: Publish approved hardware alpha
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v0.2.0-alpha.3 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release already exists; refusing to overwrite it."
+          if gh release view v0.2.0-alpha.4 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-alpha.4" >/dev/null 2>&1; then
+            echo "::error::Release or tag already exists; refusing to overwrite it."
             exit 1
           fi
           cat > release-notes.md <<'EOF'
-          LV 4.70 hardware alpha update: modern desktop controls and confirmed protocol documentation.
+          FireTime hardware alpha: update channels, a cleaner Windows installation and audited dependency updates.
 
-          - Modern navigation, action buttons, preference switches, confirmation dialogs and full-width display settings selector.
-          - Protocol clarifications confirmed by Libor Valeš, with attribution and permission; corrected final-time flash label.
-          - Observed unintended target-time bytes FF/F2/F4 are tolerated only in the known field, shown as unknown and logged without blocking verified measurement.
-          - One-attack results on either physical lane, preparation and live timing.
-          - Configurable scoreboards, durable result archives and CSV export.
-          - Diagnostics, unknown communication warning, last-time recall and saved-port quick listening.
-          - Self-contained Windows x64 portable build and installer; Linux x64 portable build and Debian/Ubuntu amd64 package.
+          ## What's new
+          - Manual update check in Settings > About, with a persistent Release (stable only) or Pre-release (stable and prerelease) channel and semantic version comparison.
+          - Windows installer now uses official self-contained .NET single-file deployment: the actual FireTime.exe is at the installation root, with legal documents under licenses/. Native libraries are extracted by the .NET runtime into the per-user temporary cache.
+          - Scoped migration from alpha.3's flat layout; settings, results and user-created exports are preserved. Windows portable ZIP and Linux formats remain unchanged.
+          - Clickable original project URL and concise license label; license terms are unchanged.
+          - Avalonia 12.2.2 and System.IO.Ports 11.0.1, with reviewed third-party license notices.
 
-          Automated build, regression and package lifecycle checks must pass before publication. Owner hardware testing is partial; physical installation, mixed-DPI and other timing modes remain unverified. No transmit support. The physical timer remains authoritative. This is not certified official competition timing.
+          ## Download and install
+          - Windows x64: setup EXE or portable ZIP.
+          - Linux x64: portable TAR.GZ or universal Debian/Ubuntu amd64 DEB.
+          - SHA256SUMS.txt contains checksums for all four downloads.
+          - Packages are self-contained and unsigned. Install over the existing installation to keep preferences; see the installation guide.
+
+          ## Validation and limitations
+          The owner confirmed Windows single-file installation and operation, physical LV 4.70 timer communication, channel selection and persistence after restart. Automated Windows and Linux regression, license and package lifecycle checks must pass before publication. Real Linux desktop, mixed-DPI/external-display and exhaustive hardware acceptance remain pending. Only the verified one-attack mode is supported; no device commands are transmitted. The physical timing system is authoritative. This is a pre-release, not certified official competition timing.
           EOF
-          gh release create v0.2.0-alpha.3 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.3 — Modern desktop and protocol clarification" --notes-file release-notes.md
+          gh release create v0.2.0-alpha.4 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.4 — Update channels and single-file Windows installer" --notes-file release-notes.md

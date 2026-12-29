@@ -45,17 +45,63 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\FireTime.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#PublishDir}\LICENSE"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\NOTICE"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\ADDITIONAL_TERMS.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\TRADEMARKS.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\third-party\*"; DestDir: "{app}\licenses\third-party"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+#include "legacy-flat-files.iss"
+#include "legacy-alpha4-app-files.iss"
 
 [Icons]
-Name: "{autoprograms}\FireTime"; Filename: "{app}\FireTime.exe"
-Name: "{autodesktop}\FireTime"; Filename: "{app}\FireTime.exe"; Tasks: desktopicon
+Name: "{autoprograms}\FireTime"; Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\FireTime"; Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\FireTime.exe"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only known app-created files. Never recursively delete a user's folders.
 Type: files; Name: "{localappdata}\FireTime\settings.json"
 Type: files; Name: "{localappdata}\FireTime\settings.json.????????????????????????????????.tmp"
 Type: dirifempty; Name: "{localappdata}\FireTime"
+
+[Code]
+var
+  LegacyPath: String;
+  LegacyLayout: Boolean;
+  LegacyAppPath: String;
+  LegacyAppLayout: Boolean;
+
+function IsLegacyLayout: Boolean;
+var
+  Candidate: String;
+begin
+  Candidate := ExpandConstant('{app}');
+  { Cache detection for this path before removing either marker. }
+  if LegacyPath <> Candidate then
+  begin
+    LegacyPath := Candidate;
+    LegacyLayout := FileExists(Candidate + '\FireTime.exe') and
+      FileExists(Candidate + '\FireTime.deps.json');
+  end;
+  Result := LegacyLayout;
+end;
+
+function IsLegacyAppLayout: Boolean;
+var
+  Candidate: String;
+begin
+  Candidate := ExpandConstant('{app}');
+  if LegacyAppPath <> Candidate then
+  begin
+    LegacyAppPath := Candidate;
+    LegacyAppLayout := FileExists(Candidate + '\app\FireTime.exe') and
+      FileExists(Candidate + '\app\FireTime.deps.json');
+  end;
+  Result := LegacyAppLayout;
+end;
