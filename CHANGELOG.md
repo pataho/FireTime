@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Make the original project URL clickable in About and simplify the displayed license label (license terms unchanged).
+- Organize installed Windows binaries under `app/` and legal documents under `licenses/`, with an application-root launch shortcut and a scoped migration from the alpha.3 flat layout.
+
 - Add a manual update availability check in Settings > About, including prerelease-aware semantic version comparison and a link to the published release. No automatic checks or installation.
 
 - Update Avalonia to 12.2.2 and migrate the obsolete text box API.

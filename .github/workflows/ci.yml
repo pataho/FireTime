@@ -102,7 +102,13 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem artifacts/installers/*.exe | Select-Object -First 1).FullName
-          & packaging/windows/smoke-test.ps1 -Installer $installer
+          # Pin the previously published flat-layout installer and verify its bytes.
+          $legacy = Join-Path $env:RUNNER_TEMP 'FireTime-alpha3-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-alpha.3/FireTime-0.2.0-alpha.3-win-x64-setup.exe' -OutFile $legacy
+          if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
+            throw 'Legacy installer checksum mismatch'
+          }
+          & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy
       - name: Build Debian and Ubuntu package
         if: runner.os == 'Linux'
         shell: bash

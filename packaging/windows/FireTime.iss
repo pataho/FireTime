@@ -32,7 +32,7 @@ RestartApplications=no
 OutputDir={#OutputDir}
 OutputBaseFilename=FireTime-{#AppVersion}-win-x64-setup
 SetupIconFile=..\..\src\FireTime.Desktop\Assets\firetime.ico
-UninstallDisplayIcon={app}\FireTime.exe
+UninstallDisplayIcon={app}\app\FireTime.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -45,17 +45,47 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\*"; DestDir: "{app}\app"; Excludes: "\LICENSE,\NOTICE,\ADDITIONAL_TERMS.md,\TRADEMARKS.md,\THIRD_PARTY_NOTICES.md,\third-party\*"; Flags: ignoreversion recursesubdirs
+Source: "{#PublishDir}\LICENSE"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\NOTICE"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\ADDITIONAL_TERMS.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\TRADEMARKS.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#PublishDir}\third-party\*"; DestDir: "{app}\licenses\third-party"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+#include "legacy-flat-files.iss"
 
 [Icons]
-Name: "{autoprograms}\FireTime"; Filename: "{app}\FireTime.exe"
-Name: "{autodesktop}\FireTime"; Filename: "{app}\FireTime.exe"; Tasks: desktopicon
+Name: "{app}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"
+Name: "{autoprograms}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"
+Name: "{autodesktop}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\FireTime.exe"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only known app-created files. Never recursively delete a user's folders.
 Type: files; Name: "{localappdata}\FireTime\settings.json"
 Type: files; Name: "{localappdata}\FireTime\settings.json.????????????????????????????????.tmp"
 Type: dirifempty; Name: "{localappdata}\FireTime"
+
+[Code]
+var
+  LegacyPath: String;
+  LegacyLayout: Boolean;
+
+function IsLegacyLayout: Boolean;
+var
+  Candidate: String;
+begin
+  Candidate := ExpandConstant('{app}');
+  { Cache detection for this path before removing either marker. }
+  if LegacyPath <> Candidate then
+  begin
+    LegacyPath := Candidate;
+    LegacyLayout := FileExists(Candidate + '\FireTime.exe') and
+      FileExists(Candidate + '\FireTime.deps.json');
+  end;
+  Result := LegacyLayout;
+end;

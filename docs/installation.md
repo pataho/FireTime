@@ -14,9 +14,19 @@ Compare downloaded files against the release's `SHA256SUMS.txt` using `Get-FileH
 
 ## Windows
 
-Download the Windows installer from the release page. Run FireTime-<version>-win-x64-setup.exe. Installation is per Windows user, defaults to `%LOCALAPPDATA%\Programs\FireTime`, and does not require administrator privileges. The Start menu entry and optional desktop shortcut use FireTime's icon.
+Download the Windows installer from the release page. Run FireTime-<version>-win-x64-setup.exe. Installation is per Windows user, defaults to `%LOCALAPPDATA%\Programs\FireTime`, and does not require administrator privileges. The Start menu entry and optional desktop shortcut use FireTime's icon. Starting with alpha.4, the installed layout is:
 
-Close FireTime before installing a newer version. Install over the existing installation; do **not** uninstall first if you want to keep preferences. The installer uses a stable product ID.
+```text
+FireTime/
+  FireTime.lnk           # Launch shortcut
+  app/                   # FireTime.exe and all managed/native runtime files
+  licenses/              # FireTime and third-party legal documents
+  unins000.exe           # Uninstaller (plus its data files)
+```
+
+Launch via the shortcut or `app/FireTime.exe`. Portable ZIPs and Linux packages retain their existing layouts. The license index and its relative links remain together under `licenses/`.
+
+Close FireTime before installing a newer version. Install over the existing installation; do **not** uninstall first if you want to keep preferences. The installer uses a stable product ID. Upgrading from alpha.3 migrates the former flat layout using an explicit inventory of known alpha.3 paths; unknown files and nonempty directories are deliberately preserved. Older builds may leave residual files not present in the alpha.3 inventory. User settings, result archives and exports are not migrated or deleted by the upgrade.
 
 To completely uninstall, close FireTime and select FireTime in **Settings → Apps → Installed apps → Uninstall**. This removes the installed application, shortcuts, uninstall registration, `%LOCALAPPDATA%\FireTime\settings.json` and orphaned preference-write temporary files, then removes the settings directory if empty. Other files (including manually saved exports and the live `results.json` archive) are not deleted.
 
@@ -56,7 +66,7 @@ Plain apt remove/purge removes the package, launcher and desktop integration, bu
 
 ## Validation
 
-CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover installation, reinstallation without changing settings, and uninstall removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Linux GUI installation or real hardware acceptance.
+CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover upgrade from the checksum-verified published alpha.3 installer, clean installation, the new directory and shortcut layout, reinstallation without changing settings, and uninstall preserving result archives and user exports while removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. These tests are not a substitute for interactive Windows/Linux GUI installation or real hardware acceptance.
 
 ## Local result sessions
 
