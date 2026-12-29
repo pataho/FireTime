@@ -939,8 +939,14 @@ internal sealed partial class MainWindow : Window
         about.Children.Add(CopyText($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
         about.Children.Add(CopyText($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
         about.Children.Add(CopyText("Copyright © 2026 Patrik Horák", palette.Muted));
-        about.Children.Add(CopyText("Licence: GPL-3.0-only (doplňující podmínky dle § 7)", palette.Muted));
-        about.Children.Add(CopyText("Původní projekt: https://github.com/pataho/FireTime", palette.Muted));
+        about.Children.Add(CopyText("Licence: GPL-3.0-only", palette.Muted));
+        about.Children.Add(new HyperlinkButton
+        {
+            Content = "Původní projekt: https://github.com/pataho/FireTime",
+            NavigateUri = new Uri("https://github.com/pataho/FireTime"),
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Left
+        });
         AddUpdateControls(about, informationalVersion);
         stack.Children.Add(Card(palette, about));
     }
