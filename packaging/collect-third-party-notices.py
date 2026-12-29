@@ -15,22 +15,25 @@ AVALONIA = {
     "avalonia", "avalonia.desktop", "avalonia.freedesktop",
     "avalonia.native", "avalonia.remote.protocol", "avalonia.skia",
     "avalonia.themes.fluent", "avalonia.win32", "avalonia.x11",
+    "avalonia.harfbuzz", "avalonia.freedesktop.atspi",
 }
-SKIA = {"skiasharp", "skiasharp.nativeassets.linux", "skiasharp.nativeassets.win32"}
-HARFBUZZ = {"harfbuzzsharp", "harfbuzzsharp.nativeassets.linux", "harfbuzzsharp.nativeassets.win32"}
+SKIA = {"skiasharp", "skiasharp.nativeassets.linux", "skiasharp.nativeassets.win32",
+        "skiasharp.nativeassets.macos", "skiasharp.nativeassets.webassembly"}
+HARFBUZZ = {"harfbuzzsharp", "harfbuzzsharp.nativeassets.linux", "harfbuzzsharp.nativeassets.win32",
+            "harfbuzzsharp.nativeassets.macos", "harfbuzzsharp.nativeassets.webassembly"}
 PORTS = {"system.io.ports", "runtime.native.system.io.ports",
          "runtime.linux-x64.runtime.native.system.io.ports"}
 RUNTIME = {"microsoft.netcore.app.runtime.linux-x64",
            "microsoft.netcore.app.runtime.win-x64"}
 REVIEWED = {
-    **{(name, "11.3.23"): "avalonia" for name in AVALONIA},
-    **{(name, "2.88.9"): "skia-harfbuzz" for name in SKIA},
-    **{(name, "8.3.1.1"): "skia-harfbuzz" for name in HARFBUZZ},
+    **{(name, "12.2.2"): "avalonia-12.2.2" for name in AVALONIA},
+    **{(name, "3.119.4"): "skia-harfbuzz-3.119.4" for name in SKIA},
+    **{(name, "8.3.1.3"): "skia-harfbuzz-3.119.4" for name in HARFBUZZ},
     **{(name, "10.0.0"): "dotnet-10.0.0" for name in PORTS},
     **{(name, "10.0.16"): "dotnet-10.0.16" for name in RUNTIME},
-    ("avalonia.angle.windows.natives", "2.1.25547.20250602"): "angle",
-    ("microcom.runtime", "0.11.0"): "microcom",
-    ("tmds.dbus.protocol", "0.21.3"): "tmds-dbus",
+    ("avalonia.angle.windows.natives", "2.1.27548.20260419"): "angle",
+    ("microcom.runtime", "0.11.7"): "microcom",
+    ("tmds.dbus.protocol", "0.94.1"): "tmds-dbus-0.94.1",
 }
 LEGAL = re.compile(r"^(?:licen[cs]e|copying|copyright|notice|third[-_. ]?party|external[-_. ]dependency[-_. ]info|attribution)", re.I)
 TEXT_EXTENSIONS = {"", ".txt", ".md", ".rst", ".html", ".htm"}
