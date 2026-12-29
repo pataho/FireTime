@@ -55,7 +55,7 @@ internal sealed partial class MainWindow : Window
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
     private readonly List<(int Lane, AttackSide Side, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> multiAttackCards = [];
-    private readonly List<TextBlock> relayRows = [];
+    private readonly List<(int Lane, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> relayCards = [];
     private TextBlock? relayClock;
     private Border? relayClockCard;
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
@@ -355,7 +355,7 @@ internal sealed partial class MainWindow : Window
     private void Dashboard(StackPanel stack)
     {
         multiAttackCards.Clear();
-        relayRows.Clear();
+        relayCards.Clear();
         relayClock = null;
         relayClockCard = null;
         leftCard = rightCard = null;
@@ -364,7 +364,8 @@ internal sealed partial class MainWindow : Window
         state.Children.Add(phaseLabel);
         preparationLabel = CopyText("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
-        stateSummaryLabel = CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
+        string activeLane = session.Configuration?.Mode == LaneMode.OneAttack ? $"  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}" : "";
+        stateSummaryLabel = CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}{activeLane}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
         state.Children.Add(stateSummaryLabel);
         if (!session.IsSimulation)
         {
@@ -395,14 +396,27 @@ internal sealed partial class MainWindow : Window
             relayClockCard = TimeCard("PRŮBĚŽNÝ ČAS", out var clockNumber, out _, out _);
             relayClock = clockNumber;
             stack.Children.Add(relayClockCard);
-            var results = Stack(8);
+            // Lane cards keep their physical identity throughout the measurement.
+            // A single running clock is displayed separately; unfinished lanes stay blank.
+            var results = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions(relayCount == 1 ? "*" : relayCount == 3 && !compact ? "*,*,*" : "*,*"),
+                ColumnSpacing = 14,
+                RowSpacing = 14
+            };
+            int columns = results.ColumnDefinitions.Count;
             for (int i = 0; i < relayCount; i++)
             {
-                var row = CopyText("", palette.Good, 27, true);
-                relayRows.Add(row);
-                results.Children.Add(row);
+                int row = i / columns;
+                if (row >= results.RowDefinitions.Count)
+                    results.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                var card = TimeCard($"DRÁHA {i + 1}", out var number, out var source, out var heading);
+                relayCards.Add((i + 1, card, number, source, heading));
+                Grid.SetRow(card, row);
+                Grid.SetColumn(card, i % columns);
+                results.Children.Add(card);
             }
-            stack.Children.Add(Card(palette, results));
+            stack.Children.Add(results);
         }
         else if (session.Configuration?.Mode == LaneMode.TwoAttacks)
         {
@@ -534,13 +548,12 @@ internal sealed partial class MainWindow : Window
         {
             relayClockCard.IsVisible = session.Phase == AttemptPhase.Running;
             SetDisplayText(relayClock, timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—");
-            var ordered = session.LaneMeasurements.Where(lane => lane.RelayMilliseconds.HasValue)
-                .OrderBy(lane => lane.RelayMilliseconds).ThenBy(lane => lane.Lane).ToArray();
-            for (int i = 0; i < relayRows.Count; i++)
+            foreach (var item in relayCards)
             {
-                relayRows[i].IsVisible = i < ordered.Length;
-                if (i < ordered.Length)
-                    SetDisplayText(relayRows[i], $"Dráha {ordered[i].Lane}     {Time(ordered[i].RelayMilliseconds)} s");
+                int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
+                bool finished = captured.HasValue &&
+                    session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
+                UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, default, finished, "---");
             }
         }
         foreach (var item in multiAttackCards)
@@ -555,13 +568,14 @@ internal sealed partial class MainWindow : Window
     }
 
     private void UpdateTime(Border? card, TextBlock? heading, TextBlock? number, TextBlock? source,
-        int? captured, TimingSnapshot timing, bool isResult)
+        int? captured, TimingSnapshot timing, bool isResult, string emptyTime = "—")
     {
         if (card is null || heading is null || number is null || source is null) return;
         card.Background = isResult ? palette.ResultBackground : palette.Surface;
         card.BorderBrush = isResult ? palette.ResultBorder : palette.Border;
         heading.Foreground = isResult ? palette.ResultText : palette.Muted;
-        SetDisplayText(number, DisplayTime(captured, timing));
+        SetDisplayText(number, !captured.HasValue && !timing.ElapsedMilliseconds.HasValue
+            ? emptyTime : DisplayTime(captured, timing));
         number.Foreground = isResult ? palette.ResultText : captured.HasValue ? palette.Good
             : timing.ElapsedMilliseconds.HasValue ? palette.Accent : palette.Text;
         source.Foreground = isResult ? palette.ResultText : palette.Muted;
