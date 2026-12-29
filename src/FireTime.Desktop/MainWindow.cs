@@ -56,8 +56,6 @@ internal sealed partial class MainWindow : Window
     private Border? leftCard, rightCard;
     private readonly List<(int Lane, AttackSide Side, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> multiAttackCards = [];
     private readonly List<(int Lane, Border Card, TextBlock Number, TextBlock Source, TextBlock Heading)> relayCards = [];
-    private TextBlock? relayClock;
-    private Border? relayClockCard;
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
     private Button? selectedDisplayKindButton;
 
@@ -356,8 +354,6 @@ internal sealed partial class MainWindow : Window
     {
         multiAttackCards.Clear();
         relayCards.Clear();
-        relayClock = null;
-        relayClockCard = null;
         leftCard = rightCard = null;
         var state = Stack(5);
         phaseLabel = CopyText("", palette.Accent, 24, true);
@@ -393,11 +389,7 @@ internal sealed partial class MainWindow : Window
         int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
         if (relayCount > 0)
         {
-            relayClockCard = TimeCard("PRŮBĚŽNÝ ČAS", out var clockNumber, out _, out _);
-            relayClock = clockNumber;
-            stack.Children.Add(relayClockCard);
-            // Lane cards keep their physical identity throughout the measurement.
-            // A single running clock is displayed separately; unfinished lanes stay blank.
+            // Each lane shows the shared elapsed time until its own result arrives.
             var results = new Grid
             {
                 ColumnDefinitions = new ColumnDefinitions(relayCount == 1 ? "*" : relayCount == 3 && !compact ? "*,*,*" : "*,*"),
@@ -544,17 +536,12 @@ internal sealed partial class MainWindow : Window
         preparationLabel.IsVisible = session.Phase == AttemptPhase.Preparation;
         SetDisplayText(preparationLabel, timing.PreparationRemainingSeconds is int seconds
             ? Countdown(seconds) : "Čas přípravy neznámý");
-        if (relayClock is not null && relayClockCard is not null)
+        foreach (var item in relayCards)
         {
-            relayClockCard.IsVisible = session.Phase == AttemptPhase.Running;
-            SetDisplayText(relayClock, timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—");
-            foreach (var item in relayCards)
-            {
-                int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
-                bool finished = captured.HasValue &&
-                    session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
-                UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, default, finished);
-            }
+            int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
+            bool finished = captured.HasValue &&
+                session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
+            UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, timing, finished);
         }
         foreach (var item in multiAttackCards)
         {
