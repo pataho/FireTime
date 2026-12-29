@@ -46,6 +46,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
 | Modern navigation, action controls and display preferences | 0.2.0-alpha.3 |
 | Anomalous target-time configuration warning (FF/F2/F4) | 0.2.0-alpha.3 |
+| Manual update availability check with selectable channel in Settings > About | 0.2.0-alpha.4 (development) |
 
 The hardware alpha saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
@@ -137,7 +138,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 - Retest serial removal/reconnect, countdown alignment and both first-target orders ([#4](https://github.com/pataho/FireTime/issues/4), [#8](https://github.com/pataho/FireTime/issues/8), [#9](https://github.com/pataho/FireTime/issues/9)).
 - Verify external LED display settings and investigate FF/F2/F4 with the display attached ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)).
 - Capture and validate additional timing modes before implementing them ([#5](https://github.com/pataho/FireTime/issues/5)).
-- Prepare integrations with other competition systems; defer update availability checks until the repository is public ([#10](https://github.com/pataho/FireTime/issues/10)).
+- Prepare integrations with other competition systems. The alpha.4 development branch implements a manual update check with persistent Release (stable) or Pre-release (all published versions) channel ([#10](https://github.com/pataho/FireTime/issues/10)); no background checks or automatic installation.
 
 Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha, label-style update, protocol clarification and UI modernization were merged in [PR #6](https://github.com/pataho/FireTime/pull/6), [PR #12](https://github.com/pataho/FireTime/pull/12), [PR #17](https://github.com/pataho/FireTime/pull/17) and [PR #18](https://github.com/pataho/FireTime/pull/18).
 

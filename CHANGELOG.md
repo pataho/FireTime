@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Make the original project URL clickable in About and simplify the displayed license label (license terms unchanged).
+- Publish the Windows installer with the official self-contained .NET single-file deployment: actual `FireTime.exe` at the installation root, separate `licenses/` directory, and scoped migrations from older layouts. Portable ZIP and Linux packages retain their layouts.
+
+- Add a manual update availability check in Settings > About, including a persistent Release/Pre-release channel, prerelease-aware semantic version comparison and a link to the published release. No automatic checks or installation.
+
 - Update Avalonia to 12.2.2 and migrate the obsolete text box API.
 - Update System.IO.Ports to 11.0.1; retain .NET 10 and update the audited dependency licenses for both upgrades.
 

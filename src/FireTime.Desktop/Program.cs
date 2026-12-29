@@ -32,6 +32,18 @@ internal static class Program
             }
             return 0;
         }
+        // Noninteractive packaging smoke test: exercises native rendering/text
+        // dependencies and serial enumeration without opening a port or touching user data.
+        if (args is ["--verify-runtime"])
+        {
+            using var bitmap = new SkiaSharp.SKBitmap(1, 1);
+            bitmap.Erase(SkiaSharp.SKColors.Black);
+            using var text = new HarfBuzzSharp.Buffer();
+            text.AddUtf8("FireTime");
+            text.GuessSegmentProperties();
+            _ = System.IO.Ports.SerialPort.GetPortNames();
+            return bitmap.Width == 1 ? 0 : 1;
+        }
         // A second process could overwrite a live history snapshot from the first.
         if (!firstInstance)
         {

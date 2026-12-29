@@ -15,6 +15,7 @@
 - Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
 - Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
 - Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
+- Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4 development; issue #10).
 - Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3.
 
 ### Remaining acceptance of existing features
@@ -30,6 +31,5 @@
 
 ## 0.4 — distribution (planned)
 - Release signing to be decided.
-- Update availability check deferred until the repository is public (issue #10).
 
 The order may change with new hardware evidence. No stable release promised until validated. See [Releases](https://github.com/pataho/FireTime/releases) for published builds.

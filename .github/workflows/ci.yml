@@ -73,6 +73,50 @@ jobs:
         run: |
           version=$(dotnet msbuild src/FireTime.Desktop/FireTime.Desktop.csproj -getProperty:Version)
           echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish Windows installer single-file bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $audit = Join-Path $PWD 'artifacts/bundle-audit'
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
+          $publish = 'artifacts/FireTime-singlefile'
+          # Third-party native PDBs are debug symbols, not required runtime files.
+          # FireTime's own managed symbols are embedded by DebugType=embedded.
+          foreach ($symbol in @('libSkiaSharp.pdb','libHarfBuzzSharp.pdb')) {
+            $path = Join-Path $publish $symbol
+            if (Test-Path $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+          }
+          $legal = @('LICENSE','NOTICE','ADDITIONAL_TERMS.md','TRADEMARKS.md','THIRD_PARTY_NOTICES.md','third-party')
+          $expected = @('FireTime.exe') + $legal
+          $actual = @(Get-ChildItem $publish -Force)
+          if (Compare-Object ($expected | Sort-Object) ($actual.Name | Sort-Object)) {
+            throw "Unexpected single-file publish layout: $($actual.Name -join ', ')"
+          }
+          $manifest = Join-Path $audit 'FireTime.deps.json'
+          $bundleFiles = Get-Content (Join-Path $audit 'bundle-files.txt')
+          # The self-contained single-file apphost embeds the native runtime;
+          # validate its managed core library and the actual native dependency inputs.
+          Write-Host "Bundle input count: $($bundleFiles.Count)"
+          foreach ($required in @('FireTime.dll','FireTime.deps.json','FireTime.runtimeconfig.json','libSkiaSharp.dll','libHarfBuzzSharp.dll','System.Private.CoreLib.dll')) {
+            if ($required -notin $bundleFiles) { throw "Missing bundle input: $required" }
+          }
+          python packaging/collect-third-party-notices.py --publish-dir $publish --deps-file $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file dependency audit failed' }
+          foreach ($file in ($legal | Where-Object { $_ -ne 'third-party' })) {
+            if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path $publish $file)).Hash) { throw "License mismatch: $file" }
+          }
+          # Verify all generated inventory and third-party legal bytes against the standard publish.
+          $reference = (Resolve-Path artifacts/FireTime/third-party).Path
+          $referenceFiles = @(Get-ChildItem $reference -Recurse -File)
+          if ($referenceFiles.Count -ne @(Get-ChildItem "$publish/third-party" -Recurse -File).Count) { throw 'Third-party license file count differs' }
+          foreach ($file in $referenceFiles) {
+            $relative = [IO.Path]::GetRelativePath($reference, $file.FullName)
+            $target = Join-Path "$publish/third-party" $relative
+            if (!(Test-Path $target -PathType Leaf) -or (Get-FileHash $target).Hash -ne (Get-FileHash $file.FullName).Hash) {
+              throw "Single-file third-party notice mismatch: $relative"
+            }
+          }
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,7 +129,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
-          $publish = (Resolve-Path artifacts/FireTime).Path
+          $publish = (Resolve-Path artifacts/FireTime-singlefile).Path
           $compilerLicense = Join-Path (Split-Path $iscc) 'license.txt'
           if (Test-Path $compilerLicense -PathType Leaf) {
             $licenseDir = Join-Path $publish 'third-party/innosetup-compiler'
@@ -102,7 +146,13 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem artifacts/installers/*.exe | Select-Object -First 1).FullName
-          & packaging/windows/smoke-test.ps1 -Installer $installer
+          # Pin the previously published flat-layout installer and verify its bytes.
+          $legacy = Join-Path $env:RUNNER_TEMP 'FireTime-alpha3-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-alpha.3/FireTime-0.2.0-alpha.3-win-x64-setup.exe' -OutFile $legacy
+          if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
+            throw 'Legacy installer checksum mismatch'
+          }
+          & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy
       - name: Build Debian and Ubuntu package
         if: runner.os == 'Linux'
         shell: bash
