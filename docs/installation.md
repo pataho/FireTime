@@ -1,6 +1,6 @@
 # Installation and complete removal
 
-The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The previously published pre-release is [v0.2.0-alpha.4](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4). Packages are currently unsigned; Windows SmartScreen may warn.
+The hardware alpha builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). The current pre-release is [v0.2.0-alpha.4](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4). Packages are currently unsigned; Windows SmartScreen may warn.
 
 ## License notices
 
@@ -69,4 +69,4 @@ CI compiles the standard preview artifacts and the installers after regression c
 
 ## Local result sessions
 
-The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Alpha.5 migrates existing schema-1 and schema-2 result files to schema 3 on successful save, preserving earlier history. Schema 3 supports multiple measurement modes and optional attempt labels. Older builds may not read the newer schema; retain a backup before upgrading or downgrading. Clearing current history preserves previous archived sessions; deleting a selected archived session requires confirmation and leaves other sessions unchanged; CSV exports remain independent of this archive.
+The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Existing schema-1 result files are imported as the default active history and upgraded to schema 2 on the next successful save. Older alpha builds cannot read schema 2; retain a backup before downgrading. Clearing current history preserves previous archived sessions; deleting a selected archived session requires confirmation and leaves other sessions unchanged; CSV exports remain independent of this archive.
