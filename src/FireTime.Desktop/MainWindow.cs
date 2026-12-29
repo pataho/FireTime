@@ -942,7 +942,7 @@ internal sealed partial class MainWindow : Window
         about.Children.Add(CopyText("Licence: GPL-3.0-only", palette.Muted));
         about.Children.Add(new HyperlinkButton
         {
-            Content = "Původní projekt: https://github.com/pataho/FireTime",
+            Content = "https://github.com/pataho/FireTime",
             NavigateUri = new Uri("https://github.com/pataho/FireTime"),
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Left
