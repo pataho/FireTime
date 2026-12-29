@@ -113,8 +113,9 @@ internal sealed partial class MainWindow : Window
         _ = RefreshPortsAsync();
     }
 
-    private void BuildShell(string? focusNavigation = null)
+    private void BuildShell(string? focusNavigation = null, bool preserveScroll = false)
     {
+        double previousOffset = preserveScroll ? body.Offset.Y : 0;
         Background = palette.Background;
         var root = new Grid();
         if (compact)
@@ -171,12 +172,12 @@ internal sealed partial class MainWindow : Window
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             // A long selectable log is already partially visible. Restoring keyboard focus
             // must not scroll its entire visual into view (e.g. after Alt+Tab).
-            BringIntoViewOnFocusChange = page != "Diagnostika"
+            BringIntoViewOnFocusChange = page is not ("Diagnostika" or "Nastavení" or "Displeje")
         };
         if (compact) Grid.SetRow(body, 1); else Grid.SetColumn(body, 1);
         root.Children.Add(body);
         Content = root;
-        Refresh();
+        Refresh(previousOffset);
         if (focusTarget is { } target)
             Dispatcher.UIThread.Post(() => { if (Content == root) target.Focus(); }, DispatcherPriority.Loaded);
     }
@@ -281,7 +282,9 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(actions);
     }
 
-    private void Refresh()
+    private void Refresh() => Refresh(null);
+
+    private void Refresh(double? previousOffset)
     {
         bool restoreLabelFocus = attemptLabelInput?.IsFocused == true;
         int labelCaret = attemptLabelInput?.CaretIndex ?? 0;
@@ -315,7 +318,7 @@ internal sealed partial class MainWindow : Window
             case "Diagnostika": Diagnostics(stack); break;
             default: Dashboard(stack); break;
         }
-        double offset = body.Offset.Y;
+        double offset = previousOffset ?? body.Offset.Y;
         body.Content = stack;
         body.Offset = new Vector(0, offset);
         if (restoreLabelFocus && attemptLabelInput is { IsReadOnly: false } input)
@@ -327,7 +330,7 @@ internal sealed partial class MainWindow : Window
                     input.CaretIndex = Math.Min(labelCaret, input.Text?.Length ?? 0);
                 }
             }, DispatcherPriority.Loaded);
-        if (page == "Diagnostika" && offset > 0)
+        if (page is ("Diagnostika" or "Nastavení" or "Displeje") && offset > 0)
         {
             // On a content replacement the old offset can be coerced against a
             // transient extent. Reapply it once the replacement has been laid out.
@@ -1078,14 +1081,14 @@ internal sealed partial class MainWindow : Window
             palette = new Palette(light);
             if (Application.Current is { } app)
                 app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
-            BuildShell();
+            BuildShell(preserveScroll: true);
         }));
         appearance.Children.Add(PreferenceToggle("app-diagnostics", "Diagnostika", debug, value =>
         {
             debug = value;
             preferences = preferences with { DiagnosticsEnabled = debug };
             SavePreferences();
-            BuildShell();
+            BuildShell(preserveScroll: true);
         }));
         appearance.Children.Add(PreferenceToggle("app-attempt-label", "Označení týmu / pokusu v přehledu", preferences.ShowAttemptLabel, value =>
         {
@@ -1096,7 +1099,7 @@ internal sealed partial class MainWindow : Window
                 demoSession.SetNextAttemptLabel(null);
             }
             SavePreferences();
-            BuildShell();
+            Refresh();
         }));
         if (preferenceError is not null)
             appearance.Children.Add(CopyText("Nastavení aplikace nelze načíst nebo uložit: " + preferenceError, palette.Warning));
