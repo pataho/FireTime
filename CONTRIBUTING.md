@@ -28,3 +28,7 @@ dotnet run --project tests/FireTime.Core.Checks
 Add regression checks for newly observed protocol behavior. Keep the hardware connection receive-only unless a separately reviewed and verified change explicitly permits transmission. Never synthesize official results. Update the relevant documentation and identify untested behavior.
 
 By submitting a contribution for inclusion in FireTime, you agree to license your contribution under [GPL-3.0-only](LICENSE) and the [additional terms](ADDITIONAL_TERMS.md), to the extent you have authority to do so. Only submit material you have the right to share, and preserve third-party notices where applicable.
+
+## Dependency updates
+
+Dependabot checks NuGet packages and GitHub Actions weekly. Related Avalonia version updates are grouped to keep the framework packages aligned. All dependency PRs require manual review and passing CI; do not enable automatic merging. For NuGet updates, review the exact resolved publish graph, upstream license and notice documents, and update the audited dependency list in the notice collector when appropriate. A packaging check may reject a newly resolved, unreviewed version; review that version rather than bypassing the check. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [AGENTS.md](AGENTS.md).
