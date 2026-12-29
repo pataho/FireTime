@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.2"><img alt="Hardware alpha 0.2.0-alpha.2" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.2-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3"><img alt="Hardware alpha 0.2.0-alpha.3" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.3-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** The current downloadable [v0.2.0-alpha.2 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.2) supports passive serial reception for LV 4.70 and independent scoreboard label styles. It is not a production release. The physical timing system remains authoritative.
+> **Early development.** The current downloadable [v0.2.0-alpha.3 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3) supports passive serial reception for LV 4.70 with modern desktop controls and author-confirmed protocol clarifications. It is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -43,6 +43,8 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🛠️ Opt-in diagnostics with received HEX traffic and TXT export | Hardware alpha |
 | Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
 | Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
+| Modern navigation, action controls and display preferences | 0.2.0-alpha.3 |
+| Anomalous target-time configuration warning (FF/F2/F4) | 0.2.0-alpha.3 |
 
 The hardware alpha saves local appearance, preferred serial port and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; multi-mode support and external integrations remain planned.
 
@@ -71,14 +73,14 @@ The default branch contains the hardware alpha. Choose **Simulace** in **Nastave
 
 ## 🔌 Hardware
 
-FireTime is an independent companion application. Its protocol notes describe observed behavior, not official vendor documentation.
+FireTime is an independent companion application. Its protocol notes distinguish observed behavior from the explanation and clarifications kindly provided by Libor Valeš; they are not official vendor documentation.
 
 The first supported hardware in the alpha is the **LV timing system, version 4.70**, from [casomiry.com](https://casomiry.com/).
 
 | Parameter | Value |
 | --- | --- |
 | Connection | Serial (COM port on Windows, serial device on Linux) |
-| Serial format | 9600 baud, 8N1 |
+| Serial format | 9600 baud, 8N1, no flow control; DTR/RTS disabled |
 | Direction | Device → PC (receive only) |
 | Verified measurement mode | Jeden útok (one attack), L1/P1 or L2/P2 |
 | Device configuration | Read from the observed startup/configuration sequence |

@@ -11,12 +11,13 @@
 - Independent virtual display windows (LP, PP, combined) with fullscreen and scale-aware rendering; manual monitor placement.
 - In-memory demo result history; Windows/Linux desktop build and state checks in CI.
 
-## 0.2 — hardware alpha (alpha.1 and alpha.2 published; hardware verification pending)
+## 0.2 — hardware alpha (alpha.3 desktop and protocol update; hardware verification pending)
 - Passive serial transport, conservative streaming decoder and manual reconnect/status handling; validate on hardware. No heartbeat assumed.
 - Real LV 4.70 one-attack support. Safely report unsupported messages/modes.
 - Hardware test checklist and data fixtures; validate settings readout.
 
 - Independent display options, explicit monitor selection, saved layout and optional classic labels (alpha.2).
+- Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
 - Durable live attempt history, named competition/training archives and CSV export.
 - Windows installer and Debian/Ubuntu package with automated lifecycle checks and published pre-release assets.
 

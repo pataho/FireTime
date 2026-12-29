@@ -1,10 +1,10 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.2; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.3; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
-- CI builds portable artifacts and installers and runs Windows and Linux package lifecycle checks. Approved release jobs publish only after checks pass. Both alpha releases have been published with five assets each.
+- CI builds portable artifacts and installers and runs Windows and Linux package lifecycle checks. Approved release jobs publish only after checks pass. The alpha.1 and alpha.2 releases were published with five assets each. Alpha.3 uses the same gated release workflow.
 
 ## Owner feedback on the initial desktop preview
 - Windows launch, simulation, window resize, light theme, result history and combined display were confirmed by the owner (2026-12-28). The new timing behavior below still needs manual validation.
@@ -28,14 +28,16 @@ Target version: 0.2.0-alpha.2; target device LV 4.70. Receive-only hardware alph
 - Switch light/dark theme; open LP, PP and combined scoreboards on different monitors; check all update together and scale, F11/Escape return to previous size, main close closes displays.
 - Close and reopen: selected serial port, device version, light/dark theme, diagnostic visibility and main window bounds are restored. An unavailable saved port is remembered but not selected until found; no automatic serial connection. Open each display kind manually and verify the last position/size is restored. Choose an explicit secondary monitor including negative coordinates and mixed DPI; the new window must be centered there and F11 must fill that monitor. Change options for each display kind while open; verify existing and new displays update, horizontal combined layout scales, and options survive restart. Hide fullscreen controls and escape with F11/Esc. Simulation, START and error/disconnection indicators must remain visible. Disconnect an external monitor and confirm restored windows remain on a present screen. Fullscreen is not restored automatically; live history survives restart; simulated history does not. Test a read-only archive location and verify a warning, CSV rescue and explicit confirmation before closing with unsaved results. A malformed settings file must not crash or be overwritten.
 
-## Desktop control refresh acceptance — pending
+## Desktop control refresh acceptance — partial
+
+The owner approved the refreshed desktop appearance on Windows. The remaining exhaustive visual, keyboard and mixed-DPI checks are pending.
 
 - In dark and light themes, verify each navigation entry has its own icon, only the current page is highlighted, diagnostics is hidden when disabled, and the compact menu wraps at 720 logical pixels without covering the page. Tab/Shift+Tab and Enter/Space must navigate; focus must remain visible and follow the selected item. Test 100%, 150% and 200% scaling.
 - Results have no permanent copy hint or refresh action. Copy a complete result with Ctrl+C; while a selected result holds a queued update, verify the refresh action appears below the list without shifting existing cards. Release selection to resume automatic updates or use the conditional refresh. Diagnostics retains its fixed copy/refresh row.
 - Check normal, hover, pressed, disabled and keyboard-focus states of primary, secondary, quiet and destructive buttons. Disabled actions must remain unavailable and text/icons legible. Test dashboard listening, simulation, refresh, result export, archive actions and display controls.
 - In Display settings, switch among the three equal-width header segments (both, left and right). Verify the header spans the available card width, the selected segment is visually and programmatically identified, Tab/Enter/Space and Left/Right/Home/End work, and changing a switch or the label-style dropdown does not change the selected segment. Changing/resetting one display type must leave the other two unchanged. Test active displays, both themes and narrow layouts.
 - Toggle each local setting with mouse and keyboard; verify the switch state, immediate display updates, independent display-kind settings and restart persistence. The diagnostic switch must show/hide the menu entry; changing the theme must update all main-window action colors. Scoreboards remain dark. Device settings remain read-only.
-- Open each result-management confirmation and the unsaved-results close warning; verify red destructive action and safe cancellation, Escape, keyboard focus and the existing guards against deletion during measurement or failed writes. Verify all dialog text is visible at high DPI. No UI screenshot or interactive validation has yet been performed for this refresh.
+- Open each result-management confirmation and the unsaved-results close warning; verify red destructive action and safe cancellation, Escape, keyboard focus and the existing guards against deletion during measurement or failed writes. Verify all dialog text is visible at high DPI. Owner screenshots and visual approval cover the main changes; exhaustive interactive validation remains pending.
 
 ## Display label style acceptance (0.2.0-alpha.2)
 - Switch between timer-controlled L/P/C and classic LEVÝ PROUD / PRAVÝ PROUD on each display kind while open; verify immediate updates, independent settings, restart persistence and hidden labels. Existing settings without the new property must retain timer-controlled labels.
@@ -45,6 +47,7 @@ Target version: 0.2.0-alpha.2; target device LV 4.70. Receive-only hardware alph
 - Remaining checks: 999.999 s clamp, unknown-frame warning and recognizable pre-sync BA frames, quick listening with available/missing saved port, recall without cached result and no duplicate history.
 
 ## Hardware acceptance — pending
+- Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 are unintended per Libor Valeš; verify the yellow current-value warning, diagnostic capture, preserved synchronization and completed results, and recovery after AC/AE. The involvement of the external display is unconfirmed.
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
 - Owner observed countdown display starts at configured duration minus one second, and the L1-first capture BA 00 00 40 73 (4.073 s) previously invalidated synchronization. Both first-side orders on lanes 1 and 2 have now been captured; final messages are BA 02/05 respectively, not side IDs. Retest updated lane-aware decoding on hardware; check the selected lane, both displayed times, highlight and history. Trigger a target on the other lane after the first to verify the hardware selects one lane. Retest countdown alignment.
 - Verify live AA and D0–DF target masks (D4, D8, DC, DF now owner-observed), 55 countdown, AB, both BA results and reset; verify 5-minute expiration sends AA without generating an attempt; compare paired results directly with physical timer.
