@@ -9,7 +9,7 @@
 - Document the LV 4.70 protocol corrections and serial settings confirmed by Libor Valeš, with attribution and permission. Correct the read-only final-time flashing setting (A3 No / A4 Yes).
 - Tolerate only the observed unintended FF/F2/F4 target-time values in valid configuration, show the current byte as unknown and log the anomaly without blocking measurement; clear when valid AC/AE returns or configuration is invalidated. No new lane-mode support or transmission.
 - Include FireTime and resolved dependency license notices in portable and installed distributions.
-- CI maintenance: upgrade official GitHub Actions to Node.js 24 using major tags; no application version change.
+- CI maintenance: upgrade official GitHub Actions to Node.js 24 using major tags.
 
 ## 0.2.0-alpha.2 — Display label style
 
@@ -38,7 +38,7 @@
 - Clear the current result history only after confirmation and successful durable write; reset numbering for future attempts without transmitting or synthesizing a timer reset.
 - Create named competition or training sessions, archive previous nonempty live results, browse and export archives, and migrate existing result files without discarding history.
 - Delete a selected archived competition or training with explicit confirmation; preserve the active and other archived sessions.
-- Decode all four remaining observed LV 4.70 configuration settings (target LED count, first-target flash, external display info and bottom-row time); accept their alternate values without dropping synchronization. Virtual labels follow Info display; physical external display validation and bottom-row layout remain pending.
+- Decode all four remaining observed LV 4.70 configuration settings (target LED count, final-time flash (originally mislabeled; corrected in alpha.3), external display info and bottom-row time); accept their alternate values without dropping synchronization. Virtual labels follow Info display; physical external display validation and bottom-row layout remain pending.
 - Keep the selected diagnostic log snapshot and scroll position stable across window activation changes; resume live presentation with Refresh without pausing serial capture.
 - Clamp PC-derived running display at 999.999 s without creating a result.
 - Persistent red warning for unrecognized communication; recognizable time frames before synchronization do not trigger it.

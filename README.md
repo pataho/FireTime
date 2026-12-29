@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** The current downloadable [v0.2.0-alpha.3 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3) supports passive serial reception for LV 4.70 with modern desktop controls and author-confirmed protocol clarifications. It is not a production release. The physical timing system remains authoritative.
+> **Early development.** The current [v0.2.0-alpha.3 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.3) supports passive serial reception for LV 4.70 with modern desktop controls and author-confirmed protocol clarifications. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). It is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -36,7 +36,8 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | ⏱️ Preparation countdown, live elapsed time and captured results | Preview & hardware alpha |
 | 🖥️ Independent LP, PP and combined fullscreen scoreboards | Preview & hardware alpha |
 | 🎨 Responsive desktop UI, light and dark themes | Preview & hardware alpha |
-| 📋 Durable live result history and decisive time highlighting | Hardware alpha |
+| 📋 Durable live result history, named competition/training archives and decisive time highlighting | Hardware alpha |
+| Selectable result cards, confirmed history/archive deletion and CSV export | Hardware alpha |
 | 🔌 Serial port selection and automatic configuration synchronization | Hardware alpha |
 | 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
@@ -89,12 +90,12 @@ The first supported hardware in the alpha is the **LV timing system, version 4.7
 2. Open **Nastavení**, select LV 4.70 and the serial port.
 3. Choose **Začít poslouchat**, then switch on the timing device.
 4. FireTime marks the device connected after receiving a recognized configuration.
-5. On subsequent launches, use **Začít poslouchat** on the dashboard with the saved model and port. Unknown communication is highlighted in red until reconnect; inspect Diagnostics for HEX data.
+5. On subsequent launches, use **Začít poslouchat** on the dashboard with the saved model and port. Unrecognized communication is highlighted in red until reconnect; inspect Diagnostics for HEX data. The specific unintended FF/F2/F4 target-time configuration values are instead shown as unknown in yellow, preserving synchronization and measurement.
 
 On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
 > [!NOTE]
-> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. Completed live history is saved locally in `results.json` after each attempt and restored at launch. Simulated history remains in memory. Additional lane modes, reconnect behavior and full hardware/desktop acceptance are still under development.
+> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. Completed live history is saved locally in `results.json` after each attempt and restored at launch. Simulated history remains in memory. Additional lane modes are not implemented. Manual reconnect and serial adapter removal handling are implemented but still require hardware acceptance.
 
 ## 🧩 Architecture
 
@@ -132,13 +133,13 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 
 ## 🗺️ What's next?
 
-- Validate persisted connection preferences, appearance and window placement on real multi-monitor setups.
-- Improve hardware fault handling.
-- Verify and implement additional timing modes.
-- Validate native Windows, Debian and Ubuntu installers on physical desktops.
-- Prepare integrations with other competition systems.
+- Validate display placement and scaling on physical multi-monitor/mixed-DPI setups ([#2](https://github.com/pataho/FireTime/issues/2)), and installation on real Windows, Debian and Ubuntu desktops ([#3](https://github.com/pataho/FireTime/issues/3)).
+- Retest serial removal/reconnect, countdown alignment and both first-target orders ([#4](https://github.com/pataho/FireTime/issues/4), [#8](https://github.com/pataho/FireTime/issues/8), [#9](https://github.com/pataho/FireTime/issues/9)).
+- Verify external LED display settings and investigate FF/F2/F4 with the display attached ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)).
+- Capture and validate additional timing modes before implementing them ([#5](https://github.com/pataho/FireTime/issues/5)).
+- Prepare integrations with other competition systems; defer update availability checks until the repository is public ([#10](https://github.com/pataho/FireTime/issues/10)).
 
-Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The initial hardware alpha and label-style update were merged in [PR #6](https://github.com/pataho/FireTime/pull/6) and [PR #12](https://github.com/pataho/FireTime/pull/12).
+Progress is tracked in [GitHub Issues](https://github.com/pataho/FireTime/issues). The hardware alpha, label-style update, protocol clarification and UI modernization were merged in [PR #6](https://github.com/pataho/FireTime/pull/6), [PR #12](https://github.com/pataho/FireTime/pull/12), [PR #17](https://github.com/pataho/FireTime/pull/17) and [PR #18](https://github.com/pataho/FireTime/pull/18).
 
 ## 🤝 Feedback and contributions
 
