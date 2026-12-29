@@ -361,7 +361,9 @@ internal sealed partial class MainWindow : Window
         preparationLabel = CopyText("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
         string activeLane = session.Configuration?.Mode == LaneMode.OneAttack ? $"  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}" : "";
-        stateSummaryLabel = CopyText($"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}{activeLane}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
+        stateSummaryLabel = CopyText(session.Configuration is null
+            ? "Režim měření se zobrazí po načtení konfigurace časomíry."
+            : $"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}{activeLane}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
         state.Children.Add(stateSummaryLabel);
         if (!session.IsSimulation)
         {
@@ -386,6 +388,12 @@ internal sealed partial class MainWindow : Window
         }
         stateCard = Card(palette, state);
         stack.Children.Add(stateCard);
+        // Do not assume a measurement mode before receiving a valid configuration.
+        if (session.Configuration is null)
+        {
+            RefreshTiming(session.GetTimingSnapshot());
+            return;
+        }
         int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
         if (relayCount > 0)
         {
@@ -472,9 +480,25 @@ internal sealed partial class MainWindow : Window
         else
         {
             bool?[] errors = [session.Targets?.L1Error, session.Targets?.P1Error, session.Targets?.L2Error, session.Targets?.P2Error];
+            var relayTargets = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions(relayCount > 2 ? "*,*" : "*"),
+                ColumnSpacing = 14,
+                RowSpacing = 8
+            };
+            int columns = relayTargets.ColumnDefinitions.Count;
             for (int i = 0; i < relayCount; i++)
-                targets.Children.Add(CopyText($"Dráha {i + 1} — {Target(errors[i])}",
-                    errors[i] == true ? palette.Error : errors[i] == false ? palette.Good : palette.Muted, 16, true));
+            {
+                int row = i / columns;
+                if (row >= relayTargets.RowDefinitions.Count)
+                    relayTargets.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                var status = CopyText($"Dráha {i + 1} — {Target(errors[i])}",
+                    errors[i] == true ? palette.Error : errors[i] == false ? palette.Good : palette.Muted, 16, true);
+                Grid.SetRow(status, row);
+                Grid.SetColumn(status, i % columns);
+                relayTargets.Children.Add(status);
+            }
+            targets.Children.Add(relayTargets);
         }
         if (session.IsSimulation)
         {
