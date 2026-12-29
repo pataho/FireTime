@@ -95,7 +95,10 @@ jobs:
           }
           $manifest = Join-Path $audit 'FireTime.deps.json'
           $bundleFiles = Get-Content (Join-Path $audit 'bundle-files.txt')
-          foreach ($required in @('FireTime.dll','FireTime.deps.json','FireTime.runtimeconfig.json','libSkiaSharp.dll','libHarfBuzzSharp.dll','coreclr.dll')) {
+          # The self-contained single-file apphost embeds the native runtime;
+          # validate its managed core library and the actual native dependency inputs.
+          Write-Host "Bundle input count: $($bundleFiles.Count)"
+          foreach ($required in @('FireTime.dll','FireTime.deps.json','FireTime.runtimeconfig.json','libSkiaSharp.dll','libHarfBuzzSharp.dll','System.Private.CoreLib.dll')) {
             if ($required -notin $bundleFiles) { throw "Missing bundle input: $required" }
           }
           python packaging/collect-third-party-notices.py --publish-dir $publish --deps-file $manifest
