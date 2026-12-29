@@ -1,15 +1,6 @@
 # Changelog
 
-## 0.2.0-alpha.5 — Multi-mode timing and results
-
-- Preserve settings scroll position when changing application preferences and restoring switch focus.
-- Show result time followed by date; display individual running lane times and avoid assuming a timing mode before synchronization.
-- Add an optional dashboard field for a local team or attempt label, captured at start and preserved in completed results and CSV. Disabled by default; up to 80 characters.
-
-- Support LV 4.70 one-, two-, three- and four-lane relay measurements and two simultaneous attacks from the verified 2026-12-29 captures.
-- Add mode-aware dashboard and virtual displays, independent attack-side tracking, and one complete history record per start.
-- Migrate older history archives to schema 3 and export individual lanes with mode and rank; relay LP/PP cells remain blank.
-- Add exact capture regression cases, split-frame coverage and interrupted/invalid measurement checks. Physical UI acceptance is still pending.
+## Unreleased
 
 ## 0.2.0-alpha.4 — Update channels and single-file Windows installer
 
@@ -73,4 +64,3 @@
 - Windows x64 and Linux x64 portable self-contained archives built after regression checks.
 
 This release contains no serial I/O and cannot measure real competitions. Actual hardware, Debian and mixed-DPI verification, installation packages, persistence, additional lane-mode mappings, and integrations remain future work.
-
