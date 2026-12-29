@@ -189,7 +189,7 @@ internal sealed partial class MainWindow
             var kind = new ComboBox { ItemsSource = new[] { "Soutěž", "Trénink" }, SelectedIndex = 0 };
             content.Children.Add(kind);
             content.Children.Add(Text("Název", palette.Text, 14, true));
-            var name = new TextBox { Watermark = "Např. Trénink 28. 12.", MaxLength = 100 };
+            var name = new TextBox { PlaceholderText = "Např. Trénink 28. 12.", MaxLength = 100 };
             content.Children.Add(name);
             var validation = Text("", palette.Error);
             content.Children.Add(validation);
