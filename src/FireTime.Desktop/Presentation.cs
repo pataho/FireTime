@@ -124,13 +124,9 @@ internal static class Presentation
         CornerRadius = new CornerRadius(14), Padding = new Thickness(padding), Child = content
     };
 
-    public static Button Button(string label, Action click, bool primary = false)
-    {
-        var button = new Button { Content = label, Padding = new Thickness(14, 9), MinHeight = 38 };
-        if (primary) button.Classes.Add("accent");
-        button.Click += (_, _) => click();
-        return button;
-    }
+    public static Button Button(string label, Action click, bool primary = false, UiIcon icon = UiIcon.None,
+        ActionStyle? style = null, bool? lightTheme = null) =>
+        ControlDesign.CreateButton(label, click, style ?? (primary ? ActionStyle.Primary : ActionStyle.Secondary), icon, lightTheme);
 
     public static StackPanel Stack(double spacing = 12) => new() { Spacing = spacing };
     public static WrapPanel Wrap() => new() { Orientation = Orientation.Horizontal };
