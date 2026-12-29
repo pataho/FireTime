@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Make the original project URL clickable in About and simplify the displayed license label (license terms unchanged).
-- Organize installed Windows binaries under `app/` and legal documents under `licenses/`, with an application-root launch shortcut and a scoped migration from the alpha.3 flat layout.
+- Publish the Windows installer with the official self-contained .NET single-file deployment: actual `FireTime.exe` at the installation root, separate `licenses/` directory, and scoped migrations from older layouts. Portable ZIP and Linux packages retain their layouts.
 
 - Add a manual update availability check in Settings > About, including prerelease-aware semantic version comparison and a link to the published release. No automatic checks or installation.
 

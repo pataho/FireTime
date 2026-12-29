@@ -32,7 +32,7 @@ RestartApplications=no
 OutputDir={#OutputDir}
 OutputBaseFilename=FireTime-{#AppVersion}-win-x64-setup
 SetupIconFile=..\..\src\FireTime.Desktop\Assets\firetime.ico
-UninstallDisplayIcon={app}\app\FireTime.exe
+UninstallDisplayIcon={app}\FireTime.exe
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -45,7 +45,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}\app"; Excludes: "\LICENSE,\NOTICE,\ADDITIONAL_TERMS.md,\TRADEMARKS.md,\THIRD_PARTY_NOTICES.md,\third-party\*"; Flags: ignoreversion recursesubdirs
+Source: "{#PublishDir}\FireTime.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#PublishDir}\LICENSE"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "{#PublishDir}\NOTICE"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "{#PublishDir}\ADDITIONAL_TERMS.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
@@ -55,14 +55,14 @@ Source: "{#PublishDir}\third-party\*"; DestDir: "{app}\licenses\third-party"; Fl
 
 [InstallDelete]
 #include "legacy-flat-files.iss"
+#include "legacy-alpha4-app-files.iss"
 
 [Icons]
-Name: "{app}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"
-Name: "{autoprograms}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"
-Name: "{autodesktop}\FireTime"; Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"; Tasks: desktopicon
+Name: "{autoprograms}\FireTime"; Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"
+Name: "{autodesktop}\FireTime"; Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\app\FireTime.exe"; WorkingDir: "{app}\app"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\FireTime.exe"; WorkingDir: "{app}"; Description: "{cm:LaunchProgram,FireTime}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; Only known app-created files. Never recursively delete a user's folders.
@@ -74,6 +74,8 @@ Type: dirifempty; Name: "{localappdata}\FireTime"
 var
   LegacyPath: String;
   LegacyLayout: Boolean;
+  LegacyAppPath: String;
+  LegacyAppLayout: Boolean;
 
 function IsLegacyLayout: Boolean;
 var
@@ -88,4 +90,18 @@ begin
       FileExists(Candidate + '\FireTime.deps.json');
   end;
   Result := LegacyLayout;
+end;
+
+function IsLegacyAppLayout: Boolean;
+var
+  Candidate: String;
+begin
+  Candidate := ExpandConstant('{app}');
+  if LegacyAppPath <> Candidate then
+  begin
+    LegacyAppPath := Candidate;
+    LegacyAppLayout := FileExists(Candidate + '\app\FireTime.exe') and
+      FileExists(Candidate + '\app\FireTime.deps.json');
+  end;
+  Result := LegacyAppLayout;
 end;

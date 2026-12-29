@@ -63,11 +63,11 @@ def package_folder(package_folders, name, version):
     raise ValueError(f"Restored package not found: {name}/{version}")
 
 
-def collect(publish, assets):
+def collect(publish, assets, deps_file=None):
     third = publish / "third-party"
     if not (publish / "THIRD_PARTY_NOTICES.md").is_file() or not third.is_dir():
         raise ValueError("Publish output is missing the upstream third-party notice files")
-    deps = json.loads((publish / "FireTime.deps.json").read_text(encoding="utf-8-sig"))
+    deps = json.loads((deps_file or publish / "FireTime.deps.json").read_text(encoding="utf-8-sig"))
     resolved = json.loads(assets.read_text(encoding="utf-8-sig"))
     folders = [Path(p) for p in resolved.get("packageFolders", {})]
     if os.environ.get("NUGET_PACKAGES"):
@@ -152,5 +152,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--publish-dir", required=True, type=Path)
     parser.add_argument("--assets-file", default=Path("src/FireTime.Desktop/obj/project.assets.json"), type=Path)
+    parser.add_argument("--deps-file", type=Path, help="Exact SDK bundle dependency manifest, captured before bundling")
     args = parser.parse_args()
-    collect(args.publish_dir.resolve(), args.assets_file.resolve())
+    collect(args.publish_dir.resolve(), args.assets_file.resolve(), args.deps_file.resolve() if args.deps_file else None)

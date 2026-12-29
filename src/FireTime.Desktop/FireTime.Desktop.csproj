@@ -15,12 +15,12 @@
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../ADDITIONAL_TERMS.md" Link="ADDITIONAL_TERMS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../TRADEMARKS.md" Link="TRADEMARKS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="../../third-party/**/*" Link="third-party/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../ADDITIONAL_TERMS.md" Link="ADDITIONAL_TERMS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../TRADEMARKS.md" Link="TRADEMARKS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../THIRD_PARTY_NOTICES.md" Link="THIRD_PARTY_NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../../third-party/**/*" Link="third-party/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets/firetime.png" />
@@ -33,4 +33,18 @@
     <ProjectReference Include="../FireTime.Core/FireTime.Core.csproj" />
     <ProjectReference Include="../FireTime.Devices/FireTime.Devices.csproj" />
   </ItemGroup>
+  <!-- Capture the exact dependency manifest selected by the SDK for the installer bundle.
+       The audit directory stays outside the distributable publish directory. -->
+  <Target Name="CaptureInstallerBundleManifest" BeforeTargets="GenerateSingleFileBundle"
+          DependsOnTargets="PrepareForBundle"
+          Condition="'$(PublishSingleFile)' == 'true' and '$(FireTimeBundleAuditDir)' != ''">
+    <ItemGroup>
+      <InstallerBundleDeps Include="@(FilesToBundle)" Condition="'%(FilesToBundle.RelativePath)' == 'FireTime.deps.json'" />
+    </ItemGroup>
+    <Error Condition="'@(InstallerBundleDeps->Count())' != '1'" Text="Expected one bundled FireTime.deps.json." />
+    <MakeDir Directories="$(FireTimeBundleAuditDir)" />
+    <Copy SourceFiles="@(InstallerBundleDeps)" DestinationFiles="$(FireTimeBundleAuditDir)/FireTime.deps.json" />
+    <WriteLinesToFile File="$(FireTimeBundleAuditDir)/bundle-files.txt"
+                      Lines="@(FilesToBundle->'%(RelativePath)')" Overwrite="true" />
+  </Target>
 </Project>

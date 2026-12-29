@@ -73,6 +73,41 @@ jobs:
         run: |
           version=$(dotnet msbuild src/FireTime.Desktop/FireTime.Desktop.csproj -getProperty:Version)
           echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Publish Windows installer single-file bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $audit = Join-Path $PWD 'artifacts/bundle-audit'
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:IncludeSymbolsInSingleFile=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
+          $publish = 'artifacts/FireTime-singlefile'
+          $legal = @('LICENSE','NOTICE','ADDITIONAL_TERMS.md','TRADEMARKS.md','THIRD_PARTY_NOTICES.md','third-party')
+          $expected = @('FireTime.exe') + $legal
+          $actual = @(Get-ChildItem $publish -Force)
+          if (Compare-Object ($expected | Sort-Object) ($actual.Name | Sort-Object)) {
+            throw "Unexpected single-file publish layout: $($actual.Name -join ', ')"
+          }
+          $manifest = Join-Path $audit 'FireTime.deps.json'
+          $bundleFiles = Get-Content (Join-Path $audit 'bundle-files.txt')
+          foreach ($required in @('FireTime.dll','FireTime.deps.json','FireTime.runtimeconfig.json','libSkiaSharp.dll','libHarfBuzzSharp.dll','coreclr.dll')) {
+            if ($required -notin $bundleFiles) { throw "Missing bundle input: $required" }
+          }
+          python packaging/collect-third-party-notices.py --publish-dir $publish --deps-file $manifest
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file dependency audit failed' }
+          foreach ($file in ($legal | Where-Object { $_ -ne 'third-party' })) {
+            if ((Get-FileHash $file).Hash -ne (Get-FileHash (Join-Path $publish $file)).Hash) { throw "License mismatch: $file" }
+          }
+          # Verify all generated inventory and third-party legal bytes against the standard publish.
+          $reference = (Resolve-Path artifacts/FireTime/third-party).Path
+          $referenceFiles = @(Get-ChildItem $reference -Recurse -File)
+          if ($referenceFiles.Count -ne @(Get-ChildItem "$publish/third-party" -Recurse -File).Count) { throw 'Third-party license file count differs' }
+          foreach ($file in $referenceFiles) {
+            $relative = [IO.Path]::GetRelativePath($reference, $file.FullName)
+            $target = Join-Path "$publish/third-party" $relative
+            if (!(Test-Path $target -PathType Leaf) -or (Get-FileHash $target).Hash -ne (Get-FileHash $file.FullName).Hash) {
+              throw "Single-file third-party notice mismatch: $relative"
+            }
+          }
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -85,7 +120,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
           }
           if (!(Test-Path $iscc)) { throw "Inno Setup compiler not found" }
-          $publish = (Resolve-Path artifacts/FireTime).Path
+          $publish = (Resolve-Path artifacts/FireTime-singlefile).Path
           $compilerLicense = Join-Path (Split-Path $iscc) 'license.txt'
           if (Test-Path $compilerLicense -PathType Leaf) {
             $licenseDir = Join-Path $publish 'third-party/innosetup-compiler'
