@@ -124,7 +124,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 | Resource | Description |
 | --- | --- |
 | [Architecture](docs/architecture.md) | Design and development decisions |
-| [LV 4.70 protocol notes](docs/protocol/lcd466-4.md) | Observed messages and known protocol limitations |
+| [LV 4.70 protocol notes](docs/protocol/lv-4.70.md) | Observed messages and known protocol limitations |
 | [Desktop validation](docs/desktop-validation.md) | Build and manual hardware acceptance checklist |
 | [Roadmap](docs/roadmap.md) | Development priorities |
 | [Changelog](CHANGELOG.md) | Version history |

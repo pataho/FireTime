@@ -18,6 +18,11 @@
 - Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4; issue #10).
 - Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3. Alpha.4 uses an official self-contained .NET single-file Windows installer with separate legal documents; owner-confirmed Windows installation and timer communication.
 
+### Alpha.5 development
+
+- Verify the two-attack mode and independent relay lanes 1–4 using raw hardware captures before decoding or presenting official results ([#5](https://github.com/pataho/FireTime/issues/5)). Follow the [capture plan](protocol/lv-4.70-capture-plan.md).
+- Prepare version-specific decoder profiles so changing the selected device changes the actual decoding strategy ([#28](https://github.com/pataho/FireTime/issues/28)). LV 4.70 is the only supported profile; LV 4.57 is not yet verified.
+
 ### Remaining acceptance of existing features
 - Physical monitor placement, scaling and mixed-DPI displays (issue #2).
 - Remaining interactive installation/removal acceptance, including real Debian/Ubuntu desktops (issue #3).

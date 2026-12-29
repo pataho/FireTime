@@ -9,7 +9,7 @@ using FireTime.Protocol;
 namespace FireTime.Devices;
 
 /// <summary>Read-only serial worker. No writes or protocol probes. Owns the port on a background thread.</summary>
-public static class Lv470SerialListener
+public static class SerialTimingListener
 {
     public static string[] ListPorts() => SerialPort.GetPortNames()
         .Distinct(PortNameComparer).OrderBy(p => p, PortNameComparer).ToArray();
@@ -17,12 +17,14 @@ public static class Lv470SerialListener
     private static StringComparer PortNameComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
-    public static Task ListenAsync(string portName, Action opened, Action<IReadOnlyList<Lv470Frame>> received,
+    public static Task ListenAsync(TimingDeviceProfile profile, string portName, Action opened, Action<IReadOnlyList<TimingMessage>> received,
         Action<Exception> failed, CancellationToken cancellationToken) => Task.Run(() =>
     {
         try
         {
-            using var port = new SerialPort(portName, 9600, Parity.None, 8, StopBits.One)
+            using var port = new SerialPort(portName, profile.Serial.BaudRate,
+                Enum.Parse<Parity>(profile.Serial.Parity.ToString()), profile.Serial.DataBits,
+                Enum.Parse<StopBits>(profile.Serial.StopBits.ToString()))
             {
                 Handshake = Handshake.None, DtrEnable = false, RtsEnable = false, ReadTimeout = 100
             };
@@ -30,7 +32,7 @@ public static class Lv470SerialListener
             port.Open();
             cancellationToken.ThrowIfCancellationRequested();
             opened();
-            var parser = new Lv470StreamDecoder();
+            var parser = profile.CreateDecoder();
             var buffer = new byte[256];
             long lastRead = Stopwatch.GetTimestamp();
             bool gapFlushed = true;
@@ -54,7 +56,7 @@ public static class Lv470SerialListener
 
             void FlushIfQuiet()
             {
-                if (!gapFlushed && Stopwatch.GetElapsedTime(lastRead) >= TimeSpan.FromMilliseconds(300))
+                if (!gapFlushed && Stopwatch.GetElapsedTime(lastRead) >= TimeSpan.FromMilliseconds(profile.Serial.GapMilliseconds))
                 {
                     var frames = parser.FlushGap();
                     if (frames.Count > 0) received(frames);
