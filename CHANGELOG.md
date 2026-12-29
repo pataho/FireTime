@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.5 — Multi-mode timing and results
 
+- Preserve settings scroll position when changing application preferences and restoring switch focus.
+- Show result time followed by date; display individual running lane times and avoid assuming a timing mode before synchronization.
 - Add an optional dashboard field for a local team or attempt label, captured at start and preserved in completed results and CSV. Disabled by default; up to 80 characters.
 
 - Support LV 4.70 one-, two-, three- and four-lane relay measurements and two simultaneous attacks from the verified 2026-12-29 captures.
