@@ -487,7 +487,8 @@ try
     Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
 }
 finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
-Console.WriteLine("All FireTime session, serial framing and preference checks passed.");
+await UpdateChecks.RunAsync();
+Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 
 sealed class ManualClock : TimeProvider
 {
