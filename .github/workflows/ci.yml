@@ -78,9 +78,15 @@ jobs:
         shell: pwsh
         run: |
           $audit = Join-Path $PWD 'artifacts/bundle-audit'
-          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:IncludeSymbolsInSingleFile=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
           if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
           $publish = 'artifacts/FireTime-singlefile'
+          # Third-party native PDBs are debug symbols, not required runtime files.
+          # FireTime's own managed symbols are embedded by DebugType=embedded.
+          foreach ($symbol in @('libSkiaSharp.pdb','libHarfBuzzSharp.pdb')) {
+            $path = Join-Path $publish $symbol
+            if (Test-Path $path -PathType Leaf) { Remove-Item -LiteralPath $path }
+          }
           $legal = @('LICENSE','NOTICE','ADDITIONAL_TERMS.md','TRADEMARKS.md','THIRD_PARTY_NOTICES.md','third-party')
           $expected = @('FireTime.exe') + $legal
           $actual = @(Get-ChildItem $publish -Force)
