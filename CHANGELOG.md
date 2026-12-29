@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Modernize desktop navigation with outline icons and an active-page marker, unify button styles and action icons, use switches for local preferences, and distinguish destructive confirmations. No timing, protocol or storage changes.
+
 - CI maintenance: upgrade official GitHub Actions to Node.js 24 using major tags; no application version change.
 
 ## 0.2.0-alpha.2 — Display label style

@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Styling;
@@ -49,9 +50,12 @@ internal sealed partial class MainWindow : Window
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
     private Border? historyWarning, stateCard;
     private bool copyRefreshPending, diagnosticCopyHeld;
+    private Panel? resultRefreshActions;
     private SelectableTextBlock? diagnosticLog;
     private object? renderedSessionState;
     private Border? leftCard, rightCard;
+    private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
+    private Button? selectedDisplayKindButton;
 
     public MainWindow()
     {
@@ -105,33 +109,58 @@ internal sealed partial class MainWindow : Window
         _ = RefreshPortsAsync();
     }
 
-    private void BuildShell()
+    private void BuildShell(string? focusNavigation = null)
     {
         Background = palette.Background;
         var root = new Grid();
         if (compact)
             root.RowDefinitions = new RowDefinitions("Auto,*");
         else
-            root.ColumnDefinitions = new ColumnDefinitions("224,*");
-        var navigation = Stack(16);
+            root.ColumnDefinitions = new ColumnDefinitions("236,*");
+        var navigation = Stack(compact ? 8 : 16);
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         brand.Children.Add(new Image { Source = Branding.Logo, Width = 36, Height = 36 });
         var wordmark = Text("FireTime", palette.Text, 27, true);
+        wordmark.VerticalAlignment = VerticalAlignment.Center;
         wordmark.FontStyle = Avalonia.Media.FontStyle.Italic;
         wordmark.FontWeight = Avalonia.Media.FontWeight.Bold;
         brand.Children.Add(wordmark);
         navigation.Children.Add(brand);
         navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
+        if (!compact) navigation.Children.Add(new Border { Height = 1, Background = palette.Border });
         Panel items = compact ? Wrap() : Stack(6);
-        foreach (string name in new[] { "Přehled", "Výsledky", "Displeje", "Nastavení", "Diagnostika" })
+        Button? focusTarget = null;
+        foreach (var (name, icon) in new[]
+        {
+            ("Přehled", UiIcon.Dashboard), ("Výsledky", UiIcon.Trophy),
+            ("Displeje", UiIcon.Monitor), ("Nastavení", UiIcon.Settings), ("Diagnostika", UiIcon.Terminal)
+        })
         {
             if (name == "Diagnostika" && !debug) continue;
-            var button = Button(name, () => { page = name; BuildShell(); }, page == name);
-            if (compact) AddWrapped((WrapPanel)items, button);
-            else { button.HorizontalAlignment = HorizontalAlignment.Stretch; items.Children.Add(button); }
+            var button = ControlDesign.CreateButton(name, () =>
+            {
+                if (page == name) return;
+                page = name;
+                BuildShell(name);
+            }, page == name ? ActionStyle.SelectedNavigation : ActionStyle.Navigation, icon, light);
+            if (name == focusNavigation) focusTarget = button;
+            if (compact)
+            {
+                button.Margin = new Thickness(0, 0, 5, 5);
+                items.Children.Add(button);
+            }
+            else
+            {
+                button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                items.Children.Add(button);
+            }
         }
         navigation.Children.Add(items);
-        var nav = new Border { Background = palette.Surface, Padding = new Thickness(18), Child = navigation };
+        var nav = new Border
+        {
+            Background = palette.Surface, Padding = new Thickness(compact ? 12 : 18), Child = navigation,
+            BorderBrush = palette.Border, BorderThickness = compact ? new Thickness(0, 0, 0, 1) : new Thickness(0, 0, 1, 0)
+        };
         root.Children.Add(nav);
         body = new ScrollViewer
         {
@@ -144,6 +173,8 @@ internal sealed partial class MainWindow : Window
         root.Children.Add(body);
         Content = root;
         Refresh();
+        if (focusTarget is { } target)
+            Dispatcher.UIThread.Post(() => { if (Content == root) target.Focus(); }, DispatcherPriority.Loaded);
     }
 
     // Session events can arrive much faster than the user can drag across text.
@@ -220,6 +251,8 @@ internal sealed partial class MainWindow : Window
         if (page is "Výsledky" or "Diagnostika" && HoldingCopyView())
         {
             copyRefreshPending = true;
+            if (page == "Výsledky" && resultRefreshActions is not null)
+                resultRefreshActions.IsVisible = true;
             if (copyRefreshNotice is not null)
                 SetDisplayText(copyRefreshNotice, page == "Diagnostika" && diagnosticCopyHeld
                     ? "Výpis pozastaven – Ctrl+C / Obnovit." : "Nové záznamy čekají na obnovení.");
@@ -228,38 +261,31 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
-    private void AddCopyHint(StackPanel stack)
+    private void AddDiagnosticCopyHint(StackPanel stack)
     {
         copyRefreshNotice = Text("Označ text myší a použij Ctrl+C.", palette.Muted);
-        if (page == "Diagnostika")
-        {
-            // Keep the hint and button on a fixed-height row so a status change
-            // during selection cannot move the visible log.
-            copyRefreshNotice.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
-            copyRefreshNotice.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
-            copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
-            var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            actions.Children.Add(copyRefreshNotice);
-            var refresh = Button("Obnovit", Refresh);
-            Grid.SetColumn(refresh, 1);
-            actions.Children.Add(refresh);
-            stack.Children.Add(actions);
-        }
-        else
-        {
-            var actions = Wrap();
-            AddWrapped(actions, copyRefreshNotice);
-            AddWrapped(actions, Button("Obnovit", Refresh));
-            stack.Children.Add(actions);
-        }
+        // Keep the hint and button on a fixed-height row so a status change
+        // during selection cannot move the visible log.
+        copyRefreshNotice.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+        copyRefreshNotice.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        copyRefreshNotice.VerticalAlignment = VerticalAlignment.Center;
+        var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        actions.Children.Add(copyRefreshNotice);
+        var refresh = Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet);
+        Grid.SetColumn(refresh, 1);
+        actions.Children.Add(refresh);
+        stack.Children.Add(actions);
     }
 
     private void Refresh()
     {
+        preferenceToggles.Clear();
+        selectedDisplayKindButton = null;
         copyRefreshPending = false;
         diagnosticCopyHeld = false;
         diagnosticLog = null;
         copyRefreshNotice = null;
+        resultRefreshActions = null;
         lastReceivedLabel = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
@@ -336,11 +362,11 @@ internal sealed partial class MainWindow : Window
                 if (preferences.PreferredPort is { } preferred && !ListenerActive &&
                     session.Connection is DeviceConnection.Disconnected or DeviceConnection.Faulted)
                 {
-                    var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true);
+                    var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true, UiIcon.Plug);
                     quickConnect.IsEnabled = !listingPorts;
                     AddWrapped(connectionActions, quickConnect);
                 }
-                AddWrapped(connectionActions, Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }));
+                AddWrapped(connectionActions, Button("Nastavení připojení", () => { page = "Nastavení"; BuildShell(); }, icon: UiIcon.Settings));
                 state.Children.Add(connectionActions);
                 if (portListError is not null) state.Children.Add(CopyText(portListError, palette.Error));
                 if (session.ConnectionError is not null) state.Children.Add(CopyText(session.ConnectionError, palette.Error));
@@ -375,10 +401,10 @@ internal sealed partial class MainWindow : Window
         actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
         actions.Children.Add(Text("Příprava se odpočítává; simulovaný start přijde již po 5 s. Časy terčů se přehrají v reálném čase.", palette.Muted));
         var buttons = Wrap();
-        var play = Button("Spustit simulaci", StartDemo, true);
+        var play = Button("Spustit simulaci", StartDemo, true, UiIcon.Play);
         play.IsEnabled = !replayActive;
         AddWrapped(buttons, play);
-        AddWrapped(buttons, Button("Reset simulace", ResetDemo));
+        AddWrapped(buttons, Button("Reset simulace", ResetDemo, icon: UiIcon.Refresh));
         actions.Children.Add(buttons);
         stack.Children.Add(Card(palette, actions));
         }
@@ -395,8 +421,8 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation)
         {
             var tests = Wrap();
-            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF])));
-            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0])));
+            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF]), icon: UiIcon.Warning));
+            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0]), icon: UiIcon.Check));
             targets.Children.Add(tests);
         }
         stack.Children.Add(Card(palette, targets));
@@ -522,7 +548,7 @@ internal sealed partial class MainWindow : Window
     {
         stack.Children.Add(Text(session.IsSimulation ? "Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá." : "Dokončené pokusy z časomíry se automaticky ukládají do historie.", palette.Muted));
         if (!session.IsSimulation && UnsavedResults)
-            stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true));
+            stack.Children.Add(Button("Zkusit znovu uložit výsledky", () => { PersistHistory(); Refresh(); }, true, UiIcon.Refresh));
         ResultSession? viewingArchive = null;
         if (!session.IsSimulation)
         {
@@ -554,25 +580,25 @@ internal sealed partial class MainWindow : Window
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
             SessionExports.ResultsCsv(shownAttempts, session.IsSimulation), "csv",
             $"FireTime-vysledky-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
-            "Výsledky CSV", "Výsledky"), true);
+            "Výsledky CSV", "Výsledky"), icon: UiIcon.Download);
         export.IsEnabled = shownAttempts.Count > 0 && !exporting;
         var actions = Wrap();
         AddWrapped(actions, export);
         if (viewingArchive is { } archived)
         {
-            var delete = Button("Smazat archivovanou soutěž / trénink", () => _ = DeleteArchivedSessionAsync(archived.Id));
+            var delete = Button("Smazat archivovanou soutěž / trénink", () => _ = DeleteArchivedSessionAsync(archived.Id), icon: UiIcon.Trash, style: ActionStyle.Danger);
             delete.IsEnabled = session.CanManageHistory;
             AddWrapped(actions, delete);
         }
         else
         {
-            var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync());
+            var clear = Button("Vymazat aktuální historii", () => _ = ClearHistoryAsync(), icon: UiIcon.Trash, style: ActionStyle.Danger);
             clear.IsEnabled = session.History.Count > 0 && session.CanManageHistory;
             AddWrapped(actions, clear);
         }
         if (!session.IsSimulation)
         {
-            var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true);
+            var start = Button("Nová soutěž / trénink", () => _ = NewSessionAsync(), true, UiIcon.Plus);
             start.IsEnabled = session.CanManageHistory;
             AddWrapped(actions, start);
         }
@@ -581,7 +607,6 @@ internal sealed partial class MainWindow : Window
             stack.Children.Add(Text("Historii lze měnit až po skončení pokusu nebo resetu časomíry.", palette.Muted));
         HistoryActionStatus(stack);
         ExportStatus(stack, "Výsledky");
-        AddCopyHint(stack);
         if (shownAttempts.Count == 0)
             stack.Children.Add(Card(palette, Text("Zatím žádný dokončený pokus.", palette.Muted, 16)));
         foreach (var attempt in shownAttempts.Reverse())
@@ -600,6 +625,17 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(Card(palette, result));
         }
+
+        // Do not insert controls above selected results. Only expose manual
+        // refresh after a queued update, below the unchanged result cards.
+        var refreshActions = Wrap();
+        refreshActions.IsVisible = false;
+        var pending = Text("Výpis čeká na obnovení.", palette.Muted);
+        pending.VerticalAlignment = VerticalAlignment.Center;
+        AddWrapped(refreshActions, pending);
+        AddWrapped(refreshActions, Button("Obnovit", Refresh, icon: UiIcon.Refresh, style: ActionStyle.Quiet));
+        resultRefreshActions = refreshActions;
+        stack.Children.Add(refreshActions);
     }
 
     private void Displays(StackPanel stack)
@@ -617,9 +653,9 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true));
-        AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left)));
-        AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right)));
+        AddWrapped(buttons, Button("Oba proudy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
+        AddWrapped(buttons, Button("Levý proud", () => OpenDisplay(DisplayKind.Left), icon: UiIcon.Monitor));
+        AddWrapped(buttons, Button("Pravý proud", () => OpenDisplay(DisplayKind.Right), icon: UiIcon.Monitor));
         options.Children.Add(buttons);
         stack.Children.Add(Card(palette, options));
         DisplayConfiguration(stack);
@@ -627,8 +663,8 @@ internal sealed partial class MainWindow : Window
         {
             var open = Wrap();
             AddWrapped(open, Text(display.Title ?? "Displej", palette.Text, 16, true));
-            AddWrapped(open, Button("Zobrazit", () => display.Activate()));
-            AddWrapped(open, Button("Zavřít", () => display.Close()));
+            AddWrapped(open, Button("Zobrazit", () => display.Activate(), icon: UiIcon.Monitor));
+            AddWrapped(open, Button("Zavřít", () => display.Close(), icon: UiIcon.Close));
             stack.Children.Add(Card(palette, open));
         }
     }
@@ -640,28 +676,80 @@ internal sealed partial class MainWindow : Window
     {
         var config = Stack(10);
         config.Children.Add(Text("Nastavení virtuálních displejů", palette.Text, 19, true));
-        var kinds = new[] { "Oba proudy", "Levý proud", "Pravý proud" };
-        var choice = new ComboBox { ItemsSource = kinds, SelectedIndex = (int)editedDisplayKind };
-        choice.SelectionChanged += (_, _) =>
+        var kinds = new[]
         {
-            if (choice.SelectedIndex < 0) return;
-            editedDisplayKind = (DisplayKind)choice.SelectedIndex;
-            Refresh();
+            (Kind: DisplayKind.Both, Label: "Oba proudy"),
+            (Kind: DisplayKind.Left, Label: "Levý proud"),
+            (Kind: DisplayKind.Right, Label: "Pravý proud")
         };
-        config.Children.Add(choice);
-        var kind = editedDisplayKind;
+
+        // A full-width segmented header, not another form field.
+        var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
+        void SelectKind(int index)
+        {
+            if (kinds[index].Kind == editedDisplayKind) return;
+            editedDisplayKind = kinds[index].Kind;
+            Refresh();
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!closing && page == "Displeje") selectedDisplayKindButton?.Focus();
+            }, DispatcherPriority.Loaded);
+        }
+
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            int index = i;
+            var entry = kinds[index];
+            bool selected = entry.Kind == editedDisplayKind;
+            var segment = ControlDesign.CreateButton(entry.Label, () => SelectKind(index),
+                selected ? ActionStyle.SelectedSegment : ActionStyle.Segment, lightTheme: light);
+            segment.HorizontalAlignment = HorizontalAlignment.Stretch;
+            segment.KeyDown += (_, e) =>
+            {
+                int next = e.Key switch
+                {
+                    Avalonia.Input.Key.Left => (index + kinds.Length - 1) % kinds.Length,
+                    Avalonia.Input.Key.Right => (index + 1) % kinds.Length,
+                    Avalonia.Input.Key.Home => 0,
+                    Avalonia.Input.Key.End => kinds.Length - 1,
+                    _ => -1
+                };
+                if (next < 0) return;
+                e.Handled = true;
+                SelectKind(next);
+            };
+            if (selected) selectedDisplayKindButton = segment;
+            Grid.SetColumn(segment, index);
+            segments.Children.Add(segment);
+        }
+        var header = new Border
+        {
+            Child = segments, Padding = new Thickness(4), CornerRadius = new CornerRadius(10),
+            Background = palette.Background, BorderBrush = palette.Border, BorderThickness = new Thickness(1)
+        };
+        AutomationProperties.SetName(header, "Typ displeje pro nastavení");
+        config.Children.Add(header);
+        config.Children.Add(DisplaySettings(editedDisplayKind));
+        stack.Children.Add(Card(palette, config));
+    }
+
+    private Control DisplaySettings(DisplayKind kind)
+    {
+        var config = Stack(10);
+        config.Margin = new Thickness(0, 10, 0, 0);
         var current = DisplayOptions(kind);
         void Change(ScoreboardPreferences next)
         {
+            editedDisplayKind = kind;
             preferences.DisplayOptions[kind.ToString()] = next;
             SavePreferences();
             foreach (var display in displays.Where(d => d.Kind == kind)) display.ApplyOptions(next);
             Refresh();
         }
-        config.Children.Add(Button(current.ShowBrand ? "Skrýt značku FireTime" : "Zobrazit značku FireTime",
-            () => Change(current with { ShowBrand = !current.ShowBrand })));
-        config.Children.Add(Button(current.ShowLabels ? "Skrýt názvy proudů" : "Zobrazit názvy proudů",
-            () => Change(current with { ShowLabels = !current.ShowLabels })));
+        config.Children.Add(PreferenceToggle($"display-brand-{kind}", "Zobrazovat značku FireTime", current.ShowBrand,
+            value => Change(current with { ShowBrand = value })));
+        config.Children.Add(PreferenceToggle($"display-labels-{kind}", "Zobrazovat názvy proudů", current.ShowLabels,
+            value => Change(current with { ShowLabels = value })));
         config.Children.Add(Text("Styl označení proudů", palette.Text));
         var labelStyle = new ComboBox { ItemsSource = new[] { "Podle nastavení časomíry (L, P, C)", "Klasické označení FireTime" }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
         labelStyle.SelectionChanged += (_, _) =>
@@ -670,17 +758,17 @@ internal sealed partial class MainWindow : Window
                 Change(current with { FollowTimerLabels = labelStyle.SelectedIndex == 0 });
         };
         config.Children.Add(labelStyle);
-        config.Children.Add(Button(current.ShowPhase ? "Skrýt běžný stav pokusu" : "Zobrazit stav pokusu",
-            () => Change(current with { ShowPhase = !current.ShowPhase })));
-        config.Children.Add(Button(current.HideFullscreenControls ? "Zobrazit ovládání na celé obrazovce" : "Skrýt ovládání na celé obrazovce",
-            () => Change(current with { HideFullscreenControls = !current.HideFullscreenControls })));
+        config.Children.Add(PreferenceToggle($"display-phase-{kind}", "Zobrazovat běžný stav pokusu", current.ShowPhase,
+            value => Change(current with { ShowPhase = value })));
+        config.Children.Add(PreferenceToggle($"display-fullscreen-{kind}", "Skrýt ovládání na celé obrazovce", current.HideFullscreenControls,
+            value => Change(current with { HideFullscreenControls = value })));
         if (kind == DisplayKind.Both)
-            config.Children.Add(Button(current.SideBySide ? "Proudy pod sebou" : "Proudy vedle sebe",
-                () => Change(current with { SideBySide = !current.SideBySide })));
-        config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new())));
+            config.Children.Add(PreferenceToggle($"display-horizontal-{kind}", "Proudy vedle sebe", current.SideBySide,
+                value => Change(current with { SideBySide = value })));
+        config.Children.Add(Button("Obnovit výchozí nastavení", () => Change(new()), icon: UiIcon.Refresh, style: ActionStyle.Quiet));
         config.Children.Add(Text("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku.", palette.Muted));
         if (preferenceError is not null) config.Children.Add(Text("Nastavení se nepodařilo uložit.", palette.Warning));
-        stack.Children.Add(Card(palette, config));
+        return config;
     }
 
     private void OpenDisplay(DisplayKind kind)
@@ -712,6 +800,38 @@ internal sealed partial class MainWindow : Window
         Refresh();
     }
 
+    private Control PreferenceToggle(string key, string label, bool current, Action<bool> change)
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        var caption = Text(label, palette.Text);
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(caption);
+        var toggle = new ToggleSwitch
+        {
+            IsChecked = current, OnContent = "Ano", OffContent = "Ne",
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(toggle, label);
+        preferenceToggles[key] = toggle;
+        toggle.IsCheckedChanged += (_, _) =>
+        {
+            if (toggle.IsChecked is not bool value || value == current) return;
+            // A preference update rebuilds the settings controls. Restore keyboard
+            // focus to the replacement switch, not the scroll container.
+            bool restoreFocus = toggle.IsFocused;
+            change(value);
+            if (restoreFocus)
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!closing && preferenceToggles.TryGetValue(key, out var next))
+                        next.Focus();
+                }, DispatcherPriority.Loaded);
+        };
+        Grid.SetColumn(toggle, 1);
+        row.Children.Add(toggle);
+        return row;
+    }
+
     private void Settings(StackPanel stack)
     {
         var connection = Stack(12);
@@ -734,7 +854,7 @@ internal sealed partial class MainWindow : Window
             connection.Children.Add(Text("Sériový port", palette.Text, 14, true));
             connection.Children.Add(portChoice);
             var buttons = Wrap();
-            var connect = Button("Začít poslouchat", StartListening, true);
+            var connect = Button("Začít poslouchat", StartListening, true, UiIcon.Plug);
             connect.IsEnabled = !ListenerActive && selectedPort is not null;
             portChoice.SelectionChanged += (_, _) =>
             {
@@ -746,9 +866,9 @@ internal sealed partial class MainWindow : Window
                 }
                 connect.IsEnabled = !ListenerActive && selectedPort is not null;
             };
-            var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync());
+            var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync(), icon: UiIcon.Refresh);
             scan.IsEnabled = !ListenerActive && !listingPorts;
-            var stop = Button(stopping ? "Odpojuji…" : "Odpojit", () => _ = StopListeningAsync());
+            var stop = Button(stopping ? "Odpojuji…" : "Odpojit", () => _ = StopListeningAsync(), icon: UiIcon.Stop);
             stop.IsEnabled = ListenerActive && !stopping;
             AddWrapped(buttons, scan);
             AddWrapped(buttons, connect);
@@ -784,9 +904,9 @@ internal sealed partial class MainWindow : Window
 
         var appearance = Stack(12);
         appearance.Children.Add(Text("Aplikace", palette.Text, 19, true));
-        appearance.Children.Add(Button(light ? "Přepnout na tmavý režim" : "Přepnout na světlý režim", () =>
+        appearance.Children.Add(PreferenceToggle("app-light", "Světlý režim", light, value =>
         {
-            light = !light;
+            light = value;
             preferences = preferences with { LightTheme = light };
             SavePreferences();
             palette = new Palette(light);
@@ -794,9 +914,9 @@ internal sealed partial class MainWindow : Window
                 app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
             BuildShell();
         }));
-        appearance.Children.Add(Button(debug ? "Vypnout diagnostiku" : "Zapnout diagnostiku", () =>
+        appearance.Children.Add(PreferenceToggle("app-diagnostics", "Diagnostika", debug, value =>
         {
-            debug = !debug;
+            debug = value;
             preferences = preferences with { DiagnosticsEnabled = debug };
             SavePreferences();
             BuildShell();
@@ -929,14 +1049,14 @@ internal sealed partial class MainWindow : Window
         var export = Button("Exportovat diagnostiku", () => _ = SaveExportAsync(
             SessionExports.DiagnosticsText(session.Events, session.IsSimulation), "txt",
             $"FireTime-diagnostika-{(session.IsSimulation ? "simulace-" : "")}{DateTime.Now:yyyyMMdd-HHmmss}",
-            "Diagnostika TXT", "Diagnostika"), true);
+            "Diagnostika TXT", "Diagnostika"), icon: UiIcon.Download);
         export.IsEnabled = session.Events.Count > 0 && !exporting;
         stack.Children.Add(export);
         stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
         ExportStatus(stack, "Diagnostika");
         if (session.TargetTimeAnomaly is byte unexpectedTargetTime)
             stack.Children.Add(CopyText($"Nestandardní hodnota nastavení času na terči (0x{unexpectedTargetTime:X2}). Ostatní nastavení a měření zůstávají dostupné.", palette.Warning));
-        AddCopyHint(stack);
+        AddDiagnosticCopyHint(stack);
         // A single read-only text surface allows selecting even several messages.
         string log = string.Join("\n\n", session.Events.Reverse()
             .Select(entry => $"{entry.Timestamp:HH:mm:ss.fff}   {entry.Description}\n{entry.Hex}"));
