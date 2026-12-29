@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Update Avalonia to 12.2.2 and migrate the obsolete text box API.
+- Update System.IO.Ports to 11.0.1; retain .NET 10 and update the audited dependency licenses for both upgrades.
+
 ## 0.2.0-alpha.3 — Modern desktop and protocol clarification
 
 - Modernize desktop navigation with outline icons and an active-page marker, unify button styles and action icons, use switches for local preferences, and distinguish destructive confirmations.

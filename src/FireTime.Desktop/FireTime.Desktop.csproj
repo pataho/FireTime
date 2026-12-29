@@ -6,7 +6,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.2.0-alpha.3</Version>
+    <Version>0.2.0-alpha.4</Version>
     <AssemblyName>FireTime</AssemblyName>
     <Copyright>Copyright © 2026 Patrik Horák</Copyright>
     <RepositoryUrl>https://github.com/pataho/FireTime</RepositoryUrl>
