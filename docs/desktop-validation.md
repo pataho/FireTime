@@ -44,6 +44,13 @@ The owner approved the refreshed desktop appearance on Windows. The remaining ex
 ## Display label style acceptance (0.2.0-alpha.2)
 - Switch between timer-controlled L/P/C and classic LEVÝ PROUD / PRAVÝ PROUD on each display kind while open; verify immediate updates, independent settings, restart persistence and hidden labels. Existing settings without the new property must retain timer-controlled labels.
 
+## Alpha.4 owner acceptance — 2026-12-29
+
+- The owner confirmed installation and operation of the Windows single-file build with the actual root executable.
+- The owner confirmed communication with the physical timing device using this build.
+- The owner confirmed switching the Release/Pre-release update channel and persistence after a restart.
+- Hosted Windows and Linux CI passed on commit `8c04582767c940b31562a95b09eeeefbea4597e467b4cdd5cfc2e884312f8055` (run 52614425560). The confirmations above do not establish exhaustive GUI, mixed-DPI, network-error or external-display acceptance; the remaining checks below still apply.
+
 ## Recent owner feedback (2026-12-28–29)
 - Diagnostic selection scroll fix and A5 last-time recall confirmed working by the owner on Windows.
 - The owner approved the alpha.3 visual changes, including the full-width virtual-display settings selector. Libor Valeš confirmed the configuration order, A1/A2, A3/A4, AA reset and serial port parameters; FF/F2/F4 remain unexplained. Physical external display and post-fix acceptance are still pending.
