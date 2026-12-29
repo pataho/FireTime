@@ -3,8 +3,8 @@
 - Prefer incremental, reviewable changes. Use feature branches and PRs for substantial work; keep main stable. Do not force-push or rewrite history.
 - Product: FireTime, a desktop companion to fire sport timing devices, initially LV (casomiry.com), version 4.70 as reported by the owner. Czech UI initially; use English for code, identifiers, technical docs and commit messages.
 - Target C#/.NET 10 and Avalonia UI. Keep protocol/device, application state, UI, persistence and integrations separate. No UI dependency in protocol/domain code.
-- Record evidence before adding a device behavior. Distinguish observed, inferred and unknown protocol details. Identify the tested device and version; do not assume compatibility with other LV versions. Do not treat different lane modes as interchangeable or map results outside hardware-verified identifiers. See docs/protocol/lcd466-4.md.
-- Result highlighting: for a fire attack, compare the two captured times within that attack and highlight the greater time after both finish; equal times highlight both. Independent lanes highlight their own captured finish without comparing against other lanes. All six mode result formats were captured on LV 4.70; untested edge cases remain provisional.
+- Record evidence before adding a device behavior. Distinguish observed, inferred and unknown protocol details. Identify the tested device and version; do not assume compatibility with other LV versions. Do not treat different lane modes as interchangeable or map results outside the verified one-attack mode.
+- Result highlighting: for a fire attack, compare the two captured times within that attack and highlight the greater time after both finish; equal times highlight both. Independent lanes highlight their own captured finish without comparing against other lanes. Only the one-attack mapping is currently verified.
 - Hardware timestamps/results are authoritative. PC-derived elapsed/countdown values are not official results. Distinguish running times from captured results using phase labels and colors; per the owner, omit approximation symbols and estimate disclaimers in the timing UI. Never synthesize official results.
 - RX only by default; no arbitrary commands, probing or TX until explicitly approved and supported by documented/tested hardware behavior. Consider RTS/DTR behavior and disconnects.
 - Serial I/O off UI thread. Handle cancellation, partial reads, framing, stale state, unplugging and reconnect; do not silently invent synchronization.
@@ -17,4 +17,3 @@
 
 - FireTime's original material is licensed under GPL-3.0-only with the section 7 terms in ADDITIONAL_TERMS.md. Preserve SPDX notices and original project attribution; do not modify the license or additional terms without owner agreement.
 - Preserve third-party license/notice documents verbatim and separately from FireTime's own license. Review new NuGet dependency identities and versions in the resolved publish graph; regenerate the notice inventory before packaging or publishing.
-

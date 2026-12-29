@@ -215,7 +215,7 @@ sync.Receive(decoder.FlushGap());
 sync.Receive(decoder.Feed(startup));
 sync.Receive(decoder.Feed([0x5A, 0x54, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAB, 0xBA, 1, 0xAA, 0xAB, 0x55, 0xD0]));
 sync.Receive(decoder.FlushGap());
-Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.DataError && sync.Targets is null, "Invalid multi-lane result payload cannot synthesize reset/start/target events");
+Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.Running && sync.Targets is null, "Unknown multi-lane result payload cannot synthesize reset/start/target events");
 sync.Receive(decoder.Feed([0xAA]));
 Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
 sync.Disconnect("test fault");
@@ -319,10 +319,10 @@ try
     var store = new AppPreferenceStore(prefPath);
     var initial = store.Load(out var loadError);
     Check(loadError is null && initial.PreferredPort is null && !initial.LightTheme &&
-        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && !initial.ShowAttemptLabel && initial.PreferredUpdateChannel is null, "Default preferences");
+        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && initial.PreferredUpdateChannel is null, "Default preferences");
     var configured = initial with
     {
-        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, ShowAttemptLabel = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
+        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
         MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
         DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
         DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
@@ -330,13 +330,13 @@ try
     Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
     var restored = new AppPreferenceStore(prefPath).Load(out loadError);
     Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
-        restored.DiagnosticsEnabled && restored.ShowAttemptLabel && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
+        restored.DiagnosticsEnabled && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
         restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
         restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
     Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false, PreferredUpdateChannel = UpdateChannel.Release }, out _), "Replace settings atomically");
     Check(new AppPreferenceStore(prefPath).Load(out _) is { PreferredPort: "/dev/ttyUSB0", PreferredUpdateChannel: UpdateChannel.Release }, "Updated settings");
     File.WriteAllText(prefPath, "{\"SchemaVersion\":1,\"PreferredPort\":\"COM10\"}");
-    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null, ShowAttemptLabel: false } && loadError is null, "Legacy settings retain automatic channel default");
+    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null } && loadError is null, "Legacy settings retain automatic channel default");
     Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
     var sanitized = (configured with
     {
@@ -373,40 +373,9 @@ finally
 // CSV keeps authoritative millisecond precision and clearly marks simulation.
 var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
 var resultCsv = SessionExports.ResultsCsv([exported], false);
-Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
-Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;\r\n"), "CSV simulation source");
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
-// Labels belong to one physical start, not to the following attempt.
-var labeled = new DemoSession();
-labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
-labeled.Apply([0xAB]);
-Check(labeled.CurrentAttemptLabel == "SDH Nová Ves" && labeled.NextAttemptLabel == "", "Capture and consume draft at start");
-labeled.SetNextAttemptLabel("wrong team");
-labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
-labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
-Check(labeled.History[0].Label == "SDH Nová Ves", "Store label with completed attempt");
-labeled.Apply([0xAA]);
-labeled.Apply([0xA5]);
-Check(labeled.CurrentAttemptLabel == "SDH Nová Ves", "Recall preserves label");
-labeled.Apply([0xAA]);
-labeled.SetNextAttemptLabel("aborted");
-labeled.Apply([0xAB]);
-labeled.Apply([0xAA]);
-labeled.Apply([0xAB]);
-labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
-labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
-Check(labeled.History.Count == 2 && labeled.History[1].Label is null, "Reset discards aborted label");
-var labeledRelay = new TimingSession(false);
-var labeledParser = new Lv470StreamDecoder();
-labeledRelay.BeginConnection();
-labeledRelay.PortOpened();
-labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("5A22A1AEADA3A6A9")));
-labeledRelay.SetNextAttemptLabel("Štafeta A");
-labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("ABBA06001951BA07004308")));
-Check(labeledRelay.History.Count == 1 && labeledRelay.History[0].Label == "Štafeta A", "Multi-lane history preserves one label per start");
-Check(SessionExports.ResultsCsv(labeledRelay.History, false).Split("\r\n").Count(line => line.Contains("\"Štafeta A\"")) == 2, "CSV includes attempt label for each lane");
-var labeledExport = exported with { Label = "=1;\"team\"" };
-Check(SessionExports.ResultsCsv([labeledExport], false).Contains("\"'=1;\"\"team\"\"\""), "Quote and neutralize spreadsheet formulas in label");
 var diagnosticText = SessionExports.DiagnosticsText([
     new(DateTimeOffset.UnixEpoch, "Konfigurace LV 4.70", "5A3A"),
     new(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "")
@@ -414,77 +383,6 @@ var diagnosticText = SessionExports.DiagnosticsText([
 Check(diagnosticText.Contains("5A3A  Konfigurace LV 4.70") && diagnosticText.Contains("pouze příjem"), "Diagnostic export preserves HEX and source");
 Check(diagnosticText.Contains("Chyba sériového portu") && !diagnosticText.Contains("/private/test"), "Diagnostic export omits OS error details");
 Check(SessionExports.DiagnosticsText([], true).Contains("simulace"), "Diagnostic simulation source");
-// Real LV 4.70 captures from 2026-12-29. Each case must work at every read boundary.
-foreach (var (config, packets, expected) in new (string, string, LaneMeasurement[])[]
-{
-    ("5A21A1AEADA3A7A9", "BA06002744", [new(1, null, null, 2744)]),
-    ("5A21A1AEADA3A7A9", "BA06017433", [new(1, null, null, 17433)]),
-    ("5A22A1AEADA3A6A9", "BA06001951BA07004308", [new(1,null,null,1951),new(2,null,null,4308)]),
-    ("5A22A1AEADA3A6A9", "BA07003042BA06005163", [new(1,null,null,5163),new(2,null,null,3042)]),
-    ("5A23A1AEADA3A6A9", "BA06003781BA07005736BA08008222", [new(1,null,null,3781),new(2,null,null,5736),new(3,null,null,8222)]),
-    ("5A23A1AEADA3A6A9", "BA08002798BA07005322BA06006113", [new(1,null,null,6113),new(2,null,null,5322),new(3,null,null,2798)]),
-    ("5A24A1AEADA3A6A9", "BA06001901BA07004719BA08007709BA09011231", [new(1,null,null,1901),new(2,null,null,4719),new(3,null,null,7709),new(4,null,null,11231)]),
-    ("5A24A1AEADA3A6A9", "BA09001562BA08003432BA07008472BA06009467", [new(1,null,null,9467),new(2,null,null,8472),new(3,null,null,3432),new(4,null,null,1562)]),
-    ("5A2CA1AEADA3A6A9", "BA00001576BA02005001BA03008038BA05011265", [new(1,1576,5001,null),new(2,8038,11265,null)]),
-    ("5A2CA1AEADA3A6A9", "BA04002727BA05007899BA01011530BA02013029", [new(1,13029,11530,null),new(2,7899,2727,null)]),
-    ("5A2CA1AEADA3A6A9", "BA00001722BA04006750BA02009538BA05014597", [new(1,1722,9538,null),new(2,14597,6750,null)]),
-    ("5A2CA1AEADA3A6A9", "BA01002615BA03006101BA05007773BA02009715", [new(1,9715,2615,null),new(2,6101,7773,null)])
-})
-{
-    byte[] sequence = Convert.FromHexString(config + "AB" + packets);
-    for (int split = 0; split <= sequence.Length; split++)
-    {
-        var parser = new Lv470StreamDecoder();
-        var live = new TimingSession(false);
-        live.BeginConnection();
-        live.PortOpened();
-        live.Receive(parser.Feed(sequence.AsSpan(0, split)));
-        live.Receive(parser.Feed(sequence.AsSpan(split)));
-        Check(live.Phase == AttemptPhase.Complete && live.History.Count == 1 &&
-            live.LaneMeasurements.SequenceEqual(expected) &&
-            live.History[0].LaneResults!.SequenceEqual(expected) &&
-            live.UnknownCommunicationHex is null, "Observed multi-mode capture " + packets);
-        live.Receive(parser.Feed(Convert.FromHexString(packets[^10..])));
-        Check(live.History.Count == 1, "Duplicate last result cannot commit twice");
-        live.Receive(parser.Feed([0xAA, 0xA5]));
-        Check(live.Phase == AttemptPhase.Recall && live.LaneMeasurements.SequenceEqual(expected) &&
-            live.History.Count == 1, "Synthetic recall of complete multi-mode capture");
-        live.Receive(parser.Feed([0xAA]));
-        Check(live.LaneMeasurements.Count == 0, "Reset clears multi-mode display");
-    }
-    if (expected.Length > 1)
-    {
-        var parser = new Lv470StreamDecoder();
-        var live = new TimingSession(false);
-        live.BeginConnection();
-        live.PortOpened();
-        live.Receive(parser.Feed(sequence.AsSpan(0, sequence.Length - 5)));
-        Check(live.Phase == AttemptPhase.Running && live.History.Count == 0 &&
-            live.GetTimingSnapshot().ElapsedMilliseconds.HasValue, "Missing final lane keeps measurement running");
-        live.Receive(parser.Feed([0xAA, 0xA5]));
-        Check(live.History.Count == 0 && live.LaneMeasurements.Count == 0, "Incomplete multi-mode reset cannot create recall or history");
-    }
-}
-// Conflicting duplicate, missing first side, and invalid identifiers never complete a run.
-foreach (string bytes in new[] {
-    "5A22A1AEADA3A6A9ABBA06001951BA06004308",
-    "5A2CA1AEADA3A6A9ABBA02005001",
-    "5A21A1AEADA3A7A9ABBA07004308"
-})
-{
-    var parser = new Lv470StreamDecoder();
-    var live = new TimingSession(false);
-    live.BeginConnection();
-    live.PortOpened();
-    live.Receive(parser.Feed(Convert.FromHexString(bytes)));
-    Check(live.Phase == AttemptPhase.DataError && live.History.Count == 0, "Invalid multi-mode result rejected");
-}
-var multiArchiveAttempt = new CompletedAttempt(8, 0, null, null, DateTimeOffset.UnixEpoch, LaneMode.TwoLanes,
-    [new(1,null,null,5163), new(2,null,null,3042)]);
-var multiCsv = SessionExports.ResultsCsv([multiArchiveAttempt], false);
-Check(multiCsv.Contains(";;;5,163;Časomíra;TwoLanes;2") &&
-    multiCsv.Contains(";;;3,042;Časomíra;TwoLanes;1"), "Relay CSV leaves attack side fields empty and ranks captured times");
-
 // A transport failure during a second attempt retains only the authoritative earlier result.
 var unplugged = new TimingSession(false);
 var unplugParser = new Lv470StreamDecoder();
@@ -535,11 +433,6 @@ try
         new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
 
-    Check(store.TrySave(initialArchive.WithAttempts([exported with { Label = "SDH Nová Ves" }, multiArchiveAttempt]), out _), "Save mixed-mode history");
-    var mixedArchive = new AttemptHistoryStore(historyPath).Load(out archiveError);
-    Check(archiveError is null && mixedArchive.Active.Attempts.Length == 2 && mixedArchive.Active.Attempts[0].Label == "SDH Nová Ves" &&
-        mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!),
-        "Mixed-mode archive round trip");
     // A prior alpha's archive is imported before any replacement.
     File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
     var migrated = store.Load(out archiveError);
@@ -607,4 +500,3 @@ sealed class ManualClock : TimeProvider
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(timestamp);
     public void Advance(long milliseconds) => timestamp += milliseconds;
 }
-
