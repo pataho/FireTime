@@ -9,14 +9,16 @@
 - Czech Avalonia shell, responsive light/dark theme, simulation and replay data.
 - Independent, fullscreen virtual displays and in-memory demo result history.
 
-## 0.2 — hardware alpha (alpha.4 pre-release; acceptance ongoing)
+## 0.2 — hardware alpha (alpha.5 release candidate; acceptance ongoing)
 - Passive serial transport, conservative streaming decoder, configuration synchronization and manual reconnect/status handling. No heartbeat assumed.
-- LV 4.70 one-attack support on both physical lanes; alpha.5 development adds four relay modes and simultaneous two attacks from verified hardware captures.
+- LV 4.70 one-attack support on both physical lanes; alpha.5 adds four relay modes and simultaneous two attacks from verified hardware captures.
 - Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
 - Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
 - Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
 - Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4; issue #10).
 - Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3. Alpha.4 uses an official self-contained .NET single-file Windows installer with separate legal documents; owner-confirmed Windows installation and timer communication.
+
+- Alpha.5 adds optional team/attempt labels, mode-aware results and displays, schema-3 history, CSV mode/rank fields and settings scroll preservation.
 
 ### Remaining acceptance of existing features
 - Physical monitor placement, scaling and mixed-DPI displays (issue #2).
