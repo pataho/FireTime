@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.5; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.4; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -12,7 +12,7 @@ Target version: 0.2.0-alpha.5; target device LV 4.70. Receive-only hardware alph
 ## Manual acceptance — pending
 - Launch on Windows and Debian, select Simulace in Nastavení, verify the simulation banner and no serial port access.
 - Start simulation: preparation counts down from 2:59 (configured 3:00), simulated start after five seconds, yellow START for 1.2 seconds, both estimated times increase, PP 6.808 s freezes first and LP continues until 12.814 s; completed history once; reset clears current times but retains history. Check all open displays show the same state. Owner preference: clean digits without approximation symbols or estimate disclaimers; running and captured times remain visually distinct.
-- For a completed one-attack pair, only the card with the greater captured time has a green background in the dashboard and scoreboards; both on a tie. No green background after just one captured result, or after reset. History shows the greater time. Independent lanes should highlight each lane's own result, and two attacks should compare within each attack; their wire mappings were captured on LV 4.70; application acceptance remains pending.
+- For a completed one-attack pair, only the card with the greater captured time has a green background in the dashboard and scoreboards; both on a tie. No green background after just one captured result, or after reset. History shows the greater time. Independent lanes should highlight each lane's own result, and two attacks should compare within each attack; their wire mappings are not yet verified.
 - Export completed results to CSV; open in a Czech spreadsheet and check exact millisecond values, lane, ISO timestamp and live/simulation source. Cancel and test a write failure; verify no change to history.
 - In both themes, drag over captured LP/PP times, result history values, preparation time, target status, device settings and About metadata; copy with Ctrl+C and paste in a text editor. For a completed result card, drag across all three lines or click inside and press Ctrl+A, Ctrl+C; verify only that attempt is pasted with line breaks, including both current times and the final result. Verify the final result stays green when unselected. Repeat on each virtual display, including fullscreen. In Diagnostics, select multiple HEX entries across line breaks while new messages arrive, copy, then click Refresh and check queued messages appear. After selecting text halfway down a long diagnostic log, switch to another application or virtual display and back (Alt+Tab and mouse), with and without incoming data. Verify the scroll position does not jump, the displayed snapshot remains unchanged until Refresh, Ctrl+C still works on the selected text when focused, and data/capture/export continue. Refresh should retain the previous scroll offset when the new extent permits it. Repeat with keyboard selection, narrow layout and both themes. Verify live timing, serial capture and stored results continue during copy; do not treat running estimates as official results.
 - In Settings > About, check the displayed version matches the build/installer, and platform/runtime are accurate. Verify the original project hyperlink opens the GitHub repository and the license label is concise; full legal terms remain in the distribution documents.
@@ -56,12 +56,6 @@ The owner approved the refreshed desktop appearance on Windows. The remaining ex
 - The owner approved the alpha.3 visual changes, including the full-width virtual-display settings selector. Libor Valeš confirmed the configuration order, A1/A2, A3/A4, AA reset and serial port parameters; FF/F2/F4 remain unexplained. Physical external display and post-fix acceptance are still pending.
 - Remaining checks: 999.999 s clamp, unknown-frame warning and recognizable pre-sync BA frames, quick listening with available/missing saved port, recall without cached result and no duplicate history.
 
-## Alpha.5 acceptance — pending
-- Exercise all six modes on LV 4.70, including independent running lane times, both simultaneous attacks, reset and A5 recall; compare captured results with the physical timer. Verify remaining combined readiness masks and external displays.
-- Before configuration arrives, verify the dashboard does not assume a measurement mode. Verify result timestamps show time followed by date, and optional team/attempt labels persist in history and CSV when enabled.
-- Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
-- Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
-
 ## Hardware acceptance — pending
 - Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 are unintended per Libor Valeš; verify the yellow current-value warning, diagnostic capture, preserved synchronization and completed results, and recovery after AC/AE. The involvement of the external display is unconfirmed.
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
@@ -71,7 +65,7 @@ The owner approved the refreshed desktop appearance on Windows. The remaining ex
 - Switch to simulation only after disconnect; ensure results and settings are isolated between sources. Test Debian serial permissions and device discovery.
 
 ## Known limitations
-No automatic reconnect, heartbeat, confirmed compatibility with other firmware, official timing certification or device settings writes. Durable results, explicit monitor selection and installers are implemented; manual acceptance remains pending. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
+No automatic reconnect, heartbeat, confirmed compatibility with other firmware, result mapping for two attacks or relay modes, official timing certification or device settings writes. Durable results, explicit monitor selection and installers are implemented; manual acceptance remains pending. The demo starts measurement early (five seconds into preparation) rather than waiting three minutes; captured result events follow their recorded elapsed times. Estimates are PC-based, not official; countdown expiration never starts measurement by itself. Only captured result bytes supply the final times.
 
 ## CI checkout troubleshooting
 
