@@ -9,18 +9,18 @@
 - Czech Avalonia shell, responsive light/dark theme, simulation and replay data.
 - Independent, fullscreen virtual displays and in-memory demo result history.
 
-## 0.2 — hardware alpha (alpha.3 pre-release; acceptance ongoing)
+## 0.2 — hardware alpha (alpha.4 pre-release; acceptance ongoing)
 - Passive serial transport, conservative streaming decoder, configuration synchronization and manual reconnect/status handling. No heartbeat assumed.
 - LV 4.70 one-attack support on both physical lanes; safely report unsupported messages/modes.
 - Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
 - Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
 - Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
-- Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4 development; issue #10).
-- Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3.
+- Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4; issue #10).
+- Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3. Alpha.4 uses an official self-contained .NET single-file Windows installer with separate legal documents; owner-confirmed Windows installation and timer communication.
 
 ### Remaining acceptance of existing features
 - Physical monitor placement, scaling and mixed-DPI displays (issue #2).
-- Interactive Windows/Debian/Ubuntu installation and removal (issue #3).
+- Remaining interactive installation/removal acceptance, including real Debian/Ubuntu desktops (issue #3).
 - Serial removal and manual reconnect, countdown and first-target order retests (issues #4, #8, #9).
 - Test physical external LED settings, persistence and unintended FF/F2/F4 values with the external display attached (issues #11, #16).
 - Complete the [desktop and hardware checklist](desktop-validation.md), including archive safeguards and copy/export behavior.
