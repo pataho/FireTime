@@ -1,0 +1,33 @@
+# Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+# SPDX-License-Identifier: GPL-3.0-only
+# Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directories:
+      - "/src/FireTime.Core"
+      - "/src/FireTime.Desktop"
+      - "/src/FireTime.Devices"
+      - "/src/FireTime.Protocol"
+      - "/tests/FireTime.Core.Checks"
+      - "/tests/FireTime.Protocol.Checks"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Europe/Prague
+    open-pull-requests-limit: 3
+    groups:
+      avalonia:
+        applies-to: version-updates
+        patterns:
+          - "Avalonia"
+          - "Avalonia.*"
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "08:00"
+      timezone: Europe/Prague
+    open-pull-requests-limit: 3
