@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a manual update availability check in Settings > About, including prerelease-aware semantic version comparison and a link to the published release. No automatic checks or installation.
+
 - Update Avalonia to 12.2.2 and migrate the obsolete text box API.
 - Update System.IO.Ports to 11.0.1; retain .NET 10 and update the audited dependency licenses for both upgrades.
 

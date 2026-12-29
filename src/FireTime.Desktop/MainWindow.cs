@@ -100,6 +100,7 @@ internal sealed partial class MainWindow : Window
             closing = true;
             listenerGeneration++;
             listenerCancellation?.Cancel();
+            updateCancellation?.Cancel();
             ticker.Stop();
             session.Changed -= RefreshOnSessionChanged;
             foreach (var display in displays.ToArray()) display.Close();
@@ -281,6 +282,8 @@ internal sealed partial class MainWindow : Window
     {
         preferenceToggles.Clear();
         selectedDisplayKindButton = null;
+        updateCheckButton = null;
+        updateStatusPanel = null;
         copyRefreshPending = false;
         diagnosticCopyHeld = false;
         diagnosticLog = null;
@@ -938,6 +941,7 @@ internal sealed partial class MainWindow : Window
         about.Children.Add(CopyText("Copyright © 2026 Patrik Horák", palette.Muted));
         about.Children.Add(CopyText("Licence: GPL-3.0-only (doplňující podmínky dle § 7)", palette.Muted));
         about.Children.Add(CopyText("Původní projekt: https://github.com/pataho/FireTime", palette.Muted));
+        AddUpdateControls(about, informationalVersion);
         stack.Children.Add(Card(palette, about));
     }
 
