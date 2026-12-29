@@ -52,11 +52,11 @@ for (byte b = 0xD0; b <= 0xDF; b++)
 Check(!Lcd466Decoder.TryDecodeTargetStatus(0xCF, out _) &&
     !Lcd466Decoder.TryDecodeTargetStatus(0xE0, out _), "Outside target mask");
 Check(Lcd466Decoder.DecodeSwitchingTargets(0xA1) == false && Lcd466Decoder.DecodeSwitchingTargets(0xA2) == true, "Target polarity");
-Check(Lcd466Decoder.DecodeTargetTime(0xAC) == false && Lcd466Decoder.DecodeTargetTime(0xAE) == true && Lcd466Decoder.DecodeTargetTime(0xFF) == null && Lcd466Decoder.DecodeTargetTime(0xF4) == null, "Target time / unknown");
+Check(Lcd466Decoder.DecodeTargetTime(0xAC) == false && Lcd466Decoder.DecodeTargetTime(0xAE) == true && Lcd466Decoder.DecodeTargetTime(0xFF) == null && Lcd466Decoder.DecodeTargetTime(0xF4) == null && Lcd466Decoder.DecodeTargetTime(0xF2) == null, "Target time / unknown");
 Check(Lcd466Decoder.DecodeTargetLedCount(0xAD) == 2 && Lcd466Decoder.DecodeTargetLedCount(0xAF) == 4 &&
     Lcd466Decoder.DecodeTargetLedCount(0xA3) is null, "Observed target LED count");
-Check(Lcd466Decoder.DecodeFirstTargetFlashes(0xA3) == false && Lcd466Decoder.DecodeFirstTargetFlashes(0xA4) == true &&
-    Lcd466Decoder.DecodeFirstTargetFlashes(0xA5) is null, "Observed first-target flash");
+Check(Lcd466Decoder.DecodeFinalTimeFlashes(0xA3) == false && Lcd466Decoder.DecodeFinalTimeFlashes(0xA4) == true &&
+    Lcd466Decoder.DecodeFinalTimeFlashes(0xA5) is null, "Observed final-time flash setting");
 Check(Lcd466Decoder.DecodeInfoDisplay(0xA6) == InfoDisplayMode.SideAndOverall &&
     Lcd466Decoder.DecodeInfoDisplay(0xA7) == InfoDisplayMode.SidesOnly &&
     Lcd466Decoder.DecodeInfoDisplay(0xA8) is null, "Observed external display labels");
@@ -68,6 +68,10 @@ foreach (byte[] observed in new byte[][]
     [0x5A,0x2A,0xA1,0xAE,0xAF,0xA3,0xA6,0xA9],
     [0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA6,0xA9],
     [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9],
+    [0x5A,0x2A,0xA1,0xAE,0xAD,0xA4,0xA7,0xA9],
+    [0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0xA9],
+    [0x5A,0x2A,0xA1,0xF2,0xAD,0xA3,0xA7,0xA9],
+    [0x5A,0x2A,0xA1,0xAC,0xAD,0xA3,0xA7,0xA9],
     [0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA6,0xA8]
 })
     for (int split = 0; split <= observed.Length; split++)
@@ -85,4 +89,6 @@ foreach (byte bottom in new byte[] { 0xA8, 0xA9 })
     Check(Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xAE,led,flash,info,bottom]), "Valid setting combination");
 Check(!Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xAE,0xAF,0xA6,0xA4,0xA9]),
     "Reject values in wrong configuration positions");
+Check(!Lv470StreamDecoder.IsConfiguration([0x5A,0x2A,0xA1,0xF3,0xAD,0xA3,0xA7,0xA9]),
+    "Do not generalize observed F2/F4/FF to other F values");
 Console.WriteLine("All LCD466/4 protocol checks passed.");

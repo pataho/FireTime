@@ -185,7 +185,7 @@ internal sealed partial class MainWindow : Window
         "Přehled" => (session.Connection, session.Configuration, session.Targets,
             session.AttemptNumber, session.ActiveLane, replayActive, historyError),
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
-            session.TargetTime, session.TargetLedCount, session.FirstTargetFlashes, session.InfoDisplay, session.BottomRowTime,
+            session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
         "Displeje" => (session.Connection, historyError),
         "Výsledky" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
@@ -892,9 +892,12 @@ internal sealed partial class MainWindow : Window
         device.Children.Add(CopyText($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
         device.Children.Add(CopyText($"Dráhy: {Mode(session.Configuration?.Mode)}", palette.Text));
         device.Children.Add(CopyText($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
-        device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
+        if (session.TargetTimeAnomaly is byte unexpectedTargetTime)
+            device.Children.Add(CopyText($"Čas na terči: Neznámé (0x{unexpectedTargetTime:X2})", palette.Warning));
+        else
+            device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
         device.Children.Add(CopyText($"Počet LED terče: {session.TargetLedCount?.ToString() ?? "Neznámé"}", palette.Text));
-        device.Children.Add(CopyText($"První terč bliká: {YesNo(session.FirstTargetFlashes)}", palette.Text));
+        device.Children.Add(CopyText($"Čas konec bliká: {YesNo(session.FinalTimeFlashes)}", palette.Text));
         device.Children.Add(CopyText($"Info displej: {session.InfoDisplay switch { InfoDisplayMode.SideAndOverall => "Označení L/P, C", InfoDisplayMode.SidesOnly => "Označení L, P", _ => "Neznámé" }}", palette.Text));
         device.Children.Add(CopyText($"Čas spodní řádek: {YesNo(session.BottomRowTime)}", palette.Text));
         stack.Children.Add(Card(palette, device));
@@ -1051,6 +1054,8 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(export);
         stack.Children.Add(Text("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj.", palette.Muted));
         ExportStatus(stack, "Diagnostika");
+        if (session.TargetTimeAnomaly is byte unexpectedTargetTime)
+            stack.Children.Add(CopyText($"Nestandardní hodnota nastavení času na terči (0x{unexpectedTargetTime:X2}). Ostatní nastavení a měření zůstávají dostupné.", palette.Warning));
         AddDiagnosticCopyHint(stack);
         // A single read-only text surface allows selecting even several messages.
         string log = string.Join("\n\n", session.Events.Reverse()

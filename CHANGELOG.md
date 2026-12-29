@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- Modernize desktop navigation with outline icons and an active-page marker, unify button styles and action icons, use switches for local preferences, and distinguish destructive confirmations. No timing, protocol or storage changes.
+## 0.2.0-alpha.3 — Modern desktop and protocol clarification
 
+- Modernize desktop navigation with outline icons and an active-page marker, unify button styles and action icons, use switches for local preferences, and distinguish destructive confirmations.
+- Simplify result copy controls while preserving selection and automatic refresh; use a full-width segmented header for independent display settings.
+- Document the LV 4.70 protocol corrections and serial settings confirmed by Libor Valeš, with attribution and permission. Correct the read-only final-time flashing setting (A3 No / A4 Yes).
+- Tolerate only the observed unintended FF/F2/F4 target-time values in valid configuration, show the current byte as unknown and log the anomaly without blocking measurement; clear when valid AC/AE returns or configuration is invalidated. No new lane-mode support or transmission.
+- Include FireTime and resolved dependency license notices in portable and installed distributions.
 - CI maintenance: upgrade official GitHub Actions to Node.js 24 using major tags; no application version change.
 
 ## 0.2.0-alpha.2 — Display label style
