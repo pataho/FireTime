@@ -24,6 +24,7 @@ public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, i
 public class TimingSession
 {
     private readonly TimeProvider clock;
+    private TimingDeviceProfile profile = TimingDeviceProfiles.Lv470;
     private long? phaseStarted;
     private int? preparationDurationSeconds;
     private readonly List<SessionEvent> events = [];
@@ -118,21 +119,22 @@ public class TimingSession
         if (Phase == AttemptPhase.Preparation && preparationDurationSeconds is int duration)
         {
             // LV 4.70 shows one second less than the configured duration immediately.
-            int remaining = (int)Math.Max(0, duration - 1 - Math.Floor(elapsed.TotalSeconds));
+            int remaining = (int)Math.Max(0, duration - profile.PreparationOffsetSeconds - Math.Floor(elapsed.TotalSeconds));
             return new(remaining, null, false);
         }
         if (Phase == AttemptPhase.Running)
         {
             // Match the physical timer's maximum without synthesizing a completed result.
-            int ms = (int)Math.Clamp(elapsed.TotalMilliseconds, 0, 999_999);
+            int ms = (int)Math.Clamp(elapsed.TotalMilliseconds, 0, profile.MaximumElapsedMilliseconds);
             return new(null, ms, elapsed < TimeSpan.FromSeconds(1.2));
         }
         return default;
     }
 
-    public void BeginConnection()
+    public void BeginConnection(TimingDeviceProfile? selectedProfile = null)
     {
         if (IsSimulation) throw new InvalidOperationException("Simulation cannot open a port.");
+        profile = selectedProfile ?? TimingDeviceProfiles.Lv470;
         InvalidateCurrent();
         LastReceivedAt = null;
         ConnectionError = null;
@@ -158,57 +160,54 @@ public class TimingSession
         Changed?.Invoke();
     }
 
-    public void Receive(IReadOnlyList<Lv470Frame> frames)
+    public void Receive(IReadOnlyList<TimingMessage> messages)
     {
         if (IsSimulation || Connection is not (DeviceConnection.WaitingForConfiguration or DeviceConnection.Connected)) return;
-        foreach (var frame in frames)
+        foreach (var message in messages)
         {
             LastReceivedAt = clock.GetLocalNow();
-            // Before synchronization, a valid observed time frame is recognizable
-            // without assigning its result to a lane or accepting it into history.
-            bool recognizableTimeBeforeSync = Connection == DeviceConnection.WaitingForConfiguration &&
-                frame.Kind == Lv470FrameKind.Unknown &&
-                Lcd466Decoder.TryDecodeOneAttackResult(frame.Bytes, LaneMode.OneAttack, out _);
-            if (!recognizableTimeBeforeSync &&
-                frame.Kind is (Lv470FrameKind.Unknown or Lv470FrameKind.Invalid or Lv470FrameKind.InvalidResult))
-                UnknownCommunicationHex = Convert.ToHexString(frame.Bytes);
-            if (frame.Kind == Lv470FrameKind.Configuration && Lv470StreamDecoder.IsConfiguration(frame.Bytes))
+            bool recognizableBeforeSync = Connection == DeviceConnection.WaitingForConfiguration &&
+                message.Kind == TimingMessageKind.RecognizableTime;
+            if (!recognizableBeforeSync && message.Kind is (TimingMessageKind.Unknown or TimingMessageKind.RecognizableTime
+                or TimingMessageKind.InvalidConfiguration or TimingMessageKind.InvalidResult))
+                UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
+
+            if (message.Kind == TimingMessageKind.Configuration && message.Settings is { } settings)
             {
                 InvalidateCurrent();
-                Lcd466Decoder.TryDecodeConfiguration(frame.Bytes.AsSpan(0, 2), out var config);
-                Configuration = config;
-                SwitchingTargets = Lcd466Decoder.DecodeSwitchingTargets(frame.Bytes[2]);
-                TargetTime = Lcd466Decoder.DecodeTargetTime(frame.Bytes[3]);
-                // IsConfiguration permits only AC/AE and the three observed anomalous values here.
-                TargetTimeAnomaly = TargetTime is null ? frame.Bytes[3] : null;
-                TargetLedCount = Lcd466Decoder.DecodeTargetLedCount(frame.Bytes[4]);
-                FinalTimeFlashes = Lcd466Decoder.DecodeFinalTimeFlashes(frame.Bytes[5]);
-                InfoDisplay = Lcd466Decoder.DecodeInfoDisplay(frame.Bytes[6]);
-                BottomRowTime = Lcd466Decoder.DecodeBottomRowTime(frame.Bytes[7]);
+                Configuration = settings.Configuration;
+                SwitchingTargets = settings.SwitchingTargets;
+                TargetTime = settings.TargetTime;
+                TargetTimeAnomaly = settings.TargetTimeAnomaly;
+                TargetLedCount = settings.TargetLedCount;
+                FinalTimeFlashes = settings.FinalTimeFlashes;
+                InfoDisplay = settings.InfoDisplay;
+                BottomRowTime = settings.BottomRowTime;
                 Connection = DeviceConnection.Connected;
-                Log(frame.Bytes, TargetTimeAnomaly is byte unexpected
-                    ? $"Konfigurace LV 4.70 – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})"
-                    : "Konfigurace LV 4.70");
+                Log(message.Bytes, TargetTimeAnomaly is byte unexpected
+                    ? $"Konfigurace {profile.DisplayName} – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})"
+                    : $"Konfigurace {profile.DisplayName}");
             }
-            else if (frame.Kind == Lv470FrameKind.Invalid)
+            else if (message.Kind == TimingMessageKind.InvalidConfiguration)
             {
                 InvalidateCurrent();
                 Connection = DeviceConnection.WaitingForConfiguration;
-                Log(frame.Bytes, "Neúplná nebo neznámá struktura – čeká na konfiguraci");
+                Log(message.Bytes, "Neúplná nebo neznámá struktura – čeká na konfiguraci");
             }
-            else if (frame.Kind == Lv470FrameKind.InvalidResult)
+            else if (message.Kind == TimingMessageKind.InvalidResult)
             {
-                // A bad result is not evidence that the serial port or configuration was lost.
                 if (Connection == DeviceConnection.Connected && Phase == AttemptPhase.Running)
-                {
                     MarkDataError();
-                }
-                Log(frame.Bytes, "Neplatná nebo neúplná zpráva výsledku");
+                Log(message.Bytes, "Neplatná nebo neúplná zpráva výsledku");
             }
-            else if (frame.Kind == Lv470FrameKind.Event && Connection == DeviceConnection.Connected)
-                ApplyMessage(frame.Bytes);
-            else
-                Log(frame.Bytes, Connection == DeviceConnection.Connected ? "Neznámá zpráva" : "Data před synchronizací");
+            else if (Connection == DeviceConnection.Connected)
+            {
+                string description = ApplyDomainEvent(message.Kind, message.Result, message.Targets);
+                if (description == "Neznámá zpráva")
+                    UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
+                Log(message.Bytes, description);
+            }
+            else Log(message.Bytes, "Data před synchronizací");
         }
         Changed?.Invoke();
     }
@@ -242,102 +241,121 @@ public class TimingSession
     {
         if (message.IsEmpty) return;
         string description = "Neznámá zpráva";
-        if (Lcd466Decoder.TryDecodeConfiguration(message, out var config))
+        if (Lv470Decoder.TryDecodeConfiguration(message, out var config))
         {
             Configuration = config;
             description = "Konfigurace časomíry";
         }
-        else if (Lcd466Decoder.TryDecodeOneAttackResult(message, Configuration?.Mode, out var result))
+        else if (Lv470Decoder.TryDecodeOneAttackResult(message, Configuration?.Mode, out var result))
         {
             description = ApplyAttackResult(result);
         }
         else if (message.Length == 1)
         {
             byte b = message[0];
-            if ((IsSimulation || Configuration?.Mode == LaneMode.OneAttack) && Lcd466Decoder.TryDecodeTargetStatus(b, out var targets))
+            if ((IsSimulation || Configuration?.Mode == LaneMode.OneAttack) && Lv470Decoder.TryDecodeTargetStatus(b, out var targets))
             {
-                Targets = targets;
-                var errors = new List<string>(4);
-                if (targets.L1Error) errors.Add("L1");
-                if (targets.P1Error) errors.Add("P1");
-                if (targets.L2Error) errors.Add("L2");
-                if (targets.P2Error) errors.Add("P2");
-                description = errors.Count == 0 ? "Stav terčů – vše připraveno" : $"Stav terčů – chyba: {string.Join(", ", errors)}";
+                description = ApplyDomainEvent(TimingMessageKind.Targets, targets: targets);
             }
-            else if (Lcd466Decoder.DecodeSwitchingTargets(b) is bool switching)
+            else if (Lv470Decoder.DecodeSwitchingTargets(b) is bool switching)
             {
                 SwitchingTargets = switching;
                 description = "Typ terčů";
             }
-            else if (Lcd466Decoder.DecodeTargetTime(b) is bool targetTime)
+            else if (Lv470Decoder.DecodeTargetTime(b) is bool targetTime)
             {
                 TargetTime = targetTime;
                 TargetTimeAnomaly = null;
                 description = "Čas na terči";
             }
             // The simulation uses delimited setting bytes. Live input accepts these only in a verified configuration burst.
-            else if (IsSimulation && Lcd466Decoder.DecodeTargetLedCount(b) is int leds)
+            else if (IsSimulation && Lv470Decoder.DecodeTargetLedCount(b) is int leds)
             {
                 TargetLedCount = leds;
                 description = "Počet LED terče";
             }
-            else if (IsSimulation && Lcd466Decoder.DecodeFinalTimeFlashes(b) is bool flashes)
+            else if (IsSimulation && Lv470Decoder.DecodeFinalTimeFlashes(b) is bool flashes)
             {
                 FinalTimeFlashes = flashes;
                 description = "Čas konec bliká";
             }
-            else if (IsSimulation && Lcd466Decoder.DecodeInfoDisplay(b) is InfoDisplayMode display)
+            else if (IsSimulation && Lv470Decoder.DecodeInfoDisplay(b) is InfoDisplayMode display)
             {
                 InfoDisplay = display;
                 description = "Info displej";
             }
-            else if (IsSimulation && Lcd466Decoder.DecodeBottomRowTime(b) is bool bottom)
+            else if (IsSimulation && Lv470Decoder.DecodeBottomRowTime(b) is bool bottom)
             {
                 BottomRowTime = bottom;
                 description = "Čas spodní řádek";
             }
-            else if (b == 0xA5)
+            else description = ApplyDomainEvent(b switch
             {
-                ClearAttempt();
-                Phase = AttemptPhase.Recall;
-                if (Configuration?.Mode == LaneMode.OneAttack && lastCapturedAttempt is { } recalled)
-                {
-                    AttemptNumber = recalled.Number;
-                    ActiveLane = recalled.Lane;
-                    LeftMilliseconds = recalled.LeftMilliseconds;
-                    RightMilliseconds = recalled.RightMilliseconds;
-                    firstSide = lastCapturedFirstSide;
-                }
-                description = "Vyvolání posledních časů";
-            }
-            else if (b == 0xAA)
-            {
-                ClearAttempt();
-                Phase = AttemptPhase.Ready;
-                description = "Reset";
-            }
-            else if (b == 0xAB)
-            {
-                ClearAttempt();
-                lastCapturedAttempt = null;
-                lastCapturedFirstSide = null;
-                AttemptNumber = ++attemptSequence;
-                Phase = AttemptPhase.Running;
-                phaseStarted = clock.GetTimestamp();
-                description = "Start měření";
-            }
-            else if (b == 0x55)
-            {
-                ClearAttempt();
-                Phase = AttemptPhase.Preparation;
-                phaseStarted = clock.GetTimestamp();
-                preparationDurationSeconds = Configuration?.PreparationSeconds;
-                description = "Start přípravy";
-            }
+                0xA5 => TimingMessageKind.Recall,
+                0xAA => TimingMessageKind.Reset,
+                0xAB => TimingMessageKind.Start,
+                0x55 => TimingMessageKind.Preparation,
+                _ => TimingMessageKind.Unknown
+            });
         }
         if (!IsSimulation && description == "Neznámá zpráva")
             UnknownCommunicationHex = Convert.ToHexString(message);
         Log(message, description);
+    }
+
+    private string ApplyDomainEvent(TimingMessageKind kind, AttackResult? result = null, TargetStatus? targets = null)
+    {
+        if (kind == TimingMessageKind.AttackResult && Configuration?.Mode == LaneMode.OneAttack && result is { } attack)
+            return ApplyAttackResult(attack);
+        if (kind == TimingMessageKind.Targets && targets is { } target)
+        {
+            Targets = target;
+            var errors = new List<string>(4);
+            if (target.L1Error) errors.Add("L1");
+            if (target.P1Error) errors.Add("P1");
+            if (target.L2Error) errors.Add("L2");
+            if (target.P2Error) errors.Add("P2");
+            return errors.Count == 0 ? "Stav terčů – vše připraveno" : $"Stav terčů – chyba: {string.Join(", ", errors)}";
+        }
+        if (kind == TimingMessageKind.Recall)
+        {
+            ClearAttempt();
+            Phase = AttemptPhase.Recall;
+            if (Configuration?.Mode == LaneMode.OneAttack && lastCapturedAttempt is { } recalled)
+            {
+                AttemptNumber = recalled.Number;
+                ActiveLane = recalled.Lane;
+                LeftMilliseconds = recalled.LeftMilliseconds;
+                RightMilliseconds = recalled.RightMilliseconds;
+                firstSide = lastCapturedFirstSide;
+            }
+            return "Vyvolání posledních časů";
+        }
+        if (kind == TimingMessageKind.Reset)
+        {
+            ClearAttempt();
+            Phase = AttemptPhase.Ready;
+            return "Reset";
+        }
+        if (kind == TimingMessageKind.Start)
+        {
+            ClearAttempt();
+            lastCapturedAttempt = null;
+            lastCapturedFirstSide = null;
+            AttemptNumber = ++attemptSequence;
+            Phase = AttemptPhase.Running;
+            phaseStarted = clock.GetTimestamp();
+            return "Start měření";
+        }
+        if (kind == TimingMessageKind.Preparation)
+        {
+            ClearAttempt();
+            Phase = AttemptPhase.Preparation;
+            phaseStarted = clock.GetTimestamp();
+            preparationDurationSeconds = Configuration?.PreparationSeconds;
+            return "Start přípravy";
+        }
+        return "Neznámá zpráva";
     }
 
     private string ApplyAttackResult(AttackResult result)

@@ -3,6 +3,7 @@
 ## Unreleased (0.2.0-alpha.5)
 
 - Prepare version-specific protocol documentation and a hardware capture plan for the remaining LV 4.70 modes. No additional mode support is claimed yet.
+- Introduce version-aware receive profiles and typed protocol messages; keep LV 4.70 as the only registered device. Unknown profile selections cannot connect.
 
 ## 0.2.0-alpha.4 — Update channels and single-file Windows installer
 
