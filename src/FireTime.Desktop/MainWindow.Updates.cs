@@ -20,18 +20,43 @@ internal sealed partial class MainWindow
     private bool checkingUpdates;
     private bool updateBrowserFailed;
     private Button? updateCheckButton;
+    private ComboBox? updateChannelPicker;
     private StackPanel? updateStatusPanel;
 
     private void AddUpdateControls(StackPanel about, string currentVersion)
     {
         about.Children.Add(new Border { Height = 1, Background = palette.Border });
         about.Children.Add(Text("Aktualizace", palette.Text, 16, true));
+        about.Children.Add(Text("Aktualizační kanál", palette.Text));
+        var channelPicker = new ComboBox
+        {
+            ItemsSource = new[] { "Release (stabilní verze)", "Pre-release (včetně testovacích verzí)" },
+            SelectedIndex = SelectedUpdateChannel(currentVersion) == UpdateChannel.PreRelease ? 1 : 0,
+            IsEnabled = !checkingUpdates
+        };
+        updateChannelPicker = channelPicker;
+        channelPicker.SelectionChanged += (_, _) =>
+        {
+            if (closing || checkingUpdates || channelPicker != updateChannelPicker || channelPicker.SelectedIndex < 0) return;
+            var channel = channelPicker.SelectedIndex == 1 ? UpdateChannel.PreRelease : UpdateChannel.Release;
+            if (preferences.PreferredUpdateChannel == channel) return;
+            preferences = preferences with { PreferredUpdateChannel = channel };
+            SavePreferences();
+            // The previous result belongs to a different channel. Never offer its link.
+            updateResult = null;
+            updateBrowserFailed = false;
+            RenderUpdateStatus();
+        };
+        about.Children.Add(channelPicker);
         updateCheckButton = Button("Zkontrolovat aktualizace", () => _ = CheckUpdatesAsync(currentVersion), icon: UiIcon.Refresh);
         about.Children.Add(updateCheckButton);
         updateStatusPanel = Stack(8);
         about.Children.Add(updateStatusPanel);
         RenderUpdateStatus();
     }
+
+    private UpdateChannel SelectedUpdateChannel(string currentVersion) =>
+        preferences.PreferredUpdateChannel ?? ReleaseUpdateChecker.DefaultChannel(currentVersion);
 
     private async Task CheckUpdatesAsync(string currentVersion)
     {
@@ -44,7 +69,7 @@ internal sealed partial class MainWindow
         RenderUpdateStatus();
         try
         {
-            updateResult = await updateChecker.CheckAsync(currentVersion, cancellation.Token);
+            updateResult = await updateChecker.CheckAsync(currentVersion, SelectedUpdateChannel(currentVersion), cancellation.Token);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         finally
@@ -60,7 +85,10 @@ internal sealed partial class MainWindow
         if (page != "Nastavení" || updateStatusPanel is null || updateCheckButton is null) return;
         var panel = updateStatusPanel;
         updateCheckButton.IsEnabled = !checkingUpdates;
+        if (updateChannelPicker is not null) updateChannelPicker.IsEnabled = !checkingUpdates;
         panel.Children.Clear();
+        if (preferenceError is not null)
+            panel.Children.Add(Text("Nastavení aktualizačního kanálu se nepodařilo uložit.", palette.Warning));
         if (checkingUpdates)
         {
             panel.Children.Add(Text("Kontroluji dostupnost aktualizací…", palette.Muted));
@@ -71,7 +99,7 @@ internal sealed partial class MainWindow
         {
             UpdateStatus.Available => $"Dostupná nová verze: {result.Version}",
             UpdateStatus.UpToDate => $"Novější verze není dostupná. Nejnovější vydaná verze: {result.Version}.",
-            UpdateStatus.NoPublishedRelease => "Nebyla nalezena vhodná publikovaná verze.",
+            UpdateStatus.NoPublishedRelease => "Ve vybraném kanálu nebyla nalezena žádná publikovaná verze.",
             UpdateStatus.RateLimited => "GitHub dočasně omezuje počet požadavků. Zkus to později.",
             UpdateStatus.InvalidCurrentVersion => "Aktuální verzi aplikace nelze porovnat.",
             _ => "Aktualizace se nepodařilo zkontrolovat. Ověř připojení k internetu a zkus to znovu."

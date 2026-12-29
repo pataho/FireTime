@@ -28,6 +28,7 @@ public sealed record AppPreferences
     public string? PreferredPort { get; init; }
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
+    public UpdateChannel? PreferredUpdateChannel { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
     public Dictionary<string, ScoreboardPreferences> DisplayOptions { get; init; } = new();
@@ -50,6 +51,8 @@ public sealed record AppPreferences
         {
             TimerVersion = SupportedTimerVersion,
             PreferredPort = port,
+            PreferredUpdateChannel = PreferredUpdateChannel is UpdateChannel.Release or UpdateChannel.PreRelease
+                ? PreferredUpdateChannel : null,
             MainWindow = MainWindow is { IsValid: true } ? MainWindow : null,
             DisplayWindows = displays,
             DisplayOptions = options

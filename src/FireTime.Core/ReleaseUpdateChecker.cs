@@ -8,6 +8,8 @@ using System.Text.RegularExpressions;
 
 namespace FireTime.Core;
 
+public enum UpdateChannel { Release = 0, PreRelease = 1 }
+
 public enum UpdateStatus { Available, UpToDate, NoPublishedRelease, Unavailable, RateLimited, InvalidCurrentVersion }
 
 public sealed record UpdateCheckResult(UpdateStatus Status, string? Version = null, Uri? ReleasePage = null);
@@ -20,7 +22,11 @@ public sealed class ReleaseUpdateChecker(HttpClient client)
     private const int PageSize = 100;
     private const int MaxPages = 10;
 
-    public async Task<UpdateCheckResult> CheckAsync(string currentVersion, CancellationToken cancellationToken = default)
+    // Preserve the existing default for profiles without an explicit channel choice.
+    public static UpdateChannel DefaultChannel(string currentVersion) =>
+        SemanticVersion.Parse(currentVersion)?.IsPrerelease == true ? UpdateChannel.PreRelease : UpdateChannel.Release;
+
+    public async Task<UpdateCheckResult> CheckAsync(string currentVersion, UpdateChannel channel, CancellationToken cancellationToken = default)
     {
         var current = SemanticVersion.Parse(currentVersion);
         if (current is null) return new(UpdateStatus.InvalidCurrentVersion);
@@ -60,7 +66,7 @@ public sealed class ReleaseUpdateChecker(HttpClient client)
                         continue;
                     string tag = tagValue.GetString()!;
                     var candidate = SemanticVersion.Parse(tag);
-                    if (candidate is null || (!current.IsPrerelease && (candidate.IsPrerelease || prerelease.GetBoolean())))
+                    if (candidate is null || (channel != UpdateChannel.PreRelease && (candidate.IsPrerelease || prerelease.GetBoolean())))
                         continue;
                     if (newest is null || candidate.CompareTo(newest) > 0)
                     {

@@ -22,7 +22,7 @@ internal static class UpdateChecks
         Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json")
     };
 
-    private static async Task<UpdateCheckResult> WithResponse(string version, Func<HttpResponseMessage> response)
+    private static async Task<UpdateCheckResult> WithResponse(string version, Func<HttpResponseMessage> response, UpdateChannel channel = UpdateChannel.PreRelease)
     {
         using var client = new HttpClient(new Handler((request, _) =>
         {
@@ -33,11 +33,14 @@ internal static class UpdateChecks
                 "Update requests use a user agent and no token");
             return Task.FromResult(response());
         }));
-        return await new ReleaseUpdateChecker(client).CheckAsync(version);
+        return await new ReleaseUpdateChecker(client).CheckAsync(version, channel);
     }
 
     internal static async Task RunAsync()
     {
+        Check(ReleaseUpdateChecker.DefaultChannel("0.2.0-alpha.4+abc") == UpdateChannel.PreRelease &&
+            ReleaseUpdateChecker.DefaultChannel("0.2.0") == UpdateChannel.Release &&
+            ReleaseUpdateChecker.DefaultChannel("unknown") == UpdateChannel.Release, "Default channel follows build when not explicitly selected");
         var result = await WithResponse("0.2.0-alpha.4+abc123", () => Json(new[]
         {
             Release("v0.2.0-alpha.9"), Release("v0.2.0-alpha.10"), Release("v0.2.0-alpha.3"),
@@ -57,8 +60,32 @@ internal static class UpdateChecks
         {
             Release("v0.3.0-alpha.1"), Release("v0.2.1", false), Release("v0.4.0", true),
             Release("v0.5.0-beta.1", false)
-        }));
-        Check(result is { Status: UpdateStatus.Available, Version: "0.2.1" }, "Stable builds only offer stable releases");
+        }), UpdateChannel.Release);
+        Check(result is { Status: UpdateStatus.Available, Version: "0.2.1" }, "Release channel only offers stable releases");
+        result = await WithResponse("0.2.0", () => Json(new[]
+        {
+            Release("v0.3.0-alpha.1"), Release("v0.2.1", false)
+        }), UpdateChannel.PreRelease);
+        Check(result is { Status: UpdateStatus.Available, Version: "0.3.0-alpha.1" },
+            "Stable build can explicitly opt into prereleases");
+        result = await WithResponse("0.2.0-alpha.4", () => Json(new[]
+        {
+            Release("v0.3.0-alpha.1"), Release("v0.1.0", false)
+        }), UpdateChannel.Release);
+        Check(result is { Status: UpdateStatus.UpToDate, Version: "0.1.0", ReleasePage: null },
+            "Prerelease build can opt into stable releases without offering a downgrade");
+        result = await WithResponse("0.2.0-alpha.4", () => Json(new[]
+        {
+            Release("v0.3.0-alpha.1"), Release("v0.2.0", false)
+        }), UpdateChannel.Release);
+        Check(result is { Status: UpdateStatus.Available, Version: "0.2.0" },
+            "Release channel on alpha finds newer stable version");
+        result = await WithResponse("0.2.0", () => Json(new[]
+        {
+            Release("v0.3.0-alpha.1"), Release("v0.3.0", false)
+        }), UpdateChannel.PreRelease);
+        Check(result is { Status: UpdateStatus.Available, Version: "0.3.0" },
+            "Prerelease channel includes stable releases");
         result = await WithResponse("0.2.0-alpha.4", () => Json(new[]
         {
             Release("v0.2.0-alpha.4.1"), Release("v0.2.0-alpha.beta"), Release("v0.2.0-alpha.99999999999999999999")
@@ -68,7 +95,7 @@ internal static class UpdateChecks
         Check(result.Status == UpdateStatus.Available, "Additional prerelease identifier has higher precedence");
         result = await WithResponse("0.2.0", () => Json(Array.Empty<object>()));
         Check(result.Status == UpdateStatus.NoPublishedRelease, "Empty release list");
-        result = await WithResponse("0.2.0", () => Json(new[] { Release("v0.3.0-alpha.1") }));
+        result = await WithResponse("0.2.0", () => Json(new[] { Release("v0.3.0-alpha.1") }), UpdateChannel.Release);
         Check(result.Status == UpdateStatus.NoPublishedRelease, "No stable release yet");
         result = await WithResponse("0.2.0-alpha.4", () => new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         Check(result.Status == UpdateStatus.RateLimited, "HTTP rate limiting");
@@ -90,13 +117,13 @@ internal static class UpdateChecks
         Check(result.Status == UpdateStatus.Unavailable, "Unexpected JSON shape");
 
         using var offline = new HttpClient(new Handler((_, _) => throw new HttpRequestException("offline")));
-        Check((await new ReleaseUpdateChecker(offline).CheckAsync("0.2.0-alpha.4")).Status == UpdateStatus.Unavailable,
+        Check((await new ReleaseUpdateChecker(offline).CheckAsync("0.2.0-alpha.4", UpdateChannel.PreRelease)).Status == UpdateStatus.Unavailable,
             "Offline requests fail gracefully");
         using var timedOut = new HttpClient(new Handler((_, _) => throw new OperationCanceledException("timeout")));
-        Check((await new ReleaseUpdateChecker(timedOut).CheckAsync("0.2.0-alpha.4")).Status == UpdateStatus.Unavailable,
+        Check((await new ReleaseUpdateChecker(timedOut).CheckAsync("0.2.0-alpha.4", UpdateChannel.PreRelease)).Status == UpdateStatus.Unavailable,
             "Timeout fails gracefully");
         using var noRequests = new HttpClient(new Handler((_, _) => throw new InvalidOperationException("Unexpected network request")));
-        Check((await new ReleaseUpdateChecker(noRequests).CheckAsync("unknown")).Status == UpdateStatus.InvalidCurrentVersion,
+        Check((await new ReleaseUpdateChecker(noRequests).CheckAsync("unknown", UpdateChannel.Release)).Status == UpdateStatus.InvalidCurrentVersion,
             "Invalid local version does not contact GitHub");
 
         int pages = 0;
@@ -108,7 +135,7 @@ internal static class UpdateChecks
                 ? Json(Enumerable.Repeat(Release("v0.2.0-alpha.1"), 100).ToArray())
                 : Json(new[] { Release("v0.2.0-alpha.5") }));
         }));
-        Check((await new ReleaseUpdateChecker(paged).CheckAsync("0.2.0-alpha.4")).Version == "0.2.0-alpha.5" && pages == 2,
+        Check((await new ReleaseUpdateChecker(paged).CheckAsync("0.2.0-alpha.4", UpdateChannel.PreRelease)).Version == "0.2.0-alpha.5" && pages == 2,
             "Compare versions across pages");
 
         using var cancellation = new CancellationTokenSource();
@@ -120,7 +147,7 @@ internal static class UpdateChecks
         }));
         try
         {
-            await new ReleaseUpdateChecker(canceled).CheckAsync("0.2.0-alpha.4", cancellation.Token);
+            await new ReleaseUpdateChecker(canceled).CheckAsync("0.2.0-alpha.4", UpdateChannel.PreRelease, cancellation.Token);
             throw new InvalidOperationException("Expected caller cancellation");
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }

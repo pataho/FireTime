@@ -283,6 +283,7 @@ internal sealed partial class MainWindow : Window
         preferenceToggles.Clear();
         selectedDisplayKindButton = null;
         updateCheckButton = null;
+        updateChannelPicker = null;
         updateStatusPanel = null;
         copyRefreshPending = false;
         diagnosticCopyHeld = false;
