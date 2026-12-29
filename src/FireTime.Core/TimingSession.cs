@@ -34,6 +34,8 @@ public class TimingSession
     public TargetStatus? Targets { get; private set; }
     public bool? SwitchingTargets { get; private set; }
     public bool? TargetTime { get; private set; }
+    /// <summary>Observed unintended target-time byte, retained only for the current valid configuration.</summary>
+    public byte? TargetTimeAnomaly { get; private set; }
     public int? TargetLedCount { get; private set; }
     public bool? FinalTimeFlashes { get; private set; }
     public InfoDisplayMode? InfoDisplay { get; private set; }
@@ -177,12 +179,16 @@ public class TimingSession
                 Configuration = config;
                 SwitchingTargets = Lcd466Decoder.DecodeSwitchingTargets(frame.Bytes[2]);
                 TargetTime = Lcd466Decoder.DecodeTargetTime(frame.Bytes[3]);
+                // IsConfiguration permits only AC/AE and the three observed anomalous values here.
+                TargetTimeAnomaly = TargetTime is null ? frame.Bytes[3] : null;
                 TargetLedCount = Lcd466Decoder.DecodeTargetLedCount(frame.Bytes[4]);
                 FinalTimeFlashes = Lcd466Decoder.DecodeFinalTimeFlashes(frame.Bytes[5]);
                 InfoDisplay = Lcd466Decoder.DecodeInfoDisplay(frame.Bytes[6]);
                 BottomRowTime = Lcd466Decoder.DecodeBottomRowTime(frame.Bytes[7]);
                 Connection = DeviceConnection.Connected;
-                Log(frame.Bytes, "Konfigurace LV 4.70");
+                Log(frame.Bytes, TargetTimeAnomaly is byte unexpected
+                    ? $"Konfigurace LV 4.70 – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})"
+                    : "Konfigurace LV 4.70");
             }
             else if (frame.Kind == Lv470FrameKind.Invalid)
             {
@@ -216,6 +222,7 @@ public class TimingSession
         Targets = null;
         SwitchingTargets = null;
         TargetTime = null;
+        TargetTimeAnomaly = null;
         TargetLedCount = null;
         FinalTimeFlashes = null;
         InfoDisplay = null;
@@ -265,6 +272,7 @@ public class TimingSession
             else if (Lcd466Decoder.DecodeTargetTime(b) is bool targetTime)
             {
                 TargetTime = targetTime;
+                TargetTimeAnomaly = null;
                 description = "Čas na terči";
             }
             // The simulation uses delimited setting bytes. Live input accepts these only in a verified configuration burst.

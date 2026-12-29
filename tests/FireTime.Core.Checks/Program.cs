@@ -228,18 +228,34 @@ anomalySession.PortOpened();
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0xA9]));
 Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == true &&
-    anomalySession.TargetTime is null, "Observed FF after enabling switching targets");
+    anomalySession.TargetTime is null && anomalySession.TargetTimeAnomaly == 0xFF &&
+    anomalySession.UnknownCommunicationHex is null && anomalySession.Events.Last().Description.Contains("0xFF"),
+    "Observed FF is reported without losing synchronization or raising an unknown-communication error");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF2,0xAD,0xA3,0xA7,0xA9]));
 Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == false &&
-    anomalySession.TargetTime is null && anomalySession.InfoDisplay == InfoDisplayMode.SidesOnly &&
+    anomalySession.TargetTime is null && anomalySession.TargetTimeAnomaly == 0xF2 &&
+    anomalySession.Events.Last().Description.Contains("0xF2") && anomalySession.InfoDisplay == InfoDisplayMode.SidesOnly &&
     anomalySession.TargetLedCount == 2 && anomalySession.FinalTimeFlashes == false && anomalySession.BottomRowTime == true,
     "Observed F2 does not invalidate other configuration and its meaning remains unknown");
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF4,0xAD,0xA3,0xA7,0xA9]));
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime is null &&
+    anomalySession.TargetTimeAnomaly == 0xF4 && anomalySession.Events.Last().Description.Contains("0xF4"),
+    "Observed F4 replaces the previous anomaly and is logged");
+// A valid measured attempt can still be completed and reset with an anomalous setting.
+anomalySession.Receive(anomalyParser.Feed([0xAB,0xBA,0x01,0x00,0x68,0x08,0xBA,0x02,0x01,0x28,0x14,0xAA]));
+Check(anomalySession.History.Count == 1 && anomalySession.History[0].ResultMilliseconds == 12814 &&
+    anomalySession.Phase == AttemptPhase.Ready && anomalySession.TargetTimeAnomaly == 0xF4,
+    "Anomalous target-time setting does not block measured results and persists through reset");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAC,0xAD,0xA3,0xA7,0xA9]));
-Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == false,
-    "Explicit target-time No restores known AC");
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == false && anomalySession.TargetTimeAnomaly is null,
+    "Explicit target-time No restores known AC and clears warning");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
-Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == true,
-    "Explicit target-time Yes restores known AE");
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == true && anomalySession.TargetTimeAnomaly is null,
+    "Explicit target-time Yes restores known AE and clears warning");
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0xA9]));
+anomalySession.Disconnect();
+Check(anomalySession.TargetTimeAnomaly is null && anomalySession.TargetTime is null && anomalySession.History.Count == 1,
+    "Disconnect clears anomaly without losing results");
 // Observed menu toggles from LV 4.70 with the external display disconnected.
 var settingsParser = new Lv470StreamDecoder();
 var settingsSession = new TimingSession(false);
