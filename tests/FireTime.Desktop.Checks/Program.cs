@@ -18,13 +18,16 @@ internal static class Program
 {
     public static async Task Main()
     {
+        Console.WriteLine("Starting Avalonia headless session.");
         using var session = HeadlessUnitTestSession.StartNew(typeof(FireTimeApp));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        Console.WriteLine("Headless session started; dispatching checks.");
         await session.Dispatch(() =>
         {
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
-        }, CancellationToken.None);
+        }, timeout.Token);
         Console.WriteLine("All FireTime desktop control-tree checks passed.");
     }
 
@@ -78,10 +81,14 @@ internal static class Program
         string T(string cs, string en) => Local(english, cs, en);
         string F(string value) => Time(english, value);
         string context = $"{language}/{(light ? "light" : "dark")}";
+        Console.WriteLine($"Starting {context}.");
         try
         {
+            Console.WriteLine("Showing main window.");
             window.Show();
+            Console.WriteLine("Main window shown; pumping dispatcher.");
             Pump();
+            Console.WriteLine("Initial dispatcher pump completed.");
             Has(window, T("Režim měření se zobrazí po načtení konfigurace časomíry.",
                 "The timing mode will appear after the timer configuration is received."), context);
             Count(window, "—", 0, context + "/unsynchronized");
@@ -102,6 +109,7 @@ internal static class Program
             foreach (var mode in modes)
             {
                 string scenario = context + "/" + mode.Mode;
+                Console.WriteLine($"Starting {scenario}.");
                 // Exercise both the normal and compact layout with real control trees.
                 window.Width = mode.Cards > 2 ? 800 : 1280;
                 window.Height = mode.Cards > 2 ? 600 : 820;
