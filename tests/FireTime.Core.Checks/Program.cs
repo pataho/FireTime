@@ -802,6 +802,7 @@ var englishLog = SessionExports.DiagnosticsText(localizedEvents, false, englishU
 Check(englishLog.Contains("AB  Measurement start") && !englishLog.Contains("/private/test") &&
     localizedEvents[0].Description == "Start měření", "Localized diagnostics keep raw data and omit private details");
 Check(SessionExports.ResultsCsv([exported], false) == resultCsv, "Localization preserves CSV");
+BetaRegressionChecks.Run();
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 

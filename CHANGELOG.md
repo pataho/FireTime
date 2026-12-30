@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — 0.2.0-beta.1
+
+- Feature freeze: correct data-integrity and reliability defects without adding timing modes or devices.
+- Drain accepted serial events before disconnect or shutdown to preserve complete captures.
+- Protect unreadable settings/results and prevent accidental CSV/TXT export over application data.
+- Add mixed-mode endurance regression and direct/transitive dependency audit; hardware and desktop acceptance remain pending.
+
 ## 0.2.0-alpha.6 — Localization and desktop regression checks
 
 - Add headless desktop regression checks for all six simulation modes, Czech/English, light/dark themes, dashboard, scoreboards, results, diagnostics, and language persistence during a running attempt.
