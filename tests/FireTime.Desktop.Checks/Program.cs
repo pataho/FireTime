@@ -24,6 +24,7 @@ internal static class Program
         Console.WriteLine("Headless session started; dispatching checks.");
         session.Dispatch(() =>
         {
+            RunSerialQueue();
             RunSerialShutdown();
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
@@ -244,6 +245,25 @@ internal static class Program
             Pump();
             Directory.Delete(path, true);
         }
+    }
+
+    private static void RunSerialQueue()
+    {
+        var scheduled = new Queue<Action>();
+        var callbacks = new SerialCallbackQueue(scheduled.Enqueue);
+        var delivered = new List<int>();
+        for (int i = 0; i < 100; i++)
+        {
+            int value = i;
+            callbacks.Enqueue(() => delivered.Add(value));
+        }
+        Check(scheduled.Count == 1, "One dispatcher callback scheduled for a burst");
+        scheduled.Dequeue()();
+        Check(delivered.Count == 32 && scheduled.Count == 1, "Serial drain yields after a bounded slice");
+        callbacks.Drain();
+        Check(delivered.SequenceEqual(Enumerable.Range(0, 100)), "Final drain preserves FIFO order");
+        scheduled.Dequeue()();
+        Check(delivered.Count == 100, "Previously scheduled drain cannot redeliver events");
     }
 
     private static void RunSerialShutdown()

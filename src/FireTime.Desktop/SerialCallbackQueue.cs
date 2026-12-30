@@ -20,25 +20,47 @@ internal sealed class SerialCallbackQueue(Action<Action> schedule)
             if (scheduled) return;
             scheduled = true;
         }
-        schedule(Drain);
+        schedule(DrainSlice);
     }
 
+    // A slice yields to other dispatcher work during sustained serial traffic.
     // Called only on the UI thread, never concurrently with another consumer.
+    private void DrainSlice()
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            if (!TryTake(out var next)) return;
+            next!();
+        }
+        lock (gate)
+        {
+            if (pending.Count == 0)
+            {
+                scheduled = false;
+                return;
+            }
+        }
+        schedule(DrainSlice);
+    }
+
+    private bool TryTake(out Action? next)
+    {
+        lock (gate)
+        {
+            if (pending.Count == 0)
+            {
+                scheduled = false;
+                next = null;
+                return false;
+            }
+            next = pending.Dequeue();
+            return true;
+        }
+    }
+
+    // Only after the worker finishes: no producer can add more callbacks.
     public void Drain()
     {
-        while (true)
-        {
-            Action next;
-            lock (gate)
-            {
-                if (pending.Count == 0)
-                {
-                    scheduled = false;
-                    return;
-                }
-                next = pending.Dequeue();
-            }
-            next();
-        }
+        while (TryTake(out var next)) next!();
     }
 }

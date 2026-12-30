@@ -1303,7 +1303,7 @@ internal sealed partial class MainWindow : Window
         var cancellation = new CancellationTokenSource();
         listenerCancellation = cancellation;
         int generation = ++listenerGeneration;
-        var callbacks = new SerialCallbackQueue(drain => Dispatcher.UIThread.Post(drain));
+        var callbacks = new SerialCallbackQueue(drain => Dispatcher.UIThread.Post(drain, DispatcherPriority.Input));
         listenerCallbacks = callbacks;
         liveSession.BeginConnection(profile);
         void Post(Action action) => callbacks.Enqueue(() =>
