@@ -5,7 +5,7 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 ## Released foundations
 
 - 0.1 desktop preview: Czech Avalonia shell, simulation and independent full-screen displays.
-- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package. Alpha.5 is the latest published release.
+- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package.
 
 ## Development to 0.2.0
 
@@ -25,13 +25,13 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 - Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed; physical acceptance remains ongoing.
 - Physical acceptance remains open: smoke-test six modes in simulation and with LV 4.70 (including reset/recall, exact lane/target values and displays), verify result edit/copy/export, settings and history after restart, and upgrade from alpha.4 without losing saved data. Unrecorded physical checks remain unverified and carry into beta.1. Do not approve known data-integrity or result-mapping defects.
 
-### Alpha.6 — localization (in development; last planned feature alpha)
+### Alpha.6 — localization (last planned feature alpha)
 
 - Implementation and acceptance: [#31](https://github.com/pataho/FireTime/issues/31): centralized Czech and English resources, persistent language choice (Czech default), fallback for missing strings.
 - Translate navigation, settings, dashboard, results, diagnostics, dialogs, status/errors and virtual displays. Keep user-entered labels, raw HEX, authoritative integer milliseconds, persisted data and established CSV format unchanged.
 - Verify language changes, preference migration, serial continuity, both themes, responsive/high-DPI layouts and open displays; document restart requirements and adding languages.
-- Run headless desktop control-tree regression checks for both languages/themes and six simulated timing modes; retain manual visual, DPI and physical acceptance.
-- Release only after localization and existing regression checks pass. No unrelated feature expansion; extend the alpha phase only if needed for correctness.
+- Headless desktop control-tree regression checks for both languages/themes and six simulated timing modes passed on Windows and Linux ([CI run 52743438964](https://github.com/pataho/FireTime/actions/runs/52743438964)). The maintainer completed a manual Alpha.6 check including virtual displays on a 4K monitor on 2026-12-30; detailed mixed-DPI, Linux desktop, upgrade and physical timing scenarios carry into beta.1.
+- Maintainer approved the Alpha.6 pre-release on 2026-12-30. Publish only after final release CI passes. No unrelated feature expansion; beta.1 begins the feature freeze.
 
 ### Beta.1 — feature freeze and acceptance
 
