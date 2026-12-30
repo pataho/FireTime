@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
 using System.Text;
+using FireTime.Core;
 using Avalonia.Platform.Storage;
 
 namespace FireTime.Desktop;
@@ -32,6 +33,12 @@ internal sealed partial class MainWindow
                 FileTypeChoices = [new FilePickerFileType(title) { Patterns = [$"*.{extension}"] }]
             });
             if (file is null) return;
+            if (!ExportDestination.IsAllowed(file.TryGetLocalPath(), extension, preferenceStore.FilePath, historyStore.FilePath))
+            {
+                exportFailed = true;
+                exportMessage = L.T("Vyber místní soubor se správnou příponou mimo soubory nastavení a výsledků aplikace.");
+                return;
+            }
             await using var stream = await file.OpenWriteAsync();
             if (stream.CanSeek) stream.SetLength(0);
             await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));

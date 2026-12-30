@@ -9,6 +9,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Beta: audit the full resolved graph, including transitive dependencies. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
     <Deterministic>true</Deterministic>
     <!-- SDK SourceLink currently rejects this repository's SHA-256 revision IDs.
          Keep CI revision metadata without automatic GitHub source URL generation. -->

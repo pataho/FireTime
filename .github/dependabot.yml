@@ -10,6 +10,7 @@ updates:
       - "/src/FireTime.Devices"
       - "/src/FireTime.Protocol"
       - "/tests/FireTime.Core.Checks"
+      - "/tests/FireTime.Desktop.Checks"
       - "/tests/FireTime.Protocol.Checks"
     schedule:
       interval: weekly
