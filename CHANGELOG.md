@@ -2,6 +2,8 @@
 
 ## Unreleased — 0.2.0-alpha.6
 
+- Add headless desktop regression checks for all six simulation modes, Czech/English, light/dark themes, dashboard, scoreboards, results, diagnostics, and language persistence during a running attempt.
+
 - Add Czech/English localization with a persistent language selector in Settings. The selected language takes effect on the next launch without interrupting an active session.
 - Localize desktop views, dialogs, virtual displays, diagnostic descriptions and TXT exports; preserve original HEX, stored results, user labels and the established Czech CSV contract.
 - Add localization and preference regression checks. Manual desktop/physical acceptance remains pending.

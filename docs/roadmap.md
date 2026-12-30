@@ -30,6 +30,7 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 - Implementation and acceptance: [#31](https://github.com/pataho/FireTime/issues/31): centralized Czech and English resources, persistent language choice (Czech default), fallback for missing strings.
 - Translate navigation, settings, dashboard, results, diagnostics, dialogs, status/errors and virtual displays. Keep user-entered labels, raw HEX, authoritative integer milliseconds, persisted data and established CSV format unchanged.
 - Verify language changes, preference migration, serial continuity, both themes, responsive/high-DPI layouts and open displays; document restart requirements and adding languages.
+- Run headless desktop control-tree regression checks for both languages/themes and six simulated timing modes; retain manual visual, DPI and physical acceptance.
 - Release only after localization and existing regression checks pass. No unrelated feature expansion; extend the alpha phase only if needed for correctness.
 
 ### Beta.1 — feature freeze and acceptance

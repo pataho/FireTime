@@ -21,9 +21,9 @@ namespace FireTime.Desktop;
 internal sealed partial class MainWindow : Window
 {
     private readonly TimingSession liveSession;
-    private readonly DemoSession demoSession = new();
+    private readonly DemoSession demoSession;
     private TimingSession session;
-    private readonly AppPreferenceStore preferenceStore = new();
+    private readonly AppPreferenceStore preferenceStore;
     private AppPreferences preferences;
     private string? preferenceError;
     private readonly WindowPlacementTracker mainPlacement;
@@ -56,8 +56,15 @@ internal sealed partial class MainWindow : Window
     private readonly Dictionary<string, ToggleSwitch> preferenceToggles = new();
     private Button? selectedDisplayKindButton;
 
-    public MainWindow()
+    public MainWindow() : this(new AppPreferenceStore(), new AttemptHistoryStore(), new DemoSession(), true) { }
+
+    // The headless desktop checks use isolated stores and a controlled simulation clock.
+    internal MainWindow(AppPreferenceStore preferenceStore, AttemptHistoryStore historyStore,
+        DemoSession demoSession, bool startBackgroundServices)
     {
+        this.preferenceStore = preferenceStore;
+        this.historyStore = historyStore;
+        this.demoSession = demoSession;
         preferences = preferenceStore.Load(out preferenceError);
         L.Initialize(preferences.Language);
         light = preferences.LightTheme;
@@ -106,8 +113,11 @@ internal sealed partial class MainWindow : Window
             foreach (var display in displays.ToArray()) display.Close();
         };
         BuildShell();
-        ticker.Start();
-        _ = RefreshPortsAsync();
+        if (startBackgroundServices)
+        {
+            ticker.Start();
+            _ = RefreshPortsAsync();
+        }
     }
 
     private static string PageTitle(string id) => id switch
@@ -671,7 +681,7 @@ internal sealed partial class MainWindow : Window
             : isResult ? L.T("Výsledný čas") : TimeSource(captured, timing, session.IsSimulation);
     }
 
-    private void Tick()
+    internal void Tick()
     {
         if (copyRefreshPending && !HoldingCopyView()) Refresh();
         if (session.IsSimulation) demoSession.AdvanceReplay();
