@@ -35,6 +35,25 @@ public sealed record HistoryArchive(int SchemaVersion, ResultSession Active, Res
         return true;
     }
 
+    /// <summary>Relabel a completed attempt in a specific archived session, without mutating either array.</summary>
+    public bool TryChangeArchivedAttemptLabel(Guid id, CompletedAttempt expected, string? value, out HistoryArchive updated)
+    {
+        updated = this;
+        if (id == Active.Id || !TimingSession.TryNormalizeAttemptLabel(value, out var label)) return false;
+        int sessionIndex = Array.FindIndex(Archived, entry => entry.Id == id);
+        if (sessionIndex < 0) return false;
+        var entry = Archived[sessionIndex];
+        int attemptIndex = Array.FindIndex(entry.Attempts, attempt => ReferenceEquals(attempt, expected));
+        if (attemptIndex < 0) return false;
+        if (expected.Label == label) return true;
+        var attempts = entry.Attempts.ToArray();
+        attempts[attemptIndex] = expected with { Label = label };
+        var sessions = Archived.ToArray();
+        sessions[sessionIndex] = entry with { Attempts = attempts };
+        updated = this with { Archived = sessions };
+        return true;
+    }
+
     public HistoryArchive StartNew(string name, ResultSessionKind kind, DateTimeOffset now,
         IReadOnlyList<CompletedAttempt> currentAttempts)
     {
