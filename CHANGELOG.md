@@ -6,6 +6,10 @@
 - Drain accepted serial events before disconnect or shutdown to preserve complete captures.
 - Protect unreadable settings/results and prevent accidental CSV/TXT export over application data.
 - Add mixed-mode endurance regression and direct/transitive dependency audit; hardware and desktop acceptance remain pending.
+- Preserve completed independent lanes on an explicit reset as a partial attempt; unfinished lanes are not exported or recalled. Migrate results to schema 4.
+- Confirm deletion of individual grouped attempts in active and archived history without reusing deleted attempt numbers.
+- Improve result colors, temporary status messages, mode-aware virtual display names/settings and LV 4.70 synchronization guidance.
+- Decode four observed transient switching-target configuration pairs without inventing meanings for unclassified bytes.
 
 ## 0.2.0-alpha.6 — Localization and desktop regression checks
 

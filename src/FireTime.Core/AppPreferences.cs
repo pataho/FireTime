@@ -50,7 +50,7 @@ public sealed record AppPreferences
         var options = new Dictionary<string, ScoreboardPreferences>(StringComparer.Ordinal);
         if (DisplayOptions is not null)
             foreach (var (kind, option) in DisplayOptions)
-                if (kind is "Both" or "Left" or "Right" && option is not null)
+                if (kind is "Both" or "Left" or "Right" or "AllLanes" or "Lane1" or "Lane2" or "Lane3" or "Lane4" && option is not null)
                     options[kind] = kind == "Both" ? option : option with { SideBySide = false };
         string? port = PreferredPort?.Trim();
         if (string.IsNullOrEmpty(port) || port.Length > 512 || port.Any(char.IsControl)) port = null;
@@ -181,4 +181,5 @@ public sealed class AppPreferenceStore
         }
     }
 }
+
 

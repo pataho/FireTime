@@ -80,6 +80,14 @@ public static class Lv470Decoder
 
     public static bool? DecodeSwitchingTargets(byte b) => b switch { 0xA1 => false, 0xA2 => true, _ => null };
     public static bool? DecodeTargetTime(byte b) => b switch { 0xAC => false, 0xAE => true, _ => null };
+    // Exact switching-target/target-time pairs observed during physical Alpha.6 tests.
+    public static bool? DecodeTargetTime(byte switching, byte targetTime) =>
+        (switching, targetTime) switch
+        {
+            (0xA1, 0xF4) or (0xA2, 0xFF) => true,
+            (0xA1, 0xD4) or (0xA2, 0xDF) => false,
+            _ => DecodeTargetTime(targetTime)
+        };
     public static int? DecodeTargetLedCount(byte b) => b switch { 0xAD => 2, 0xAF => 4, _ => null };
     public static bool? DecodeFinalTimeFlashes(byte b) => b switch { 0xA3 => false, 0xA4 => true, _ => null };
     public static InfoDisplayMode? DecodeInfoDisplay(byte b) => b switch
@@ -88,4 +96,5 @@ public static class Lv470Decoder
     };
     public static bool? DecodeBottomRowTime(byte b) => b switch { 0xA8 => false, 0xA9 => true, _ => null };
 }
+
 

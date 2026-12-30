@@ -43,7 +43,7 @@ internal sealed partial class MainWindow : Window
     private string page = "Dashboard";
     private bool light, debug, compact;
     private PixelRect? displayMonitorBounds;
-    private DisplayKind editedDisplayKind = DisplayKind.Both;
+    private string editedDisplayKey = "Both";
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
     private Border? historyWarning, stateCard;
@@ -76,7 +76,7 @@ internal sealed partial class MainWindow : Window
             app.RequestedThemeVariant = light ? ThemeVariant.Light : ThemeVariant.Dark;
         archive = historyStore.Load(out historyError);
         var restoredHistory = archive.Active.Attempts;
-        liveSession = new TimingSession(false, restoredHistory: restoredHistory);
+        liveSession = new TimingSession(false, restoredHistory: restoredHistory, restoredSequence: archive.Active.LastDeletedAttemptNumber);
         savedCount = restoredHistory.Length;
         liveSession.Changed += PersistHistory;
         session = liveSession;
@@ -278,6 +278,8 @@ internal sealed partial class MainWindow : Window
     {
         var state = SessionViewState();
         UpdateHeader();
+        foreach (var display in displays)
+            display.ApplyOptions(DisplayOptions(DisplayKey(display.Kind, display.FixedLane)));
         if (state is not null && Equals(state, renderedSessionState))
         {
             if (page == "Dashboard") RefreshTiming(session.GetTimingSnapshot());
@@ -743,7 +745,7 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(picker);
             if (viewingArchive is not null)
-                stack.Children.Add(Text(L.T("Archivované výsledky lze exportovat, upravit jejich označení nebo smazat celý archiv."), palette.Muted));
+                stack.Children.Add(Text(L.T("Archivované výsledky lze exportovat, upravit jejich označení, smazat jednotlivé pokusy nebo celý archiv."), palette.Muted));
         }
         IReadOnlyList<CompletedAttempt> shownAttempts = viewingArchive is { } past ? past.Attempts : session.History;
         var export = Button(L.T("Exportovat CSV"), () => _ = SaveExportAsync(
@@ -800,15 +802,44 @@ internal sealed partial class MainWindow : Window
             // not in a separate row that increases every card's height.
             var resultContent = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
             resultContent.Children.Add(result);
-            Grid.SetColumn(edit, 1);
-            resultContent.Children.Add(edit);
+            var cardActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
+            cardActions.Children.Add(edit);
+            var remove = Button(L.T("Smazat výsledek"), () => _ = DeleteAttemptAsync(attempt, editArchiveId), style: ActionStyle.Quiet);
+            remove.Content = ControlDesign.Icon(UiIcon.Trash);
+            remove.IsEnabled = session.CanManageHistory;
+            remove.Padding = new Thickness(3);
+            remove.MinHeight = remove.Height = 28;
+            remove.MinWidth = remove.Width = 28;
+            ToolTip.SetTip(remove, L.T("Smazat výsledek"));
+            AutomationProperties.SetName(remove, L.F($"Smazat pokus {attempt.Number}"));
+            cardActions.Children.Add(remove);
+            Grid.SetColumn(cardActions, 1);
+            resultContent.Children.Add(cardActions);
             if (attempt.LaneResults is { } lanes)
             {
-                result.Text = L.F($"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {deviceLabel}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n") +
-                    string.Join("\n", lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane).Select(lane =>
-                        lane.RelayMilliseconds.HasValue
-                            ? L.F($"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s")
-                            : L.F($"Dráha {lane.Lane}  ·  LP {Time(lane.LeftMilliseconds)} s  ·  PP {Time(lane.RightMilliseconds)} s  ·  C {Time(lane.ResultMilliseconds)} s")));
+                var lines = new InlineCollection
+                {
+                    new Run { Text = L.F($"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {deviceLabel}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n").TrimEnd('\n') }
+                };
+                foreach (var lane in lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane))
+                {
+                    lines.Add(new LineBreak());
+                    if (lane.RelayMilliseconds.HasValue)
+                        lines.Add(new Run { Text = L.F($"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s") });
+                    else
+                    {
+                        lines.Add(new Run { Text = L.F($"Dráha {lane.Lane}  ·  LP {Time(lane.LeftMilliseconds)} s  ·  PP {Time(lane.RightMilliseconds)} s  ·  ") });
+                        lines.Add(new Run { Text = L.F($"C {Time(lane.ResultMilliseconds)} s"), Foreground = palette.Good });
+                    }
+                }
+                if (attempt.IsPartial)
+                    foreach (int missing in Enumerable.Range(1, TimingModes.Find(attempt.Mode)!.RequiredResults)
+                        .Where(number => lanes.All(lane => lane.Lane != number)))
+                    {
+                        lines.Add(new LineBreak());
+                        lines.Add(new Run { Text = L.F($"Dráha {missing}  ·  Nedokončeno"), Foreground = palette.Muted });
+                    }
+                result.Inlines = lines;
                 stack.Children.Add(Card(palette, resultContent));
                 continue;
             }
@@ -853,7 +884,8 @@ internal sealed partial class MainWindow : Window
         int relayCount = session.MeasurementMode?.RelayLaneCount ?? 0;
         if (relayCount > 0 || session.MeasurementMode is { Kind: MeasurementKind.Attack, SelectLaneOnFirstResult: false })
         {
-            AddWrapped(buttons, Button(L.T("Všechny dráhy"), () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
+            if (session.MeasurementMode!.LaneCount > 1)
+                AddWrapped(buttons, Button(L.T("Všechny dráhy"), () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
             for (int lane = 1; lane <= session.MeasurementMode!.LaneCount; lane++)
             {
                 int selected = lane;
@@ -879,26 +911,35 @@ internal sealed partial class MainWindow : Window
         }
     }
 
-    private ScoreboardPreferences DisplayOptions(DisplayKind kind) =>
-        preferences.DisplayOptions.TryGetValue(kind.ToString(), out var option) ? option : new();
+    private string DisplayKey(DisplayKind kind, int? lane = null) =>
+        lane is int selected ? $"Lane{selected}" :
+        kind == DisplayKind.Both && session.MeasurementMode is { SelectLaneOnFirstResult: false } ? "AllLanes" : kind.ToString();
+
+    private ScoreboardPreferences DisplayOptions(string key) =>
+        preferences.DisplayOptions.TryGetValue(key, out var option) ? option :
+        (key == "AllLanes" || key.StartsWith("Lane", StringComparison.Ordinal)) &&
+        preferences.DisplayOptions.TryGetValue("Both", out var previous) ? previous with { SideBySide = false } : new();
 
     private void DisplayConfiguration(StackPanel stack)
     {
         var config = Stack(10);
         config.Children.Add(Text(L.T("Nastavení virtuálních displejů"), palette.Text, 19, true));
-        var kinds = new[]
+        var kinds = new List<(string Key, string Label)>();
+        if (session.MeasurementMode is { SelectLaneOnFirstResult: false } mode)
         {
-            (Kind: DisplayKind.Both, Label: L.T("Oba proudy")),
-            (Kind: DisplayKind.Left, Label: L.T("Levý proud")),
-            (Kind: DisplayKind.Right, Label: L.T("Pravý proud"))
-        };
+            if (mode.LaneCount > 1) kinds.Add(("AllLanes", L.T("Všechny dráhy")));
+            for (int lane = 1; lane <= mode.LaneCount; lane++)
+                kinds.Add(($"Lane{lane}", L.F($"Dráha {lane}")));
+        }
+        else kinds.AddRange([("Both", L.T("Oba proudy")), ("Left", L.T("Levý proud")), ("Right", L.T("Pravý proud"))]);
+        if (!kinds.Any(entry => entry.Key == editedDisplayKey)) editedDisplayKey = kinds[0].Key;
 
         // A full-width segmented header, not another form field.
-        var segments = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 4 };
+        var segments = new Grid { ColumnDefinitions = new ColumnDefinitions(string.Join(",", Enumerable.Repeat("*", kinds.Count))), ColumnSpacing = 4 };
         void SelectKind(int index)
         {
-            if (kinds[index].Kind == editedDisplayKind) return;
-            editedDisplayKind = kinds[index].Kind;
+            if (kinds[index].Key == editedDisplayKey) return;
+            editedDisplayKey = kinds[index].Key;
             Refresh();
             Dispatcher.UIThread.Post(() =>
             {
@@ -906,11 +947,11 @@ internal sealed partial class MainWindow : Window
             }, DispatcherPriority.Loaded);
         }
 
-        for (int i = 0; i < kinds.Length; i++)
+        for (int i = 0; i < kinds.Count; i++)
         {
             int index = i;
             var entry = kinds[index];
-            bool selected = entry.Kind == editedDisplayKind;
+            bool selected = entry.Key == editedDisplayKey;
             var segment = ControlDesign.CreateButton(entry.Label, () => SelectKind(index),
                 selected ? ActionStyle.SelectedSegment : ActionStyle.Segment, lightTheme: light);
             segment.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -918,10 +959,10 @@ internal sealed partial class MainWindow : Window
             {
                 int next = e.Key switch
                 {
-                    Avalonia.Input.Key.Left => (index + kinds.Length - 1) % kinds.Length,
-                    Avalonia.Input.Key.Right => (index + 1) % kinds.Length,
+                    Avalonia.Input.Key.Left => (index + kinds.Count - 1) % kinds.Count,
+                    Avalonia.Input.Key.Right => (index + 1) % kinds.Count,
                     Avalonia.Input.Key.Home => 0,
-                    Avalonia.Input.Key.End => kinds.Length - 1,
+                    Avalonia.Input.Key.End => kinds.Count - 1,
                     _ => -1
                 };
                 if (next < 0) return;
@@ -939,27 +980,30 @@ internal sealed partial class MainWindow : Window
         };
         AutomationProperties.SetName(header, L.T("Typ displeje pro nastavení"));
         config.Children.Add(header);
-        config.Children.Add(DisplaySettings(editedDisplayKind));
+        config.Children.Add(DisplaySettings(editedDisplayKey));
         stack.Children.Add(Card(palette, config));
     }
 
-    private Control DisplaySettings(DisplayKind kind)
+    private Control DisplaySettings(string key)
     {
         var config = Stack(10);
         config.Margin = new Thickness(0, 10, 0, 0);
-        var current = DisplayOptions(kind);
+        var current = DisplayOptions(key);
         void Change(ScoreboardPreferences next)
         {
-            editedDisplayKind = kind;
-            preferences.DisplayOptions[kind.ToString()] = next;
+            editedDisplayKey = key;
+            preferences.DisplayOptions[key] = next;
             SavePreferences();
-            foreach (var display in displays.Where(d => d.Kind == kind)) display.ApplyOptions(next);
+            foreach (var display in displays.Where(d => DisplayKey(d.Kind, d.FixedLane) == key)) display.ApplyOptions(next);
             Refresh();
         }
-        config.Children.Add(PreferenceToggle($"display-brand-{kind}", L.T("Zobrazovat značku FireTime"), current.ShowBrand,
+        config.Children.Add(PreferenceToggle($"display-brand-{key}", L.T("Zobrazovat značku FireTime"), current.ShowBrand,
             value => Change(current with { ShowBrand = value })));
-        config.Children.Add(PreferenceToggle($"display-labels-{kind}", L.T("Zobrazovat názvy proudů"), current.ShowLabels,
+        if (key != "AllLanes")
+            config.Children.Add(PreferenceToggle($"display-labels-{key}", L.T(key == "AllLanes" || key.StartsWith("Lane", StringComparison.Ordinal) ? "Zobrazovat názvy drah" : "Zobrazovat názvy proudů"), current.ShowLabels,
             value => Change(current with { ShowLabels = value })));
+        if (key is "Both" or "Left" or "Right")
+        {
         config.Children.Add(Text(L.T("Styl označení proudů"), palette.Text));
         var labelStyle = new ComboBox { ItemsSource = new[] { L.T("Podle nastavení časomíry (L, P, C)"), L.T("Klasické označení FireTime") }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
         labelStyle.SelectionChanged += (_, _) =>
@@ -968,12 +1012,13 @@ internal sealed partial class MainWindow : Window
                 Change(current with { FollowTimerLabels = labelStyle.SelectedIndex == 0 });
         };
         config.Children.Add(labelStyle);
-        config.Children.Add(PreferenceToggle($"display-phase-{kind}", L.T("Zobrazovat běžný stav pokusu"), current.ShowPhase,
+        }
+        config.Children.Add(PreferenceToggle($"display-phase-{key}", L.T("Zobrazovat běžný stav pokusu"), current.ShowPhase,
             value => Change(current with { ShowPhase = value })));
-        config.Children.Add(PreferenceToggle($"display-fullscreen-{kind}", L.T("Skrýt ovládání na celé obrazovce"), current.HideFullscreenControls,
+        config.Children.Add(PreferenceToggle($"display-fullscreen-{key}", L.T("Skrýt ovládání na celé obrazovce"), current.HideFullscreenControls,
             value => Change(current with { HideFullscreenControls = value })));
-        if (kind == DisplayKind.Both)
-            config.Children.Add(PreferenceToggle($"display-horizontal-{kind}", L.T("Proudy vedle sebe"), current.SideBySide,
+        if (key == "Both")
+            config.Children.Add(PreferenceToggle($"display-horizontal-{key}", L.T("Proudy vedle sebe"), current.SideBySide,
                 value => Change(current with { SideBySide = value })));
         config.Children.Add(Button(L.T("Obnovit výchozí nastavení"), () => Change(new()), icon: UiIcon.Refresh, style: ActionStyle.Quiet));
         config.Children.Add(Text(L.T("Simulace, START, chyby a nesynchronizovaná časomíra zůstávají vždy označené. F11 nebo Esc ukončí celou obrazovku."), palette.Muted));
@@ -983,7 +1028,7 @@ internal sealed partial class MainWindow : Window
 
     private void OpenDisplay(DisplayKind kind, int? lane = null)
     {
-        var display = new ScoreboardWindow(session, kind, DisplayOptions(kind), lane);
+        var display = new ScoreboardWindow(session, kind, DisplayOptions(DisplayKey(kind, lane)), lane);
         string placementKey = lane is int selectedLane ? $"Lane{selectedLane}" : kind.ToString();
         preferences.DisplayWindows.TryGetValue(placementKey, out var saved);
         if (Screens.All.FirstOrDefault(screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) is { } screen)
@@ -1242,7 +1287,11 @@ internal sealed partial class MainWindow : Window
         viewedArchiveId = null;
         historyActionMessage = null;
         session.Changed += RefreshOnSessionChanged;
-        foreach (var display in displays) display.SetSession(next);
+        foreach (var display in displays)
+        {
+            display.SetSession(next);
+            display.ApplyOptions(DisplayOptions(DisplayKey(display.Kind, display.FixedLane)));
+        }
         BuildShell();
     }
 
