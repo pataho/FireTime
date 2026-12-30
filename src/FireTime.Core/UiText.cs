@@ -84,6 +84,7 @@ public sealed class UiText
             ["Dvě dráhy"] = "Two lanes",
             ["Export se nepodařilo uložit. Zkontroluj oprávnění a volné místo."] = "Unable to save the export. Check permissions and free space.",
             ["Export uložen."] = "Export saved.",
+            ["Vyber místní soubor se správnou příponou mimo soubory nastavení a výsledků aplikace."] = "Choose a local file with the correct extension, other than the application settings and results files.",
             ["Exportovat CSV"] = "Export CSV",
             ["Exportovat diagnostiku"] = "Export diagnostics",
             ["FIRETIME   /   SIMULACE"] = "FIRETIME   /   SIMULATION",

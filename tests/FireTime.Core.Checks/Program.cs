@@ -452,12 +452,16 @@ demoClock.Advance(5000);
 allModesDemo.AdvanceReplay();
 demoClock.Advance(6000);
 allModesDemo.AdvanceReplay();
+Check(allModesDemo.LaneMeasurements.SequenceEqual([new LaneMeasurement(4, null, null, 6000)]),
+    "Interrupted four-lane simulation has one official lane capture");
 allModesDemo.ResetReplay();
 demoClock.Advance(20_000);
 allModesDemo.AdvanceReplay();
 Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Ready &&
-    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos,
-    "Reset cancels pending simulation events and preserves completed history");
+    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos + 1 &&
+    allModesDemo.History[^1].IsPartial &&
+    allModesDemo.History[^1].LaneResults!.SequenceEqual([new LaneMeasurement(4, null, null, 6000)]),
+    "Reset cancels pending simulation events and preserves only the captured lane as a partial attempt");
 // Labels belong to one physical start, not to the following attempt.
 var labeled = new DemoSession();
 labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
@@ -856,6 +860,7 @@ var englishLog = SessionExports.DiagnosticsText(localizedEvents, false, englishU
 Check(englishLog.Contains("AB  Measurement start") && !englishLog.Contains("/private/test") &&
     localizedEvents[0].Description == "Start měření", "Localized diagnostics keep raw data and omit private details");
 Check(SessionExports.ResultsCsv([exported], false) == resultCsv, "Localization preserves CSV");
+BetaRegressionChecks.Run();
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 

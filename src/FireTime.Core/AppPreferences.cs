@@ -95,12 +95,17 @@ public sealed class AppPreferenceStore
         error = null;
         try
         {
-            if (!File.Exists(path)) return new();
             using var stream = File.OpenRead(path);
             var prefs = JsonSerializer.Deserialize<AppPreferences>(stream, JsonOptions);
             if (prefs is null || prefs.SchemaVersion != AppPreferences.CurrentSchema)
                 throw new JsonException("Unsupported settings schema.");
             return prefs.Normalize();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Only a genuinely absent path starts a new profile. File.Exists
+            // also returns false for access errors and is not a safe load guard.
+            return new();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {

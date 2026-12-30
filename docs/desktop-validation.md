@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-beta.1 (development); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-beta.1 (development); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware beta, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -104,6 +104,13 @@ The checks open the actual main window and virtual displays in a headless enviro
 
 These are control-tree checks, not pixel/image comparisons, real monitor or DPI validation, native dialog interaction, installation acceptance, or physical timing verification. Those remain manual.
 
+## Beta.1 focused reliability test plan
+
+- With LV 4.70 listening, finish an attempt and immediately click Disconnect; repeat by closing FireTime. Reopen and verify the exact completed result once. Repeat a disconnect or close while only a partial capture exists: no new result unless an explicit AA reset first commits fully captured independent lanes. Reconnect and verify fresh configuration and earlier saved results. See #50 and #4.
+- In a disposable local profile, back up settings/results, exercise corrupt/inaccessible files and an export targeting protected paths. Expect a warning, no overwrite and no result loss. Test valid CSV/TXT export, restart, and upgrade from Alpha.6. See #49.
+- Simulate each mode repeatedly with diagnostic view and multiple virtual displays open; run real competitive attempts and compare every result to the device. CI runs a deterministic 360-capture/360-simulation domain regression with 12 durable reloads; it is not a real-time soak, memory profile or physical timer test. See #48/#20.
+
+Beta package CI additionally upgrades the checksum-pinned published Alpha.6 Windows installer and Linux DEB, confirming unchanged local settings/result bytes and retained results after removal. Desktop launch and actual hardware upgrades remain manual.
 
 ## Beta.1 follow-up to 2026-12-30 physical alpha.6 testing
 
@@ -133,3 +140,4 @@ Retest after beta.1 fixes (#54–60):
 
 This is a retest checklist, not evidence that the beta.1 fixes have passed on
 hardware.
+

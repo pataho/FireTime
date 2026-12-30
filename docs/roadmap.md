@@ -33,14 +33,14 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 - Headless desktop control-tree regression checks for both languages/themes and six simulated timing modes passed on Windows and Linux ([CI run 52743438964](https://github.com/pataho/FireTime/actions/runs/52743438964)). The maintainer completed a manual Alpha.6 check including virtual displays on a 4K monitor on 2026-12-30; detailed mixed-DPI, Linux desktop, upgrade and physical timing scenarios carry into beta.1.
 - Maintainer approved the Alpha.6 pre-release on 2026-12-30. Publish only after final release CI passes. No unrelated feature expansion; beta.1 begins the feature freeze.
 
-### Beta.1 — feature freeze and acceptance
+### Beta.1 — feature freeze and acceptance (in development)
 
 - Complete remaining scenarios in [#20](https://github.com/pataho/FireTime/issues/20): exact millisecond comparison, lane and target assignment, both first-target orders, simultaneous/interleaved attacks, combined masks, reset/recall and interrupted attempts ([#5](https://github.com/pataho/FireTime/issues/5)). Run consecutive attempts with diagnostics and displays active; no lost or duplicate completed results.
 - Verify serial connection/recovery, busy/unavailable port, unplug during measurement and preservation of history ([#4](https://github.com/pataho/FireTime/issues/4)); finish profile acceptance ([#28](https://github.com/pataho/FireTime/issues/28)).
 - Exercise history migration, restart, atomic persistence failures, edits, archive safeguards and CSV; simulation must remain isolated.
 - Verify display placement, independent preferences, mixed DPI/4K, fullscreen and monitor disconnect ([#2](https://github.com/pataho/FireTime/issues/2)), plus real Windows and supported Debian/Ubuntu installation/launch/removal ([#3](https://github.com/pataho/FireTime/issues/3)).
 - Check physical external LED settings and investigate FF/F2/F4 where hardware is available ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)); never invent unsupported semantics. Document unresolved peripheral limitations and their impact.
-- Fix defects, add regression fixtures and repeat beta releases only if needed. No new features after the freeze.
+- Fix defects, add regression fixtures and repeat beta releases only if needed. No new features after the freeze. Code audit tracks serial teardown (#50), storage/export protection (#49) and endurance/dependency checks (#48).
 
 ### RC.1 — release candidate
 

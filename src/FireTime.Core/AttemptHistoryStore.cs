@@ -97,12 +97,13 @@ public sealed class AttemptHistoryStore
     public AttemptHistoryStore(string? filePath = null) =>
         path = filePath ?? Path.Combine(Path.GetDirectoryName(new AppPreferenceStore().FilePath)!, "results.json");
 
+    public string FilePath => path;
+
     public HistoryArchive Load(out string? error)
     {
         error = null;
         try
         {
-            if (!File.Exists(path)) return HistoryArchive.Empty();
             using var stream = File.OpenRead(path);
             using var document = JsonDocument.Parse(stream);
             if (document.RootElement.ValueKind != JsonValueKind.Object ||
@@ -120,6 +121,12 @@ public sealed class AttemptHistoryStore
             if (archive is null || schema is not (2 or 3 or 4) || !ValidArchive(archive with { SchemaVersion = 4 }))
                 throw new JsonException("Invalid or unsupported results archive.");
             return archive with { SchemaVersion = 4 };
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Only a genuinely absent path starts a new profile. File.Exists
+            // also returns false for access errors and is not a safe load guard.
+            return HistoryArchive.Empty();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {

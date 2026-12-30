@@ -24,6 +24,8 @@ internal static class Program
         Console.WriteLine("Headless session started; dispatching checks.");
         session.Dispatch(() =>
         {
+            RunSerialQueue();
+            RunSerialShutdown();
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
@@ -249,6 +251,90 @@ internal static class Program
             window.Close();
             Pump();
             Directory.Delete(path, true);
+        }
+    }
+
+    private static void RunSerialQueue()
+    {
+        var scheduled = new Queue<Action>();
+        var callbacks = new SerialCallbackQueue(scheduled.Enqueue);
+        var delivered = new List<int>();
+        for (int i = 0; i < 100; i++)
+        {
+            int value = i;
+            callbacks.Enqueue(() => delivered.Add(value));
+        }
+        Check(scheduled.Count == 1, "One dispatcher callback scheduled for a burst");
+        scheduled.Dequeue()();
+        Check(delivered.Count == 32 && scheduled.Count == 1, "Serial drain yields after a bounded slice");
+        callbacks.Drain();
+        Check(delivered.SequenceEqual(Enumerable.Range(0, 100)), "Final drain preserves FIFO order");
+        scheduled.Dequeue()();
+        Check(delivered.Count == 100, "Previously scheduled drain cannot redeliver events");
+    }
+
+    private static void RunSerialShutdown()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "firetime-shutdown-" + Guid.NewGuid().ToString("N"));
+        var preferences = new AppPreferenceStore(Path.Combine(path, "settings.json"));
+        var archive = new AttemptHistoryStore(Path.Combine(path, "results.json"));
+        var window = new MainWindow(preferences, archive, new DemoSession(), false);
+        try
+        {
+            window.Show();
+            Pump();
+
+            // The producer has decoded every event, but dispatcher work has not run.
+            // Cancellation completes the fake worker synchronously; stop/close must
+            // drain before disconnect and persistence, not discard queued events.
+            Task Begin(bool complete, bool fault = false)
+            {
+                var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                window.StartListening(TimingDeviceProfiles.Lv470, "TEST", (_, _, opened, receive, failed, token) =>
+                {
+                    token.Register(() => done.TrySetResult());
+                    opened();
+                    var decoder = new Lv470ProtocolDecoder();
+                    receive(decoder.Feed([0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xAB]));
+                    receive(decoder.Feed([0xBA, 0x01, 0x00, 0x68, 0x08]));
+                    if (complete)
+                    {
+                        receive(decoder.Feed([0xBA, 0x02, 0x01, 0x28, 0x14]));
+                        receive(decoder.Feed([0xAA]));
+                    }
+                    if (fault) failed(new IOException("test serial failure"));
+                    return done.Task;
+                });
+                return done.Task;
+            }
+
+            var worker = Begin(true);
+            Check(!worker.IsCompleted && !File.Exists(Path.Combine(path, "results.json")), "Queued result has not yet been delivered");
+            window.StopListeningAsync().GetAwaiter().GetResult();
+            var stored = new AttemptHistoryStore(Path.Combine(path, "results.json")).Load(out var error);
+            Check(error is null && stored.Active.Attempts.Length == 1 &&
+                stored.Active.Attempts[0].ResultMilliseconds == 12814,
+                "Stop drains completed serial capture before disconnect");
+            Pump(); // the previously posted drain must be harmless
+            Begin(false);
+            window.StopListeningAsync().GetAwaiter().GetResult();
+            Check(new AttemptHistoryStore(Path.Combine(path, "results.json")).Load(out _).Active.Attempts.Length == 1,
+                "Stop does not persist a partial capture");
+            Pump();
+            Begin(true, fault: true);
+            window.Close();
+            Pump();
+            stored = new AttemptHistoryStore(Path.Combine(path, "results.json")).Load(out error);
+            Check(error is null && stored.Active.Attempts.Length == 2 &&
+                stored.Active.Attempts[1].ResultMilliseconds == 12814 &&
+                stored.Active.Attempts[1].Number == 3,
+                "Close drains completed capture before fault and shutdown without duplicate records");
+        }
+        finally
+        {
+            if (window.IsVisible) window.Close();
+            Pump();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
         }
     }
 

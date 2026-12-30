@@ -3,7 +3,8 @@
 # Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 param(
     [Parameter(Mandatory=$true)][string]$Installer,
-    [Parameter(Mandatory=$true)][string]$LegacyInstaller
+    [Parameter(Mandatory=$true)][string]$LegacyInstaller,
+    [Parameter(Mandatory=$true)][string]$PreviousInstaller
 )
 $ErrorActionPreference = 'Stop'
 $install = Join-Path $env:LOCALAPPDATA 'Programs\FireTime'
@@ -89,6 +90,25 @@ if (@(Get-ChildItem -Force $install | Where-Object Name -ne 'user-export.csv').C
 Remove-Item $sentinel
 Remove-Item $results
 Remove-Item $install
+Remove-Item $prefs
+# Upgrade the actual published Alpha.6 single-file installer to the Beta build.
+Invoke-Checked $PreviousInstaller $setupArgs
+Assert-Layout $false
+New-Item -ItemType Directory -Path $prefs | Out-Null
+Set-Content -Path $settings -Value '{"PreferredPort":"COM10","Language":"en","ShowAttemptLabel":true}'
+Set-Content -Path $results -Value '{"SchemaVersion":3,"Active":{"Id":"71641202-37a0-4a14-8f25-d22f5be676ec","Name":"Upgrade test","Kind":0,"StartedAt":"2026-12-30T00:00:00Z","EndedAt":null,"Attempts":[{"Number":1,"Lane":1,"LeftMilliseconds":6808,"RightMilliseconds":12814,"FinishedAt":"2026-12-30T00:01:00Z","Mode":10,"DeviceProfileId":"lv-4.70","DeviceModel":"LV 4.70","Label":"Upgrade test"}]},"Archived":[]}'
+$beforeSettingsHash = (Get-FileHash $settings).Hash
+$beforeResultsHash = (Get-FileHash $results).Hash
+Invoke-Checked $Installer $setupArgs
+Assert-Layout $false
+if ((Get-FileHash $settings).Hash -ne $beforeSettingsHash -or (Get-FileHash $results).Hash -ne $beforeResultsHash) {
+    throw 'Alpha.6 upgrade changed existing settings/results bytes'
+}
+Invoke-Checked (Join-Path $install 'unins000.exe') $uninstallArgs
+if ((Test-Path $settings) -or (Get-FileHash $results).Hash -ne $beforeResultsHash) {
+    throw 'Beta uninstall removed results or retained settings'
+}
+Remove-Item $results
 Remove-Item $prefs
 # Also exercise a truly clean installation and removal.
 Invoke-Checked $Installer $setupArgs
