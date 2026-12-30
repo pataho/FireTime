@@ -148,6 +148,10 @@ See the [roadmap](docs/roadmap.md) and [release tracker #39](https://github.com/
 
 Report reproducible bugs or request features through [GitHub Issues](https://github.com/pataho/FireTime/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include in a report. Please share only sanitized diagnostic excerpts. For security-sensitive reports, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
 
+## Code signing policy
+
+FireTime's current public Windows builds are unsigned. The project is preparing to apply for free open-source signing through SignPath Foundation. See the [code signing policy and privacy statement](CODE_SIGNING.md) for the planned approval process and how the application handles local data and network requests.
+
 ## 📄 License
 
 FireTime's original project material is licensed under the **GNU General Public License v3.0 only** ([GPL-3.0-only](LICENSE)), with [additional terms under section 7](ADDITIONAL_TERMS.md).
