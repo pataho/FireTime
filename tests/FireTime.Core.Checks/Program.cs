@@ -319,10 +319,10 @@ try
     var store = new AppPreferenceStore(prefPath);
     var initial = store.Load(out var loadError);
     Check(loadError is null && initial.PreferredPort is null && !initial.LightTheme &&
-        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && !initial.ShowAttemptLabel && initial.PreferredUpdateChannel is null, "Default preferences");
+        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && !initial.ShowAttemptLabel && initial.PreferredUpdateChannel is null && initial.Language == UiText.DefaultLanguage, "Default preferences");
     var configured = initial with
     {
-        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, ShowAttemptLabel = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
+        PreferredPort = "COM10", Language = UiText.EnglishLanguage, LightTheme = true, DiagnosticsEnabled = true, ShowAttemptLabel = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
         MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
         DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
         DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
@@ -330,13 +330,13 @@ try
     Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
     var restored = new AppPreferenceStore(prefPath).Load(out loadError);
     Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
-        restored.DiagnosticsEnabled && restored.ShowAttemptLabel && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
+        restored.Language == UiText.EnglishLanguage && restored.DiagnosticsEnabled && restored.ShowAttemptLabel && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
         restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
         restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
     Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false, PreferredUpdateChannel = UpdateChannel.Release }, out _), "Replace settings atomically");
     Check(new AppPreferenceStore(prefPath).Load(out _) is { PreferredPort: "/dev/ttyUSB0", PreferredUpdateChannel: UpdateChannel.Release }, "Updated settings");
     File.WriteAllText(prefPath, "{\"SchemaVersion\":1,\"PreferredPort\":\"COM10\"}");
-    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null, ShowAttemptLabel: false } && loadError is null, "Legacy settings retain automatic channel default");
+    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null, ShowAttemptLabel: false, Language: UiText.DefaultLanguage } && loadError is null, "Legacy settings retain automatic channel default");
     Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
     var sanitized = (configured with
     {
@@ -778,6 +778,30 @@ Check(new AppPreferences().Normalize().TimerProfileId == TimingDeviceProfiles.Lv
     new AppPreferences { TimerProfileId = "lv-4.57" }.Normalize().TimerProfile is null,
     "Migrate known legacy preferences but never substitute an unknown explicit profile");
 
+// Localization never alters captured values, protocol bytes or the export contract.
+var englishUi = new UiText("en");
+var czechUi = new UiText();
+Check(new UiText("unknown").Language == UiText.DefaultLanguage &&
+    new AppPreferences { Language = "unknown" }.Normalize().Language == UiText.DefaultLanguage,
+    "Unsupported languages fall back to Czech");
+Check(englishUi.Translate("Přehled") == "Dashboard" && czechUi.Translate("Přehled") == "Přehled" &&
+    englishUi.Translate("unlisted") == "unlisted", "Catalog and fallback");
+foreach (var translation in UiText.EnglishTranslations)
+{
+    var sourceArgs = System.Text.RegularExpressions.Regex.Matches(translation.Key, @"\{\d+[^}]*\}").Select(m => m.Value).Order().ToArray();
+    var translatedArgs = System.Text.RegularExpressions.Regex.Matches(translation.Value, @"\{\d+[^}]*\}").Select(m => m.Value).Order().ToArray();
+    Check(sourceArgs.SequenceEqual(translatedArgs), $"Translation preserves format arguments: {translation.Key}");
+    Check(System.Text.CompositeFormat.Parse(translation.Key).MinimumArgumentCount ==
+        System.Text.CompositeFormat.Parse(translation.Value).MinimumArgumentCount, "Valid composite formats");
+}
+Check(englishUi.Format($"Výsledný čas – dráha {2}") == "Final time – lane 2", "Translated dynamic diagnostic");
+Check(englishUi.Format($"{12.345m:0.000}") == "12.345" && czechUi.Format($"{12.345m:0.000}") == "12,345", "Localized numeric presentation");
+var localizedEvents = new[] { new SessionEvent(DateTimeOffset.UnixEpoch, "Start měření", "AB", new("Start měření")),
+    new SessionEvent(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "", DiagnosticMessage.F($"Chyba sériového portu: {"/private/test"}")) };
+var englishLog = SessionExports.DiagnosticsText(localizedEvents, false, englishUi);
+Check(englishLog.Contains("AB  Measurement start") && !englishLog.Contains("/private/test") &&
+    localizedEvents[0].Description == "Start měření", "Localized diagnostics keep raw data and omit private details");
+Check(SessionExports.ResultsCsv([exported], false) == resultCsv, "Localization preserves CSV");
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 

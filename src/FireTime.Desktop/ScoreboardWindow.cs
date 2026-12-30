@@ -41,8 +41,8 @@ internal sealed class ScoreboardWindow : Window
         this.options = options;
         Kind = kind;
         fixedLane = lane;
-        Title = kind switch { DisplayKind.Left => "FireTime — LP", DisplayKind.Right => "FireTime — PP", _ => "FireTime — LP + PP" };
-        if (lane.HasValue) Title = $"FireTime — Dráha {lane}";
+        Title = kind switch { DisplayKind.Left => L.T("FireTime — LP"), DisplayKind.Right => L.T("FireTime — PP"), _ => L.T("FireTime — LP + PP") };
+        if (lane.HasValue) Title = L.F($"FireTime — Dráha {lane}");
         Icon = Branding.CreateWindowIcon();
         Width = 850; Height = 480; MinWidth = 320; MinHeight = 220;
         Background = Brushes.Black;
@@ -65,13 +65,13 @@ internal sealed class ScoreboardWindow : Window
         if (kind != DisplayKind.Right)
         {
             left = Digits();
-            leftCard = Line("LEVÝ PROUD", left, out leftCaption);
+            leftCard = Line(L.T("LEVÝ PROUD"), left, out leftCaption);
             resultPanel.Children.Add(leftCard);
         }
         if (kind != DisplayKind.Left)
         {
             right = Digits();
-            rightCard = Line("PRAVÝ PROUD", right, out rightCaption);
+            rightCard = Line(L.T("PRAVÝ PROUD"), right, out rightCaption);
             resultPanel.Children.Add(rightCard);
         }
         multiPanel = Stack(12);
@@ -88,8 +88,8 @@ internal sealed class ScoreboardWindow : Window
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
         controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(10) };
-        controls.Children.Add(Button("Celá obrazovka / F11", ToggleFullscreen, icon: UiIcon.Fullscreen, lightTheme: false));
-        controls.Children.Add(Button("Zavřít", Close, icon: UiIcon.Close, lightTheme: false));
+        controls.Children.Add(Button(L.T("Celá obrazovka / F11"), ToggleFullscreen, icon: UiIcon.Fullscreen, lightTheme: false));
+        controls.Children.Add(Button(L.T("Zavřít"), Close, icon: UiIcon.Close, lightTheme: false));
         Grid.SetRow(controls, 1);
         root.Children.Add(controls);
         Content = root;
@@ -153,7 +153,7 @@ internal sealed class ScoreboardWindow : Window
 
     internal void RefreshTiming(TimingSnapshot timing)
     {
-        sourceLabel.Text = session.IsSimulation ? "FIRETIME   /   SIMULACE" : "FIRETIME";
+        sourceLabel.Text = session.IsSimulation ? L.T("FIRETIME   /   SIMULACE") : "FIRETIME";
         sourceLabel.Foreground = session.IsSimulation ? Brushes.Orange : Brushes.White;
         sourceLabel.IsVisible = session.IsSimulation || options.ShowBrand;
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
@@ -165,7 +165,7 @@ internal sealed class ScoreboardWindow : Window
         bool supported = oneAttack || (multi && Kind == DisplayKind.Both &&
             (fixedLane is null || mode!.ContainsLane(fixedLane.Value)));
         SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
-            ? "Displej není určen pro tento režim" : LivePhase(session.Phase, timing));
+            ? L.T("Displej není určen pro tento režim") : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
             session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError or AttemptPhase.Recall;
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
@@ -176,9 +176,9 @@ internal sealed class ScoreboardWindow : Window
         if (multiPanel.IsVisible) RefreshMulti(timing, relayCount);
         SetDisplayText(countdown, timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—");
         if (leftCaption is not null)
-            SetDisplayText(leftCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Left) : null) ?? "LEVÝ PROUD");
+            SetDisplayText(leftCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Left) : null) ?? L.T("LEVÝ PROUD"));
         if (rightCaption is not null)
-            SetDisplayText(rightCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Right) : null) ?? "PRAVÝ PROUD");
+            SetDisplayText(rightCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Right) : null) ?? L.T("PRAVÝ PROUD"));
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
     }
@@ -191,16 +191,16 @@ internal sealed class ScoreboardWindow : Window
             if (fixedLane is int lane)
             {
                 var captured = session.GetLaneMeasurement(lane).RelayMilliseconds;
-                rows.Add(($"DRÁHA {lane}", captured, timing, captured.HasValue));
+                rows.Add((L.F($"DRÁHA {lane}"), captured, timing, captured.HasValue));
             }
             else
             {
                 if (session.Phase == AttemptPhase.Running)
-                    rows.Add(("PRŮBĚŽNÝ ČAS", null, timing, false));
+                    rows.Add((L.T("PRŮBĚŽNÝ ČAS"), null, timing, false));
                 foreach (var result in session.LaneMeasurements.Where(lane => lane.RelayMilliseconds.HasValue)
                     .OrderBy(lane => lane.RelayMilliseconds).ThenBy(lane => lane.Lane))
-                    rows.Add(($"DRÁHA {result.Lane}", result.RelayMilliseconds, default, true));
-                if (rows.Count == 0) rows.Add(("ČAS", null, default, false));
+                    rows.Add((L.F($"DRÁHA {result.Lane}"), result.RelayMilliseconds, default, true));
+                if (rows.Count == 0) rows.Add((L.T("ČAS"), null, default, false));
             }
         }
         else
@@ -208,8 +208,8 @@ internal sealed class ScoreboardWindow : Window
             foreach (int lane in fixedLane is int selected ? new[] { selected } : Enumerable.Range(1, session.MeasurementMode!.LaneCount).ToArray())
             {
                 var result = session.GetLaneMeasurement(lane);
-                rows.Add(($"DRÁHA {lane} – LP", result.LeftMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Left)));
-                rows.Add(($"DRÁHA {lane} – PP", result.RightMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Right)));
+                rows.Add((L.F($"DRÁHA {lane} – LP"), result.LeftMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Left)));
+                rows.Add((L.F($"DRÁHA {lane} – PP"), result.RightMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Right)));
             }
         }
         for (int i = 0; i < multiRows.Length; i++)

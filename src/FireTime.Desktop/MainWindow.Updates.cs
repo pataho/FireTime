@@ -26,11 +26,11 @@ internal sealed partial class MainWindow
     private void AddUpdateControls(StackPanel about, string currentVersion)
     {
         about.Children.Add(new Border { Height = 1, Background = palette.Border });
-        about.Children.Add(Text("Aktualizace", palette.Text, 16, true));
-        about.Children.Add(Text("Aktualizační kanál", palette.Text));
+        about.Children.Add(Text(L.T("Aktualizace"), palette.Text, 16, true));
+        about.Children.Add(Text(L.T("Aktualizační kanál"), palette.Text));
         var channelPicker = new ComboBox
         {
-            ItemsSource = new[] { "Release (stabilní verze)", "Pre-release (včetně testovacích verzí)" },
+            ItemsSource = new[] { L.T("Release (stabilní verze)"), L.T("Pre-release (včetně testovacích verzí)") },
             SelectedIndex = SelectedUpdateChannel(currentVersion) == UpdateChannel.PreRelease ? 1 : 0,
             IsEnabled = !checkingUpdates
         };
@@ -48,7 +48,7 @@ internal sealed partial class MainWindow
             RenderUpdateStatus();
         };
         about.Children.Add(channelPicker);
-        updateCheckButton = Button("Zkontrolovat aktualizace", () => _ = CheckUpdatesAsync(currentVersion), icon: UiIcon.Refresh);
+        updateCheckButton = Button(L.T("Zkontrolovat aktualizace"), () => _ = CheckUpdatesAsync(currentVersion), icon: UiIcon.Refresh);
         about.Children.Add(updateCheckButton);
         updateStatusPanel = Stack(8);
         about.Children.Add(updateStatusPanel);
@@ -82,37 +82,37 @@ internal sealed partial class MainWindow
 
     private void RenderUpdateStatus()
     {
-        if (page != "Nastavení" || updateStatusPanel is null || updateCheckButton is null) return;
+        if (page != "Settings" || updateStatusPanel is null || updateCheckButton is null) return;
         var panel = updateStatusPanel;
         updateCheckButton.IsEnabled = !checkingUpdates;
         if (updateChannelPicker is not null) updateChannelPicker.IsEnabled = !checkingUpdates;
         panel.Children.Clear();
         if (preferenceError is not null)
-            panel.Children.Add(Text("Nastavení aktualizačního kanálu se nepodařilo uložit.", palette.Warning));
+            panel.Children.Add(Text(L.T("Nastavení aktualizačního kanálu se nepodařilo uložit."), palette.Warning));
         if (checkingUpdates)
         {
-            panel.Children.Add(Text("Kontroluji dostupnost aktualizací…", palette.Muted));
+            panel.Children.Add(Text(L.T("Kontroluji dostupnost aktualizací…"), palette.Muted));
             return;
         }
         if (updateResult is not { } result) return;
         string message = result.Status switch
         {
-            UpdateStatus.Available => $"Dostupná nová verze: {result.Version}",
-            UpdateStatus.UpToDate => $"Novější verze není dostupná. Nejnovější vydaná verze: {result.Version}.",
-            UpdateStatus.NoPublishedRelease => "Ve vybraném kanálu nebyla nalezena žádná publikovaná verze.",
-            UpdateStatus.RateLimited => "GitHub dočasně omezuje počet požadavků. Zkus to později.",
-            UpdateStatus.InvalidCurrentVersion => "Aktuální verzi aplikace nelze porovnat.",
-            _ => "Aktualizace se nepodařilo zkontrolovat. Ověř připojení k internetu a zkus to znovu."
+            UpdateStatus.Available => L.F($"Dostupná nová verze: {result.Version}"),
+            UpdateStatus.UpToDate => L.F($"Novější verze není dostupná. Nejnovější vydaná verze: {result.Version}."),
+            UpdateStatus.NoPublishedRelease => L.T("Ve vybraném kanálu nebyla nalezena žádná publikovaná verze."),
+            UpdateStatus.RateLimited => L.T("GitHub dočasně omezuje počet požadavků. Zkus to později."),
+            UpdateStatus.InvalidCurrentVersion => L.T("Aktuální verzi aplikace nelze porovnat."),
+            _ => L.T("Aktualizace se nepodařilo zkontrolovat. Ověř připojení k internetu a zkus to znovu.")
         };
         var color = result.Status is UpdateStatus.Available or UpdateStatus.UpToDate ? palette.Good
             : result.Status == UpdateStatus.NoPublishedRelease ? palette.Muted : palette.Warning;
         panel.Children.Add(CopyText(message, color));
         if (result.ReleasePage is Uri link)
         {
-            panel.Children.Add(Button("Stáhnout novou verzi na GitHubu", () => _ = OpenReleasePageAsync(link), true, UiIcon.Download));
+            panel.Children.Add(Button(L.T("Stáhnout novou verzi na GitHubu"), () => _ = OpenReleasePageAsync(link), true, UiIcon.Download));
             if (updateBrowserFailed)
             {
-                panel.Children.Add(Text("Prohlížeč se nepodařilo otevřít. Zkopíruj tento odkaz:", palette.Warning));
+                panel.Children.Add(Text(L.T("Prohlížeč se nepodařilo otevřít. Zkopíruj tento odkaz:"), palette.Warning));
                 panel.Children.Add(CopyText(link.AbsoluteUri, palette.Text));
             }
         }

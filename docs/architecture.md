@@ -44,3 +44,8 @@ Target .NET 10 and Avalonia; the exact desktop and serial-port dependency versio
 
 ## Decisions pending
 Czech/English localization is targeted for alpha.6; release signing is a decision for RC.1. Integration interface/authentication and additional real timing devices are outside the 0.2.0 release scope. See the [roadmap](roadmap.md).
+
+
+## Localization
+
+UI text is resolved by the immutable `UiText` catalog and desktop `L` facade at launch. Diagnostics retain language-neutral templates and raw bytes independently of the presentation. Language preference is local and never changes the timing domain, device identifiers or result CSV format. See [localization](localization.md).
