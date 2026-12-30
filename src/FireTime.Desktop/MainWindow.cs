@@ -33,7 +33,9 @@ internal sealed partial class MainWindow : Window
     private CancellationTokenSource? listenerCancellation;
     private Task? listenerTask;
     private int listenerGeneration;
-    private bool ListenerActive => listenerTask is { IsCompleted: false } || stopping;
+    private SerialCallbackQueue? listenerCallbacks;
+    private bool closeAfterListener;
+    private bool ListenerActive => listenerCallbacks is not null || stopping;
     private readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private readonly List<ScoreboardWindow> displays = [];
     private Palette palette = new(false);
@@ -85,6 +87,15 @@ internal sealed partial class MainWindow : Window
         mainPlacement = new WindowPlacementTracker(this, preferences.MainWindow);
         Closing += (_, e) =>
         {
+            // Stop the worker and deliver accepted serial events before the final save.
+            // Re-enter Closing only after the drain; the ordinary unsaved-data guard still applies.
+            if (ListenerActive)
+            {
+                e.Cancel = true;
+                closeAfterListener = true;
+                if (!stopping) _ = StopListeningAsync();
+                return;
+            }
             PersistHistory();
             if (UnsavedResults && !allowUnsavedClose)
             {
@@ -107,7 +118,9 @@ internal sealed partial class MainWindow : Window
             closing = true;
             listenerGeneration++;
             listenerCancellation?.Cancel();
+            listenerCancellation?.Dispose();
             updateCancellation?.Cancel();
+            liveSession.Changed -= PersistHistory;
             ticker.Stop();
             session.Changed -= RefreshOnSessionChanged;
             foreach (var display in displays.ToArray()) display.Close();
@@ -1049,12 +1062,12 @@ internal sealed partial class MainWindow : Window
                 SelectedItem = preferences.TimerProfile?.DisplayName, PlaceholderText = L.T("Vyber verzi časomíry"), IsEnabled = !ListenerActive };
             connection.Children.Add(Text(L.T("Verze časomíry"), palette.Text, 14, true));
             connection.Children.Add(version);
-            var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = L.T("Vyber sériový port"), MinWidth = 200, IsEnabled = !ListenerActive };
+            var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = L.T("Vyber sériový port"), MinWidth = 200, IsEnabled = !ListenerActive && !listingPorts };
             connection.Children.Add(Text(L.T("Sériový port"), palette.Text, 14, true));
             connection.Children.Add(portChoice);
             var buttons = Wrap();
             var connect = Button(L.T("Začít poslouchat"), StartListening, true, UiIcon.Plug);
-            connect.IsEnabled = !ListenerActive && selectedPort is not null && preferences.TimerProfile is not null;
+            connect.IsEnabled = !ListenerActive && !listingPorts && selectedPort is not null && preferences.TimerProfile is not null;
             version.SelectionChanged += (_, _) =>
             {
                 if (ListenerActive || version.SelectedItem is not string name) return;
@@ -1063,7 +1076,7 @@ internal sealed partial class MainWindow : Window
                 preferences = preferences with { TimerProfileId = profile.Id, TimerVersion = profile.DisplayName };
                 SavePreferences();
                 liveSession.Disconnect();
-                connect.IsEnabled = selectedPort is not null;
+                connect.IsEnabled = !ListenerActive && !listingPorts && selectedPort is not null;
             };
             if (preferences.TimerProfile is null)
                 connection.Children.Add(Text(L.T("Uložená verze časomíry není podporována. Vyber dostupnou verzi."), palette.Warning));
@@ -1075,7 +1088,7 @@ internal sealed partial class MainWindow : Window
                     preferences = preferences with { PreferredPort = selectedPort };
                     SavePreferences();
                 }
-                connect.IsEnabled = !ListenerActive && selectedPort is not null && preferences.TimerProfile is not null;
+                connect.IsEnabled = !ListenerActive && !listingPorts && selectedPort is not null && preferences.TimerProfile is not null;
             };
             var scan = Button(listingPorts ? L.T("Načítám porty…") : L.T("Obnovit porty"), () => _ = RefreshPortsAsync(), icon: UiIcon.Refresh);
             scan.IsEnabled = !ListenerActive && !listingPorts;
@@ -1275,52 +1288,78 @@ internal sealed partial class MainWindow : Window
 
     private void StartListening()
     {
-        if (session.IsSimulation || ListenerActive || selectedPort is null || closing ||
+        if (selectedPort is not string port || listingPorts ||
             preferences.TimerProfile is not { } profile) return;
-        listenerCancellation?.Dispose();
+        StartListening(profile, port, SerialTimingListener.ListenAsync);
+    }
+
+    // The delegate makes the actual lifecycle testable without opening a physical port.
+    internal delegate Task SerialListen(TimingDeviceProfile profile, string port, Action opened,
+        Action<IReadOnlyList<TimingMessage>> received, Action<Exception> failed, CancellationToken token);
+
+    internal void StartListening(TimingDeviceProfile profile, string port, SerialListen listen)
+    {
+        if (session.IsSimulation || ListenerActive || closing || closeAfterListener) return;
         var cancellation = new CancellationTokenSource();
         listenerCancellation = cancellation;
         int generation = ++listenerGeneration;
-        string port = selectedPort;
+        var callbacks = new SerialCallbackQueue(drain => Dispatcher.UIThread.Post(drain));
+        listenerCallbacks = callbacks;
         liveSession.BeginConnection(profile);
-        void Post(Action action) => Dispatcher.UIThread.Post(() =>
+        void Post(Action action) => callbacks.Enqueue(() =>
         {
             if (!closing && generation == listenerGeneration) action();
         });
-        listenerTask = SerialTimingListener.ListenAsync(profile, port,
+        listenerTask = listen(profile, port,
             () => Post(liveSession.PortOpened),
             frames => Post(() => liveSession.Receive(frames)),
             error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message)),
             cancellation.Token);
-        _ = ObserveListenerAsync(listenerTask, generation);
+        _ = ObserveListenerAsync(listenerTask, generation, callbacks);
         Refresh();
     }
 
-    private async Task ObserveListenerAsync(Task worker, int generation)
+    private async Task ObserveListenerAsync(Task worker, int generation, SerialCallbackQueue callbacks)
     {
         try { await worker; }
-        catch (Exception)
-        {
-            if (!closing && generation == listenerGeneration)
-                liveSession.Disconnect(L.T("Poslech časomíry byl neočekávaně ukončen."));
-        }
-        if (!closing && generation == listenerGeneration) RefreshOnSessionChanged();
+        catch (Exception) { /* Unexpected worker failure is handled below, after the accepted callbacks. */ }
+        if (closing || generation != listenerGeneration || stopping) return;
+        callbacks.Drain();
+        if (liveSession.Connection is DeviceConnection.Opening or DeviceConnection.WaitingForConfiguration or DeviceConnection.Connected)
+            liveSession.Disconnect(L.T("Poslech časomíry byl neočekávaně ukončen."));
+        FinishListener();
+        Refresh();
     }
 
-    private async Task StopListeningAsync()
+    private void FinishListener()
     {
-        if (stopping) return;
-        stopping = true;
         listenerGeneration++;
-        listenerCancellation?.Cancel();
-        liveSession.Disconnect();
-        if (listenerTask is { } worker)
-            try { await worker; } catch (Exception) { /* Observed by the listener; teardown must finish. */ }
         listenerTask = null;
+        listenerCallbacks = null;
         listenerCancellation?.Dispose();
         listenerCancellation = null;
+    }
+
+    internal async Task StopListeningAsync()
+    {
+        if (stopping || listenerCallbacks is not { } callbacks) return;
+        stopping = true;
+        listenerCancellation?.Cancel();
+        Refresh();
+        if (listenerTask is { } worker)
+            try { await worker; } catch (Exception) { /* Teardown must finish. */ }
+        // All callbacks accepted by the worker are now enqueued. Apply them
+        // before invalidating the generation or clearing incomplete live state.
+        callbacks.Drain();
+        liveSession.Disconnect();
+        FinishListener();
         stopping = false;
         if (!closing) Refresh();
+        if (closeAfterListener)
+        {
+            closeAfterListener = false;
+            if (!closing) Dispatcher.UIThread.Post(Close);
+        }
     }
 
     private void Diagnostics(StackPanel stack)
