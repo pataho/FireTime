@@ -164,7 +164,12 @@ jobs:
           if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
             throw 'Legacy installer checksum mismatch'
           }
-          & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy
+          $previous = Join-Path $env:RUNNER_TEMP 'FireTime-alpha6-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-alpha.6/FireTime-0.2.0-alpha.6-win-x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '05AC134CC8BBA124A48EA73D1C59041CE6F98391AC361B7026F471D2ADB1E0C7') {
+            throw 'Alpha.6 installer checksum mismatch'
+          }
+          & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy -PreviousInstaller $previous
       - name: Build Debian and Ubuntu package
         if: runner.os == 'Linux'
         shell: bash
@@ -175,10 +180,14 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
+          mkdir -p artifacts/previous
+          curl --fail --location --retry 3 --output artifacts/previous/FireTime-0.2.0-alpha.6-linux-amd64.deb 'https://github.com/pataho/FireTime/releases/download/v0.2.0-alpha.6/FireTime-0.2.0-alpha.6-linux-amd64.deb'
+          echo 'acc1bbfe174b27d8a58fb13d10800dbb9d5a457e3ca6464d33a29e8d47695ccb  artifacts/previous/FireTime-0.2.0-alpha.6-linux-amd64.deb' | sha256sum -c -
           failed=0
           for image in debian:12-slim debian:13-slim ubuntu:22.04 ubuntu:24.04 ubuntu:26.04; do
             echo "::group::Package lifecycle on $image"
             if ! docker run --rm -v "$PWD/artifacts/installers:/packages:ro" \
+              -v "$PWD/artifacts/previous:/previous:ro" \
               -v "$PWD/packaging/linux/smoke-test.sh:/smoke-test.sh:ro" \
               "$image" bash /smoke-test.sh; then
               echo "::error::Package lifecycle failed on $image"
