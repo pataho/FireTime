@@ -48,6 +48,7 @@ jobs:
       - run: dotnet build tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj --configuration Release
       - run: dotnet run --project tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj --configuration Release --no-build
       - run: dotnet build src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release
+      - run: dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release
       - name: Publish preview
         run: dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime ${{ matrix.os == 'windows-latest' && 'win-x64' || 'linux-x64' }} --self-contained true --output artifacts/FireTime
       - name: Collect exact published dependency licenses

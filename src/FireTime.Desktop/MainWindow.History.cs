@@ -13,7 +13,7 @@ namespace FireTime.Desktop;
 
 internal sealed partial class MainWindow
 {
-    private readonly FireTime.Core.AttemptHistoryStore historyStore = new();
+    private readonly FireTime.Core.AttemptHistoryStore historyStore;
     private HistoryArchive archive;
     private Guid? viewedArchiveId;
     private int savedCount;

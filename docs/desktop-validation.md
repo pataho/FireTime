@@ -95,3 +95,11 @@ The subsequent hosted Windows and Ubuntu builds both passed checkout, verified t
 ## Alpha.6 localization
 
 Follow the manual acceptance checklist in [localization](localization.md). Record the build, platform, language and outcome; visual and physical checks are pending.
+
+## Automated desktop control-tree checks
+
+Run `dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release`. Windows and Linux CI run this executable before publishing preview packages. The test-only Avalonia.Headless package uses the same pinned version as the desktop UI; it is not referenced by the application or published packages.
+
+The checks open the actual main window and virtual displays in a headless environment, use isolated temporary preferences/results paths, disable port enumeration and periodic background work, and advance a deterministic simulation clock. They exercise Czech and English, light and dark themes, normal and compact window sizes, all six modes, target errors, preparation, partial captures, per-lane running and finished values, result highlighting labels, history/navigation, diagnostics, and selecting a new language during an active attempt without restarting or storing simulated results.
+
+These are control-tree checks, not pixel/image comparisons, real monitor or DPI validation, native dialog interaction, installation acceptance, or physical timing verification. Those remain manual.
