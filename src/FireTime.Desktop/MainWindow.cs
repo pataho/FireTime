@@ -326,7 +326,7 @@ internal sealed partial class MainWindow : Window
                     input.CaretIndex = Math.Min(labelCaret, input.Text?.Length ?? 0);
                 }
             }, DispatcherPriority.Loaded);
-        if (page is ("Diagnostika" or "Nastavení" or "Displeje") && offset > 0)
+        if (page is ("Diagnostika" or "Nastavení" or "Displeje" or "Výsledky") && offset > 0)
         {
             // On a content replacement the old offset can be coerced against a
             // transient extent. Reapply it once the replacement has been laid out.
@@ -709,7 +709,7 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(picker);
             if (viewingArchive is not null)
-                stack.Children.Add(Text("Archivované výsledky lze exportovat nebo smazat celý archiv.", palette.Muted));
+                stack.Children.Add(Text("Archivované výsledky lze exportovat, upravit jejich označení nebo smazat celý archiv.", palette.Muted));
         }
         IReadOnlyList<CompletedAttempt> shownAttempts = viewingArchive is { } past ? past.Attempts : session.History;
         var export = Button("Exportovat CSV", () => _ = SaveExportAsync(
@@ -752,6 +752,14 @@ internal sealed partial class MainWindow : Window
             result.LineSpacing = 6;
             string attemptLabel = string.IsNullOrWhiteSpace(attempt.Label) ? "" : $"  ·  {attempt.Label}";
             string deviceLabel = attempt.DeviceModel ?? "Model neznámý";
+            Guid? editArchiveId = viewingArchive?.Id;
+            var edit = Button("Upravit označení", () => _ = EditAttemptLabelAsync(attempt, editArchiveId), style: ActionStyle.Quiet);
+            edit.IsEnabled = session.CanManageHistory;
+            AutomationProperties.SetName(edit, $"Upravit označení pokusu {attempt.Number}");
+            var resultContent = Stack(6);
+            edit.HorizontalAlignment = HorizontalAlignment.Right;
+            resultContent.Children.Add(result);
+            resultContent.Children.Add(edit);
             if (attempt.LaneResults is { } lanes)
             {
                 result.Text = $"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {deviceLabel}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n" +
@@ -759,7 +767,7 @@ internal sealed partial class MainWindow : Window
                         lane.RelayMilliseconds.HasValue
                             ? $"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s"
                             : $"Dráha {lane.Lane}  ·  LP {Time(lane.LeftMilliseconds)} s  ·  PP {Time(lane.RightMilliseconds)} s  ·  C {Time(lane.ResultMilliseconds)} s"));
-                stack.Children.Add(Card(palette, result));
+                stack.Children.Add(Card(palette, resultContent));
                 continue;
             }
             result.Inlines = new InlineCollection
@@ -770,7 +778,7 @@ internal sealed partial class MainWindow : Window
                 new LineBreak(),
                 new Run { Text = $"Výsledný čas: {Time(attempt.ResultMilliseconds)} s", Foreground = palette.Good }
             };
-            stack.Children.Add(Card(palette, result));
+            stack.Children.Add(Card(palette, resultContent));
         }
 
         // Do not insert controls above selected results. Only expose manual

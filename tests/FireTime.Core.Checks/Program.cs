@@ -456,6 +456,32 @@ labeled.Apply([0xAB]);
 labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
 labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(labeled.History.Count == 2 && labeled.History[1].Label is null, "Reset discards aborted label");
+// Completed labels remain editable local metadata; physical captures and next draft stay unchanged.
+var editDemo = new DemoSession();
+editDemo.SetNextAttemptLabel("Původní");
+editDemo.Apply([0xAB]);
+editDemo.Apply([0xBA, 1, 0, 0x68, 0x08]);
+editDemo.Apply([0xBA, 2, 1, 0x28, 0x14]);
+var originalEdit = editDemo.History[0];
+editDemo.SetNextAttemptLabel("Další tým");
+Check(editDemo.TryChangeAttemptLabel(originalEdit, "  Opravený tým  ") &&
+    editDemo.History[0] == (originalEdit with { Label = "Opravený tým" }) &&
+    editDemo.CurrentAttemptLabel == "Opravený tým" && editDemo.NextAttemptLabel == "Další tým",
+    "Relabel a completed attempt without changing captures, identity or next attempt draft");
+Check(!editDemo.TryChangeAttemptLabel(originalEdit, "Stale") &&
+    !editDemo.TryChangeAttemptLabel(editDemo.History[0], new string('a', 81)) &&
+    !editDemo.TryChangeAttemptLabel(editDemo.History[0], "bad\nlabel"), "Reject stale and invalid label changes");
+editDemo.Apply([0xAA]);
+editDemo.Apply([0xA5]);
+Check(editDemo.CurrentAttemptLabel == "Opravený tým", "Recall uses corrected cached label");
+editDemo.Apply([0xAA]);
+editDemo.Apply([0x55]);
+Check(!editDemo.TryChangeAttemptLabel(editDemo.History[0], "Blocked"), "Cannot relabel during preparation");
+editDemo.Apply([0xAB]);
+Check(!editDemo.TryChangeAttemptLabel(editDemo.History[0], "Blocked"), "Cannot relabel during live attempt");
+editDemo.Apply([0xAA]);
+Check(editDemo.TryChangeAttemptLabel(editDemo.History[0], "  ") && editDemo.History[0].Label is null &&
+    editDemo.History[0] == (originalEdit with { Label = null }), "Blank removes only the label");
 var labeledRelay = new TimingSession(false);
 var labeledParser = new Lv470ProtocolDecoder();
 labeledRelay.BeginConnection();
@@ -602,6 +628,19 @@ try
     Check(restored.History.Count == 2 && restored.History[1].Number == 8 && restored.History[0].DeviceModel is null &&
         restored.History[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && restored.History[1].DeviceModel == "LV 4.70", "Restored history numbering");
     Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    var beforeEdit = restored.History[1];
+    Check(!restored.TryChangeAttemptLabel(beforeEdit, "New name") &&
+        !restored.TryChangeAttemptLabel(beforeEdit, "New name", _ => false) &&
+        ReferenceEquals(restored.History[1], beforeEdit) &&
+        restored.CurrentAttemptLabel == beforeEdit.Label,
+        "Live edit requires durable commit; failed write leaves capture and cache unchanged");
+    Check(restored.TryChangeAttemptLabel(beforeEdit, "SDH Test", proposed =>
+        store.TrySave(loaded.WithAttempts(proposed), out _)), "Commit label edit to live archive");
+    var afterEdit = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && afterEdit.Active.Attempts[1] == (beforeEdit with { Label = "SDH Test" }) &&
+        restored.History[1] == afterEdit.Active.Attempts[1] &&
+        SessionExports.ResultsCsv(restored.History, false).Contains("\"SDH Test\";\"LV 4.70\""),
+        "Corrected live label persists and exports without altering result or model");
     Check(store.TrySave(loaded.WithAttempts([]), out _) &&
         new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
@@ -635,6 +674,19 @@ try
         "Clearing current session preserves earlier archives");
     Check(competition.StartNew("Další", ResultSessionKind.Training, now, []).Archived.Length == 2,
         "Empty sessions do not create archive entries");
+    var oldArchivedAttempt = competition.Archived[1].Attempts[0];
+    Guid archivedId = competition.Archived[1].Id;
+    Check(!competition.TryChangeArchivedAttemptLabel(competition.Active.Id, oldArchivedAttempt, "Wrong", out _) &&
+        !competition.TryChangeArchivedAttemptLabel(competition.Archived[0].Id, oldArchivedAttempt with { }, "Wrong", out _),
+        "Archive label edit requires an existing archived session and exact current record");
+    Check(competition.TryChangeArchivedAttemptLabel(archivedId, oldArchivedAttempt, "Archivovaný tým", out var relabeledArchive) &&
+        relabeledArchive.Archived[1].Attempts[0] == (oldArchivedAttempt with { Label = "Archivovaný tým" }) &&
+        ReferenceEquals(relabeledArchive.Archived[0], competition.Archived[0]) &&
+        ReferenceEquals(relabeledArchive.Active, competition.Active) &&
+        ReferenceEquals(competition.Archived[1].Attempts[0], oldArchivedAttempt), "Edit only selected archived attempt");
+    Check(store.TrySave(relabeledArchive, out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Archived[1].Attempts[0].Label == "Archivovaný tým",
+        "Archived label edit survives reopening");
     var duplicateNames = competition with
     {
         Archived = [competition.Archived[0], competition.Archived[1] with { Name = competition.Archived[0].Name }]

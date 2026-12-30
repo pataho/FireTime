@@ -120,6 +120,43 @@ public class TimingSession
         return true;
     }
 
+    /// <summary>Validate local team/attempt metadata. Blank means no label; captured fields never change.</summary>
+    public static bool TryNormalizeAttemptLabel(string? value, out string? normalized)
+    {
+        normalized = null;
+        if (value is null) return true;
+        if (value.Length > MaxAttemptLabelLength || value.Any(char.IsControl)) return false;
+        string trimmed = value.Trim();
+        normalized = trimmed.Length == 0 ? null : trimmed;
+        return true;
+    }
+
+    /// <summary>Relabel one existing completed record. For live history the caller must commit the proposed
+    /// history durably before any in-memory change. The expected object prevents stale-dialog edits.</summary>
+    public bool TryChangeAttemptLabel(CompletedAttempt expected, string? value,
+        Func<IReadOnlyList<CompletedAttempt>, bool>? persist = null)
+    {
+        if (!CanManageHistory || (!IsSimulation && persist is null) ||
+            !TryNormalizeAttemptLabel(value, out var label)) return false;
+        int index = history.FindIndex(attempt => ReferenceEquals(attempt, expected));
+        if (index < 0) return false;
+        if (expected.Label == label) return true;
+        var replacement = expected with { Label = label };
+        var proposed = history.ToArray();
+        proposed[index] = replacement;
+        if (!IsSimulation && !persist!(proposed)) return false;
+
+        history[index] = replacement;
+        if (ReferenceEquals(lastCapturedAttempt, expected))
+        {
+            lastCapturedAttempt = replacement;
+            if (Phase is AttemptPhase.Complete or AttemptPhase.Recall)
+                CurrentAttemptLabel = label;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
     /// <summary>Only a completed, verified one-attack pair has an overall result. Both sides match on a tie.</summary>
     public bool IsResultSide(AttackSide side) =>
         (Phase is AttemptPhase.Complete or AttemptPhase.Recall) && MeasurementMode?.SelectLaneOnFirstResult == true &&
