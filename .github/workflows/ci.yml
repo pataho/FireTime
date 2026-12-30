@@ -187,14 +187,14 @@ jobs:
           path: artifacts/installers/
           if-no-files-found: error
 
-  # One-off alpha.5 release: only an explicitly titled merge to main may publish.
-  release-0-2-alpha-5:
+  # One-off alpha.6 release: only an explicitly titled merge to main may publish.
+  release-0-2-alpha-6:
     needs: checks
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.5')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-alpha.6')
     runs-on: ubuntu-latest
     concurrency:
-      group: release-v0.2.0-alpha.5
+      group: release-v0.2.0-alpha.6
       cancel-in-progress: false
     permissions:
       contents: write
@@ -209,36 +209,34 @@ jobs:
           set -euo pipefail
           test -f release-input/FireTime-preview-windows-latest/FireTime.exe
           test -f release-input/FireTime-preview-ubuntu-latest/FireTime
-          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.5-win-x64-setup.exe
-          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.5-linux-amd64.deb
+          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.6-win-x64-setup.exe
+          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.6-linux-amd64.deb
           mkdir -p release
-          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.5-win-x64.zip .)
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-alpha.6-win-x64.zip .)
           chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
-          tar -czf release/FireTime-0.2.0-alpha.5-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
-          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.5-win-x64-setup.exe release/
-          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.5-linux-amd64.deb release/
+          tar -czf release/FireTime-0.2.0-alpha.6-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-alpha.6-win-x64-setup.exe release/
+          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-alpha.6-linux-amd64.deb release/
           (cd release && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
-      - name: Publish approved hardware alpha
+      - name: Publish approved feature alpha
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v0.2.0-alpha.5 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-alpha.5" >/dev/null 2>&1; then
+          if gh release view v0.2.0-alpha.6 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-alpha.6" >/dev/null 2>&1; then
             echo "::error::Release or tag already exists; refusing to overwrite it."
             exit 1
           fi
           cat > release-notes.md <<'EOF'
-          FireTime hardware alpha: multi-mode timing and results.
+          FireTime Alpha.6: Czech/English localization and desktop regression checks.
 
           ## What's new
-          - Version-specific receive profiles and typed protocol messages; LV 4.70 remains the only registered device.
-          - Support all six LV 4.70 measurement modes, including four relay modes and simultaneous two attacks.
-          - Mode-aware dashboard and virtual displays, independent running lane times and complete results.
-          - Optional team/attempt labels, editable on completed results, result time and date, schema-3 history migration and CSV mode/rank fields.
-          - Simulate all six timing modes, without a physical timer; new completed results and CSV record the device model.
-          - Preserve settings scroll when changing application preferences.
-          - Exact hardware capture regression fixtures and split-frame checks.
+          - Czech and English application localization, including settings, diagnostics, dialogs and virtual displays.
+          - Persistent language preference; changes take effect at the next launch without interrupting an active session.
+          - Headless desktop regression checks for all six simulation modes in both languages and themes.
+          - Existing captured times, saved history, team labels, raw HEX and CSV format remain unchanged.
+          - Documented privacy and code signing policy; Windows packages remain unsigned.
 
           ## Download and install
           - Windows x64: setup EXE or portable ZIP.
@@ -247,6 +245,6 @@ jobs:
           - Packages are self-contained and unsigned. Install over the existing installation; back up result archives before upgrading or downgrading.
 
           ## Validation and limitations
-          LV 4.70 measurement formats were captured on physical hardware. Automated Windows and Linux regression and package checks must pass before publication. Physical application acceptance, combined readiness masks, A5 edge cases, external displays and mixed-DPI testing remain pending. The physical timer remains authoritative; no commands are transmitted. This is a pre-release, not certified official competition timing.
+          The maintainer completed a manual Alpha.6 check, including virtual displays on a 4K monitor, on 2026-12-30. Automated Windows and Linux regression and package checks must pass before publication. Detailed physical timer, mixed-DPI/multi-monitor, Linux desktop and upgrade acceptance remain tracked for beta/RC. LV 4.70 remains the only supported timing profile. The physical timer remains authoritative; no commands are transmitted. This is the final planned feature alpha, not a stable release.
           EOF
-          gh release create v0.2.0-alpha.5 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.5 — Multi-mode timing and results" --notes-file release-notes.md
+          gh release create v0.2.0-alpha.6 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-alpha.6 — Localization and desktop regression checks" --notes-file release-notes.md

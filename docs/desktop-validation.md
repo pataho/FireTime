@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.5; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -68,7 +68,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
 - Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
 
-## Alpha.6 and beta/RC acceptance — planned
+## Alpha.6 and beta/RC acceptance
 
 - Alpha.6 (#31): verify Czech/English resources, fallback, persisted language, navigation, dialogs and open displays; switch languages during measurement and verify serial reception and captured data are unchanged. Test both themes, DPI, narrow layouts and CSV compatibility. Document restart behavior if needed.
 - Beta.1: complete measurement-critical physical checks below and all remaining applicable #20 scenarios. Repeat data integrity tests on the exact build and real supported desktops, including mixed-DPI displays and serial recovery. Track external LED limitations separately; no guessed behavior.
@@ -94,7 +94,7 @@ The subsequent hosted Windows and Ubuntu builds both passed checkout, verified t
 
 ## Alpha.6 localization
 
-Follow the manual acceptance checklist in [localization](localization.md). Record the build, platform, language and outcome; visual and physical checks are pending.
+Follow the manual acceptance checklist in [localization](localization.md). On 2026-12-30, the maintainer confirmed completion of the manual Alpha.6 check, including virtual displays on a 4K monitor, and approved release. Integrated Windows/Linux [CI run 52743438964](https://github.com/pataho/FireTime/actions/runs/52743438964) passed. Specific DPI combinations, Linux desktop, upgrade and physical timing cases not individually recorded remain in the beta/RC acceptance tracker (#20).
 
 ## Automated desktop control-tree checks
 
