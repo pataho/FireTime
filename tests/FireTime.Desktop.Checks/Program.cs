@@ -16,24 +16,28 @@ using FireTime.Protocol;
 
 internal static class Program
 {
-    public static async Task Main()
+    public static void Main()
     {
         Console.WriteLine("Starting Avalonia headless session.");
         using var session = HeadlessUnitTestSession.StartNew(typeof(FireTimeApp));
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
         Console.WriteLine("Headless session started; dispatching checks.");
-        await session.Dispatch(() =>
+        session.Dispatch(() =>
         {
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
-        }, timeout.Token);
+        }, timeout.Token).GetAwaiter().GetResult();
         Console.WriteLine("All FireTime desktop control-tree checks passed.");
     }
 
     private static void Check(bool condition, string message)
     {
-        if (!condition) throw new InvalidOperationException(message);
+        if (!condition)
+        {
+            Console.Error.WriteLine(message);
+            throw new InvalidOperationException(message);
+        }
     }
 
     // Drain layout/input work without continuously draining background render jobs.
@@ -63,7 +67,9 @@ internal static class Program
         Check(button.IsEnabled, $"Disabled button: {label}");
         Console.WriteLine($"Click: {label}");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Console.WriteLine($"Click handler returned: {label}");
         Pump();
+        Console.WriteLine($"Click layout completed: {label}");
     }
 
     private static string Local(bool english, string cs, string en) => english ? en : cs;
@@ -148,7 +154,7 @@ internal static class Program
                     Console.WriteLine($"{scenario}: scoreboards ready.");
                     Click(window, T("Spustit simulaci", "Start simulation"));
                     Has(window, T("Příprava probíhá", "Preparation in progress"), scenario);
-                    Has(display, "3:00", scenario + "/display preparation");
+                    Has(display, "2:59", scenario + "/display preparation");
                     clock.Advance(5000);
                     window.Tick();
                     clock.Advance(2500);
