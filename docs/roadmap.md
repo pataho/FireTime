@@ -5,7 +5,7 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 ## Released foundations
 
 - 0.1 desktop preview: Czech Avalonia shell, simulation and independent full-screen displays.
-- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package. Alpha.4 is the last published release when this plan was written.
+- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package. Alpha.4 is the preceding published release.
 
 ## Development to 0.2.0
 
@@ -17,13 +17,13 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 | 0.2.0-rc.1 | Release candidate | No release blockers, final distribution and documentation acceptance, CI |
 | 0.2.0 | Stable release | Approved RC evidence, supported scope and limitations documented, verified release assets |
 
-### Alpha.5 — multi-mode timing (implemented; release pending)
+### Alpha.5 — multi-mode hardware pre-release (acceptance ongoing)
 
 - All six LV 4.70 modes: one attack, two simultaneous attacks, and one to four independent relay lanes. Hardware result formats captured; mode-aware session, overview, displays, results, history and CSV implemented ([#5](https://github.com/pataho/FireTime/issues/5)).
 - Device-neutral timing domain, profile capabilities and version-specific decoder/serial settings, with a test-only synthetic profile. LV 4.70 is the only supported real profile ([#28](https://github.com/pataho/FireTime/issues/28)).
 - Six-mode simulation, optional labels captured at start, editable completed labels including archives, compact pencil action, recorded device profile/model, time followed by date, settings scroll preservation and schema-3 migrations.
 - Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed; follow-up documentation CI must pass before integration/release.
-- Before publishing: smoke-test six modes in simulation and with LV 4.70 (including reset/recall, exact lane/target values and displays), verify result edit/copy/export, settings and history after restart, and upgrade from alpha.4 without losing saved data. Record failures or blocked checks; do not approve known data-integrity or result-mapping defects. Do not mark comprehensive physical acceptance as complete without evidence.
+- Physical acceptance remains open: smoke-test six modes in simulation and with LV 4.70 (including reset/recall, exact lane/target values and displays), verify result edit/copy/export, settings and history after restart, and upgrade from alpha.4 without losing saved data. Unrecorded physical checks remain unverified and carry into beta.1. Do not approve known data-integrity or result-mapping defects.
 
 ### Alpha.6 — localization (last planned feature alpha)
 
