@@ -23,7 +23,7 @@ public static class SessionExports
 
     public static string ResultsCsv(IEnumerable<CompletedAttempt> attempts, bool simulation)
     {
-        var csv = new StringBuilder("Pokus;Dráha;Dokončeno (ISO 8601);LP (s);PP (s);Výsledek (s);Zdroj;Režim;Pořadí;Označení\r\n");
+        var csv = new StringBuilder("Pokus;Dráha;Dokončeno (ISO 8601);LP (s);PP (s);Výsledek (s);Zdroj;Režim;Pořadí;Označení;Model časomíry\r\n");
         foreach (var attempt in attempts)
         {
             var lanes = attempt.LaneResults ?? [new LaneMeasurement(attempt.Lane, attempt.LeftMilliseconds, attempt.RightMilliseconds, null)];
@@ -31,7 +31,7 @@ public static class SessionExports
             {
                 int rank = 1 + lanes.Count(other => other.ResultMilliseconds < lane.ResultMilliseconds);
                 csv.Append(FormattableString.Invariant(
-                    $"{attempt.Number};{lane.Lane};{attempt.FinishedAt:O};{Seconds(lane.LeftMilliseconds)};{Seconds(lane.RightMilliseconds)};{Seconds(lane.ResultMilliseconds)};{(simulation ? "Simulace" : "Časomíra")};{attempt.Mode};{rank};{CsvLabel(attempt.Label)}\r\n"));
+                    $"{attempt.Number};{lane.Lane};{attempt.FinishedAt:O};{Seconds(lane.LeftMilliseconds)};{Seconds(lane.RightMilliseconds)};{Seconds(lane.ResultMilliseconds)};{(simulation ? "Simulace" : "Časomíra")};{attempt.Mode};{rank};{CsvLabel(attempt.Label)};{CsvLabel(attempt.DeviceModel)}\r\n"));
             }
         }
         return csv.ToString();

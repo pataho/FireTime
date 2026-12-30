@@ -98,6 +98,10 @@ public sealed class AttemptHistoryStore
         {
             if (attempt is null || attempt.Number <= previous || !Enum.IsDefined(attempt.Mode)) return false;
             if (attempt.Label is { } label && (label.Length > TimingSession.MaxAttemptLabelLength || label.Any(char.IsControl))) return false;
+            // Earlier schemas and early schema-3 results had no model metadata. Never infer it.
+            if ((attempt.DeviceProfileId is null) != (attempt.DeviceModel is null) ||
+                (attempt.DeviceProfileId is { } id && (string.IsNullOrWhiteSpace(id) || id.Length > 128 || id.Any(char.IsControl))) ||
+                (attempt.DeviceModel is { } model && (string.IsNullOrWhiteSpace(model) || model.Length > 128 || model.Any(char.IsControl)))) return false;
             static bool ValidTime(int? time) => time is >= 0 and <= FireTime.Protocol.TimingModes.MaximumSupportedMilliseconds;
             if (attempt.Mode == FireTime.Protocol.LaneMode.OneAttack)
             {

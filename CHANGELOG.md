@@ -2,7 +2,9 @@
 
 ## Unreleased (0.2.0-alpha.5) — Multi-mode timing and results
 
-- Separate the common timing topology and profile capabilities from LV wire decoding; support typed absolute-side results and reject incompatible modes or out-of-range data.\n- Introduce version-aware receive profiles and typed protocol messages; LV 4.70 remains the only registered device. Unknown profiles cannot connect.
+- Separate the common timing topology and profile capabilities from LV wire decoding; support typed absolute-side results and reject incompatible modes or out-of-range data.
+- Introduce version-aware receive profiles and typed protocol messages; LV 4.70 remains the only registered device. Unknown profiles cannot connect.
+- Simulate all six timing modes with scheduled independent captures, and store the device profile ID and model name with new completed results and CSV exports. Older results retain unknown model metadata.
 - Preserve settings scroll position when changing application preferences and restoring switch focus.
 - Show result time followed by date; display individual running lane times and avoid assuming a timing mode before synchronization.
 - Add an optional dashboard field for a local team or attempt label, captured at start and preserved in completed results and CSV. Disabled by default; up to 80 characters.

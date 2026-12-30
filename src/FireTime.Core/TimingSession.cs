@@ -15,7 +15,8 @@ public sealed record LaneMeasurement(int Lane, int? LeftMilliseconds, int? Right
         (LeftMilliseconds is int left && RightMilliseconds is int right ? Math.Max(left, right) : null);
 }
 public sealed record CompletedAttempt(int Number, int Lane, int? LeftMilliseconds, int? RightMilliseconds, DateTimeOffset FinishedAt,
-    LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null, string? Label = null)
+    LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null, string? Label = null,
+    string? DeviceProfileId = null, string? DeviceModel = null)
 {
     public int ResultMilliseconds => LaneResults is { Length: > 0 } lanes
         ? lanes.Min(lane => lane.ResultMilliseconds!.Value)
@@ -433,7 +434,8 @@ public class TimingSession
     {
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
-        var completed = new CompletedAttempt(AttemptNumber, lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow(), Label: CurrentAttemptLabel);
+        var completed = new CompletedAttempt(AttemptNumber, lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow(), Label: CurrentAttemptLabel,
+            DeviceProfileId: profile.Id, DeviceModel: profile.DisplayName);
         lastCapturedAttempt = completed;
         lastCapturedFirstSide = firstSide;
         history.Add(completed);
@@ -543,7 +545,7 @@ public class TimingSession
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
         var completed = new CompletedAttempt(AttemptNumber, 0, null, null, clock.GetLocalNow(),
-            Configuration!.Value.Mode, LaneMeasurements.ToArray(), CurrentAttemptLabel);
+            Configuration!.Value.Mode, LaneMeasurements.ToArray(), CurrentAttemptLabel, profile.Id, profile.DisplayName);
         lastCapturedAttempt = completed;
         history.Add(completed);
     }

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
@@ -43,9 +42,6 @@ internal sealed partial class MainWindow : Window
     private bool light, debug, compact;
     private PixelRect? displayMonitorBounds;
     private DisplayKind editedDisplayKind = DisplayKind.Both;
-    private int replayStep;
-    private bool replayActive;
-    private long preparationStarted;
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
     private Border? historyWarning, stateCard;
@@ -188,7 +184,7 @@ internal sealed partial class MainWindow : Window
     private object? SessionViewState() => page switch
     {
         "Přehled" => (session.Connection, session.Configuration, session.Targets,
-            session.AttemptNumber, session.ActiveLane, replayActive, historyError),
+            session.AttemptNumber, session.ActiveLane, demoSession.ReplayActive, historyError),
         "Nastavení" => (session.Connection, session.Configuration, session.SwitchingTargets,
             session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
@@ -433,6 +429,36 @@ internal sealed partial class MainWindow : Window
             group.Children.Add(input);
             stack.Children.Add(Card(palette, group, 14));
         }
+        if (session.IsSimulation)
+        {
+            var actions = Stack(10);
+            actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
+            var modes = TimingModes.All.Where(m => demoSession.Capabilities.Supports(m.Mode)).Select(m => m.Mode).ToArray();
+            var modePicker = new ComboBox
+            {
+                ItemsSource = modes.Select(mode => Mode(mode)).ToArray(),
+                SelectedIndex = Array.FindIndex(modes, mode => mode == demoSession.Configuration?.Mode),
+                IsEnabled = !demoSession.ReplayActive
+            };
+            AutomationProperties.SetName(modePicker, "Režim simulace");
+            actions.Children.Add(Text("Režim simulace", palette.Text, 14, true));
+            actions.Children.Add(modePicker);
+            modePicker.SelectionChanged += (_, _) =>
+            {
+                int index = modePicker.SelectedIndex;
+                if (session == demoSession && !demoSession.ReplayActive && index >= 0 && index < modes.Length &&
+                    demoSession.Configuration?.Mode != modes[index])
+                    demoSession.SelectMode(modes[index]);
+            };
+            actions.Children.Add(Text("Simulovaný start po 5 s přípravy. Časy terčů a drah se zobrazují postupně.", palette.Muted));
+            var buttons = Wrap();
+            var play = Button("Spustit simulaci", StartDemo, true, UiIcon.Play);
+            play.IsEnabled = !demoSession.ReplayActive;
+            AddWrapped(buttons, play);
+            AddWrapped(buttons, Button("Reset simulace", ResetDemo, icon: UiIcon.Refresh));
+            actions.Children.Add(buttons);
+            stack.Children.Add(Card(palette, actions));
+        }
         int relayCount = session.MeasurementMode?.RelayLaneCount ?? 0;
         if (relayCount > 0)
         {
@@ -490,19 +516,6 @@ internal sealed partial class MainWindow : Window
             stack.Children.Add(pair);
         }
 
-        if (session.IsSimulation)
-        {
-            var actions = Stack(10);
-        actions.Children.Add(Text("Ukázkový pokus", palette.Text, 19, true));
-        actions.Children.Add(Text("Příprava se odpočítává; simulovaný start přijde již po 5 s. Časy terčů se přehrají v reálném čase.", palette.Muted));
-        var buttons = Wrap();
-        var play = Button("Spustit simulaci", StartDemo, true, UiIcon.Play);
-        play.IsEnabled = !replayActive;
-        AddWrapped(buttons, play);
-        AddWrapped(buttons, Button("Reset simulace", ResetDemo, icon: UiIcon.Refresh));
-        actions.Children.Add(buttons);
-        stack.Children.Add(Card(palette, actions));
-        }
 
         if (!session.Capabilities.TargetStatus)
         {
@@ -650,7 +663,7 @@ internal sealed partial class MainWindow : Window
     private void Tick()
     {
         if (copyRefreshPending && !HoldingCopyView()) Refresh();
-        if (session.IsSimulation && replayActive) AdvanceDemo();
+        if (session.IsSimulation) demoSession.AdvanceReplay();
         var timing = session.GetTimingSnapshot();
         RefreshTiming(timing);
         foreach (var display in displays) display.RefreshTiming(timing);
@@ -658,39 +671,12 @@ internal sealed partial class MainWindow : Window
 
     private void StartDemo()
     {
-        if (!session.IsSimulation || replayActive) return;
-        ResetDemo();
-        replayStep = 0;
-        replayActive = true;
-        preparationStarted = Stopwatch.GetTimestamp();
-        demoSession.Emit(new(TimingMessageKind.Preparation, []));
-    }
-
-    private void AdvanceDemo()
-    {
-        if (replayStep == 0 && Stopwatch.GetElapsedTime(preparationStarted) >= TimeSpan.FromSeconds(5))
-        {
-            replayStep = 1;
-            demoSession.Emit(new(TimingMessageKind.Start, []));
-        }
-
-        int? elapsed = session.GetTimingSnapshot().ElapsedMilliseconds;
-        if (replayStep == 1 && elapsed >= 6808)
-        {
-            replayStep = 2;
-            demoSession.Emit(new(TimingMessageKind.AttackResult, [], Result: new(1, AttackSide.Right, 6808)));
-        }
-        if (replayStep == 2 && elapsed >= 12814)
-        {
-            replayActive = false;
-            demoSession.Emit(new(TimingMessageKind.AttackResult, [], Result: new(1, null, 12814)));
-        }
+        if (session.IsSimulation) demoSession.StartReplay();
     }
 
     private void ResetDemo()
     {
-        replayActive = false;
-        if (session.IsSimulation) demoSession.Emit(new(TimingMessageKind.Reset, []));
+        if (session.IsSimulation) demoSession.ResetReplay();
     }
 
     private void Results(StackPanel stack)
@@ -765,9 +751,10 @@ internal sealed partial class MainWindow : Window
             var result = CopyText("", palette.Text, 18, true);
             result.LineSpacing = 6;
             string attemptLabel = string.IsNullOrWhiteSpace(attempt.Label) ? "" : $"  ·  {attempt.Label}";
+            string deviceLabel = attempt.DeviceModel ?? "Model neznámý";
             if (attempt.LaneResults is { } lanes)
             {
-                result.Text = $"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n" +
+                result.Text = $"Pokus {attempt.Number}{attemptLabel}  ·  {Mode(attempt.Mode)}  ·  {deviceLabel}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}\n" +
                     string.Join("\n", lanes.OrderBy(lane => lane.ResultMilliseconds).ThenBy(lane => lane.Lane).Select(lane =>
                         lane.RelayMilliseconds.HasValue
                             ? $"Dráha {lane.Lane}  ·  {Time(lane.RelayMilliseconds)} s"
@@ -777,7 +764,7 @@ internal sealed partial class MainWindow : Window
             }
             result.Inlines = new InlineCollection
             {
-                new Run { Text = $"Pokus {attempt.Number}{attemptLabel}  ·  Dráha {attempt.Lane}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}" },
+                new Run { Text = $"Pokus {attempt.Number}{attemptLabel}  ·  Dráha {attempt.Lane}  ·  {deviceLabel}  ·  {attempt.FinishedAt:HH:mm:ss}  ·  {attempt.FinishedAt:dd.MM.yyyy}" },
                 new LineBreak(),
                 new Run { Text = $"LP  {Time(attempt.LeftMilliseconds)} s     PP  {Time(attempt.RightMilliseconds)} s" },
                 new LineBreak(),
