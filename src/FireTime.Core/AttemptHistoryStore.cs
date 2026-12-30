@@ -98,7 +98,7 @@ public sealed class AttemptHistoryStore
         {
             if (attempt is null || attempt.Number <= previous || !Enum.IsDefined(attempt.Mode)) return false;
             if (attempt.Label is { } label && (label.Length > TimingSession.MaxAttemptLabelLength || label.Any(char.IsControl))) return false;
-            static bool ValidTime(int? time) => time is >= 0 and <= 999_999;
+            static bool ValidTime(int? time) => time is >= 0 and <= FireTime.Protocol.TimingModes.MaximumSupportedMilliseconds;
             if (attempt.Mode == FireTime.Protocol.LaneMode.OneAttack)
             {
                 if (attempt.Lane is not (1 or 2) || !ValidTime(attempt.LeftMilliseconds) ||
@@ -106,8 +106,8 @@ public sealed class AttemptHistoryStore
             }
             else
             {
-                int relayCount = FireTime.Protocol.Lv470Decoder.RelayLaneCount(attempt.Mode);
-                int count = relayCount == 0 ? 2 : relayCount;
+                int relayCount = FireTime.Protocol.TimingModes.RelayLaneCount(attempt.Mode);
+                int count = FireTime.Protocol.TimingModes.Find(attempt.Mode)!.RequiredResults;
                 if (attempt.Lane != 0 || attempt.LeftMilliseconds.HasValue || attempt.RightMilliseconds.HasValue ||
                     attempt.LaneResults is not { } lanes || lanes.Length != count ||
                     lanes.Any(lane => lane is null || lane.Lane < 1 || lane.Lane > count ||

@@ -4,25 +4,6 @@
 
 namespace FireTime.Protocol;
 
-public enum LaneMode : byte
-{
-    OneLane = 1,
-    TwoLanes = 2,
-    ThreeLanes = 3,
-    FourLanes = 4,
-    OneAttack = 0xA,
-    TwoAttacks = 0xC
-}
-
-public enum InfoDisplayMode { SideAndOverall, SidesOnly }
-
-public enum AttackSide { Right, Left }
-public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
-/// <summary>First-side or final attack time. A final message has no encoded side.</summary>
-public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int Milliseconds);
-public readonly record struct RelayResult(int Lane, int Milliseconds);
-public readonly record struct TargetStatus(bool L1Error, bool P1Error, bool L2Error, bool P2Error);
-
 /// <summary>Pure decoders for observed LV 4.70 messages, not a stream parser.</summary>
 public static class Lv470Decoder
 {
@@ -33,10 +14,14 @@ public static class Lv470Decoder
             return false;
         int b = message[1];
         int seconds = ((b >> 4) & 7) * 60 + ((b & 0x80) != 0 ? 30 : 0);
-        var mode = (LaneMode)(b & 15);
-        if (seconds is < 120 or > 300 || !Enum.IsDefined(mode))
+        LaneMode? mode = (b & 15) switch
+        {
+            1 => LaneMode.OneLane, 2 => LaneMode.TwoLanes, 3 => LaneMode.ThreeLanes, 4 => LaneMode.FourLanes,
+            0xA => LaneMode.OneAttack, 0xC => LaneMode.TwoAttacks, _ => null
+        };
+        if (seconds is < 120 or > 300 || mode is null)
             return false;
-        value = new(seconds, mode);
+        value = new(seconds, mode.Value);
         return true;
     }
 
@@ -56,8 +41,7 @@ public static class Lv470Decoder
         return true;
     }
 
-    public static int RelayLaneCount(LaneMode? mode) => mode is LaneMode.OneLane or LaneMode.TwoLanes or LaneMode.ThreeLanes or LaneMode.FourLanes
-        ? (int)mode.GetValueOrDefault() : 0;
+    public static int RelayLaneCount(LaneMode? mode) => TimingModes.RelayLaneCount(mode);
 
     public static bool TryDecodeRelayResult(ReadOnlySpan<byte> message, LaneMode? mode, out RelayResult value)
     {

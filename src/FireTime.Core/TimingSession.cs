@@ -32,7 +32,10 @@ public readonly record struct TimingSnapshot(int? PreparationRemainingSeconds, i
 public class TimingSession
 {
     private readonly TimeProvider clock;
-    private TimingDeviceProfile profile = TimingDeviceProfiles.Lv470;
+    private TimingDeviceProfile profile = TimingDeviceProfiles.Default;
+    public TimingDeviceProfile DeviceProfile => profile;
+    public TimingDeviceCapabilities Capabilities => profile.Capabilities;
+    public TimingModeDefinition? MeasurementMode => TimingModes.Find(Configuration?.Mode);
     private long? phaseStarted;
     private int? preparationDurationSeconds;
     private readonly List<SessionEvent> events = [];
@@ -72,6 +75,7 @@ public class TimingSession
     public bool CanManageHistory => Phase is AttemptPhase.Unknown or AttemptPhase.Ready or AttemptPhase.Complete;
     public int? ActiveLane { get; private set; }
     private AttackSide? firstSide;
+    private bool? usesAbsoluteSides;
     private readonly Dictionary<int, LaneMeasurement> laneMeasurements = [];
     private readonly Dictionary<int, AttackSide> laneFirstSides = [];
     public IReadOnlyList<LaneMeasurement> LaneMeasurements => laneMeasurements.Values.OrderBy(lane => lane.Lane).ToArray();
@@ -99,15 +103,7 @@ public class TimingSession
             }
             return;
         }
-        Apply([0x5A, 0x3A]);
-        Apply([0xA1]);
-        Apply([0xAE]);
-        Apply([0xAD]);
-        Apply([0xA3]);
-        Apply([0xA6]);
-        Apply([0xA9]);
-        Apply([0xAA]);
-        Apply([0xD0]);
+
     }
 
     /// <summary>Forget completed attempts without changing the physical timing phase.
@@ -125,18 +121,18 @@ public class TimingSession
 
     /// <summary>Only a completed, verified one-attack pair has an overall result. Both sides match on a tie.</summary>
     public bool IsResultSide(AttackSide side) =>
-        (Phase is AttemptPhase.Complete or AttemptPhase.Recall) && Configuration?.Mode == LaneMode.OneAttack &&
+        (Phase is AttemptPhase.Complete or AttemptPhase.Recall) && MeasurementMode?.SelectLaneOnFirstResult == true &&
         LeftMilliseconds is int left && RightMilliseconds is int right &&
         (side == AttackSide.Left ? left >= right : side == AttackSide.Right && right >= left);
 
     /// <summary>Virtual external display label. Physical display behavior is pending validation.</summary>
     public string? ExternalDisplayLabel(AttackSide side)
     {
-        if (InfoDisplay is null) return null;
+        if (InfoDisplay is null || Capabilities.DisplayLabels is not { } labels) return null;
         if (InfoDisplay == InfoDisplayMode.SideAndOverall && Phase == AttemptPhase.Complete &&
             firstSide is AttackSide first && first != side && IsResultSide(side))
-            return "C";
-        return side == AttackSide.Left ? "L" : "P";
+            return labels.Overall;
+        return side == AttackSide.Left ? labels.Left : labels.Right;
     }
 
     /// <summary>Read-only display estimate based on monotonic PC time; never records a result.</summary>
@@ -146,7 +142,7 @@ public class TimingSession
         var elapsed = clock.GetElapsedTime(started);
         if (Phase == AttemptPhase.Preparation && preparationDurationSeconds is int duration)
         {
-            // LV 4.70 shows one second less than the configured duration immediately.
+            // Apply the selected profile’s countdown display offset.
             int remaining = (int)Math.Max(0, duration - profile.PreparationOffsetSeconds - Math.Floor(elapsed.TotalSeconds));
             return new(remaining, null, false);
         }
@@ -162,7 +158,7 @@ public class TimingSession
     public void BeginConnection(TimingDeviceProfile? selectedProfile = null)
     {
         if (IsSimulation) throw new InvalidOperationException("Simulation cannot open a port.");
-        profile = selectedProfile ?? TimingDeviceProfiles.Lv470;
+        profile = selectedProfile ?? TimingDeviceProfiles.Default;
         InvalidateCurrent();
         LastReceivedAt = null;
         ConnectionError = null;
@@ -200,25 +196,19 @@ public class TimingSession
                 or TimingMessageKind.InvalidConfiguration or TimingMessageKind.InvalidResult))
                 UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
 
-            if (message.Kind == TimingMessageKind.Configuration && message.Settings is { } settings)
+            if (message.Kind == TimingMessageKind.Configuration && message.Settings is { } settings &&
+                AcceptsConfiguration(settings.Configuration))
             {
-                InvalidateCurrent();
-                Configuration = settings.Configuration;
-                SwitchingTargets = settings.SwitchingTargets;
-                TargetTime = settings.TargetTime;
-                TargetTimeAnomaly = settings.TargetTimeAnomaly;
-                TargetLedCount = settings.TargetLedCount;
-                FinalTimeFlashes = settings.FinalTimeFlashes;
-                InfoDisplay = settings.InfoDisplay;
-                BottomRowTime = settings.BottomRowTime;
+                ApplyConfiguration(settings);
                 Connection = DeviceConnection.Connected;
                 Log(message.Bytes, TargetTimeAnomaly is byte unexpected
                     ? $"Konfigurace {profile.DisplayName} – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})"
                     : $"Konfigurace {profile.DisplayName}");
             }
-            else if (message.Kind == TimingMessageKind.InvalidConfiguration)
+            else if (message.Kind is TimingMessageKind.InvalidConfiguration or TimingMessageKind.Configuration)
             {
                 InvalidateCurrent();
+                UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
                 Connection = DeviceConnection.WaitingForConfiguration;
                 Log(message.Bytes, "Neúplná nebo neznámá struktura – čeká na konfiguraci");
             }
@@ -230,7 +220,7 @@ public class TimingSession
             }
             else if (Connection == DeviceConnection.Connected)
             {
-                string description = ApplyDomainEvent(message.Kind, message.Result, message.Targets, message.Relay);
+                string description = ApplyDomainEvent(message.Kind, message.Result, message.Targets, message.Relay, message.Side);
                 if (description == "Neznámá zpráva")
                     UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
                 Log(message.Bytes, description);
@@ -257,99 +247,86 @@ public class TimingSession
         Phase = AttemptPhase.Unknown;
     }
 
-    /// <summary>Applies an already-delimited simulated message. Live input uses Receive exclusively.</summary>
-    public void Apply(ReadOnlySpan<byte> message)
+    private bool AcceptsConfiguration(TimerConfiguration configuration) =>
+        Capabilities.Supports(configuration.Mode) && TimingModes.Find(configuration.Mode) is not null &&
+        configuration.PreparationSeconds >= 0;
+
+    private void ApplyConfiguration(TimingSettings settings)
+    {
+        InvalidateCurrent();
+        Configuration = settings.Configuration;
+        SwitchingTargets = Capabilities.HasSetting(DeviceSetting.SwitchingTargets) ? settings.SwitchingTargets : null;
+        TargetTime = Capabilities.HasSetting(DeviceSetting.TargetTime) ? settings.TargetTime : null;
+        TargetTimeAnomaly = Capabilities.HasSetting(DeviceSetting.TargetTime) ? settings.TargetTimeAnomaly : null;
+        TargetLedCount = Capabilities.HasSetting(DeviceSetting.TargetLedCount) ? settings.TargetLedCount : null;
+        FinalTimeFlashes = Capabilities.HasSetting(DeviceSetting.FinalTimeFlashes) ? settings.FinalTimeFlashes : null;
+        InfoDisplay = Capabilities.HasSetting(DeviceSetting.InfoDisplay) ? settings.InfoDisplay : null;
+        BottomRowTime = Capabilities.HasSetting(DeviceSetting.BottomRowTime) ? settings.BottomRowTime : null;
+    }
+
+    /// <summary>Simulations use the same domain events but cannot inject live data.</summary>
+    protected void ApplySimulation(TimingMessage message)
     {
         if (!IsSimulation) throw new InvalidOperationException("Cannot inject simulation messages into a live session.");
-        ApplyMessage(message);
+        if (message.Kind == TimingMessageKind.Configuration && message.Settings is { } settings && AcceptsConfiguration(settings.Configuration))
+        {
+            ApplyConfiguration(settings);
+            Log(message.Bytes, "Konfigurace časomíry");
+        }
+        else Log(message.Bytes, ApplyDomainEvent(message.Kind, message.Result, message.Targets, message.Relay, message.Side));
         Changed?.Invoke();
     }
 
-    private void ApplyMessage(ReadOnlySpan<byte> message)
+    private string ApplyDomainEvent(TimingMessageKind kind, AttackResult? result = null, TargetStatus? targets = null, RelayResult? relay = null, SideResult? sideResult = null)
     {
-        if (message.IsEmpty) return;
-        string description = "Neznámá zpráva";
-        if (Lv470Decoder.TryDecodeConfiguration(message, out var config))
+        var mode = MeasurementMode;
+        if (kind is TimingMessageKind.AttackResult or TimingMessageKind.SideResult or TimingMessageKind.RelayResult)
         {
-            ClearAttempt();
-            lastCapturedAttempt = null;
-            lastCapturedFirstSide = null;
-            Configuration = config;
-            description = "Konfigurace časomíry";
+            if (Phase == AttemptPhase.Running)
+            {
+                int? lane = kind switch
+                {
+                    TimingMessageKind.AttackResult => result?.Lane,
+                    TimingMessageKind.SideResult => sideResult?.Lane,
+                    _ => relay?.Lane
+                };
+                int? milliseconds = kind switch
+                {
+                    TimingMessageKind.AttackResult => result?.Milliseconds,
+                    TimingMessageKind.SideResult => sideResult?.Milliseconds,
+                    _ => relay?.Milliseconds
+                };
+                if (mode is null || lane is not int capturedLane || !mode.ContainsLane(capturedLane) ||
+                    milliseconds is not int capturedTime || capturedTime < 0 ||
+                    capturedTime > Capabilities.MaximumResultMilliseconds || capturedTime > TimingModes.MaximumSupportedMilliseconds ||
+                    (kind == TimingMessageKind.RelayResult) != (mode.Kind == MeasurementKind.IndependentLanes) ||
+                    (result?.FirstSide is AttackSide first && !Enum.IsDefined(first)) ||
+                    (sideResult is { } absoluteResult && !Enum.IsDefined(absoluteResult.Side)))
+                {
+                    MarkDataError();
+                    return "Neplatná zpráva výsledku";
+                }
+                if (kind != TimingMessageKind.RelayResult)
+                {
+                    bool absolute = kind == TimingMessageKind.SideResult;
+                    if (usesAbsoluteSides is bool previous && previous != absolute)
+                    {
+                        MarkDataError();
+                        return "Rozpor ve formátu výsledku";
+                    }
+                    usesAbsoluteSides = absolute;
+                }
+            }
+            if (kind == TimingMessageKind.AttackResult && result is { } attack && mode?.Kind == MeasurementKind.Attack)
+                return mode.SelectLaneOnFirstResult ? ApplyAttackResult(attack) : ApplyMultiAttackResult(attack);
+            if (kind == TimingMessageKind.SideResult && sideResult is { } side && mode?.Kind == MeasurementKind.Attack)
+                return ApplyAbsoluteSideResult(side, mode);
+            if (kind == TimingMessageKind.RelayResult && relay is { } relayResult && mode?.Kind == MeasurementKind.IndependentLanes)
+                return ApplyRelayResult(relayResult);
         }
-        else if (Lv470Decoder.TryDecodeAttackResult(message, Configuration?.Mode, out var result))
+        if (kind == TimingMessageKind.Targets && Capabilities.TargetStatus && targets is { } target)
         {
-            description = Configuration?.Mode == LaneMode.TwoAttacks ? ApplyMultiAttackResult(result) : ApplyAttackResult(result);
-        }
-        else if (Lv470Decoder.TryDecodeRelayResult(message, Configuration?.Mode, out var relay))
-        {
-            description = ApplyRelayResult(relay);
-        }
-        else if (message.Length == 1)
-        {
-            byte b = message[0];
-            if ((IsSimulation || Configuration.HasValue) && Lv470Decoder.TryDecodeTargetStatus(b, out var targets))
-            {
-                description = ApplyDomainEvent(TimingMessageKind.Targets, targets: targets);
-            }
-            else if (Lv470Decoder.DecodeSwitchingTargets(b) is bool switching)
-            {
-                SwitchingTargets = switching;
-                description = "Typ terčů";
-            }
-            else if (Lv470Decoder.DecodeTargetTime(b) is bool targetTime)
-            {
-                TargetTime = targetTime;
-                TargetTimeAnomaly = null;
-                description = "Čas na terči";
-            }
-            // The simulation uses delimited setting bytes. Live input accepts these only in a verified configuration burst.
-            else if (IsSimulation && Lv470Decoder.DecodeTargetLedCount(b) is int leds)
-            {
-                TargetLedCount = leds;
-                description = "Počet LED terče";
-            }
-            else if (IsSimulation && Lv470Decoder.DecodeFinalTimeFlashes(b) is bool flashes)
-            {
-                FinalTimeFlashes = flashes;
-                description = "Čas konec bliká";
-            }
-            else if (IsSimulation && Lv470Decoder.DecodeInfoDisplay(b) is InfoDisplayMode display)
-            {
-                InfoDisplay = display;
-                description = "Info displej";
-            }
-            else if (IsSimulation && Lv470Decoder.DecodeBottomRowTime(b) is bool bottom)
-            {
-                BottomRowTime = bottom;
-                description = "Čas spodní řádek";
-            }
-            else description = ApplyDomainEvent(b switch
-            {
-                0xA5 => TimingMessageKind.Recall,
-                0xAA => TimingMessageKind.Reset,
-                0xAB => TimingMessageKind.Start,
-                0x55 => TimingMessageKind.Preparation,
-                _ => TimingMessageKind.Unknown
-            });
-        }
-        if (!IsSimulation && description == "Neznámá zpráva")
-            UnknownCommunicationHex = Convert.ToHexString(message);
-        Log(message, description);
-    }
-
-    private string ApplyDomainEvent(TimingMessageKind kind, AttackResult? result = null, TargetStatus? targets = null, RelayResult? relay = null)
-    {
-        if (kind == TimingMessageKind.AttackResult && result is { } attack)
-        {
-            if (Configuration?.Mode == LaneMode.OneAttack) return ApplyAttackResult(attack);
-            if (Configuration?.Mode == LaneMode.TwoAttacks) return ApplyMultiAttackResult(attack);
-        }
-        if (kind == TimingMessageKind.RelayResult && relay is { } relayResult && Lv470Decoder.RelayLaneCount(Configuration?.Mode) > 0)
-            return ApplyRelayResult(relayResult);
-        if (kind == TimingMessageKind.Targets && targets is { } target)
-        {
-            int count = Lv470Decoder.RelayLaneCount(Configuration?.Mode);
+            int count = mode?.RelayLaneCount ?? 0;
             if (count > 0)
                 target = new(target.L1Error, count >= 2 && target.P1Error,
                     count >= 3 && target.L2Error, count >= 4 && target.P2Error);
@@ -361,7 +338,7 @@ public class TimingSession
             if (target.P2Error) errors.Add("P2");
             return errors.Count == 0 ? "Stav terčů – vše připraveno" : $"Stav terčů – chyba: {string.Join(", ", errors)}";
         }
-        if (kind == TimingMessageKind.Recall)
+        if (kind == TimingMessageKind.Recall && Capabilities.Recall && mode is not null)
         {
             ClearAttempt();
             Phase = AttemptPhase.Recall;
@@ -369,7 +346,7 @@ public class TimingSession
             {
                 AttemptNumber = recalled.Number;
                 CurrentAttemptLabel = recalled.Label;
-                ActiveLane = recalled.Mode == LaneMode.OneAttack ? recalled.Lane : null;
+                ActiveLane = TimingModes.Find(recalled.Mode)?.SelectLaneOnFirstResult == true ? recalled.Lane : null;
                 if (recalled.LaneResults is { } lanes)
                     foreach (var lane in lanes) laneMeasurements[lane.Lane] = lane;
                 LeftMilliseconds = recalled.LeftMilliseconds;
@@ -384,7 +361,7 @@ public class TimingSession
             Phase = AttemptPhase.Ready;
             return "Reset";
         }
-        if (kind == TimingMessageKind.Start)
+        if (kind == TimingMessageKind.Start && mode is not null)
         {
             ClearAttempt();
             lastCapturedAttempt = null;
@@ -397,7 +374,7 @@ public class TimingSession
             phaseStarted = clock.GetTimestamp();
             return "Start měření";
         }
-        if (kind == TimingMessageKind.Preparation)
+        if (kind == TimingMessageKind.Preparation && Capabilities.Preparation && mode is not null)
         {
             ClearAttempt();
             Phase = AttemptPhase.Preparation;
@@ -448,12 +425,54 @@ public class TimingSession
         }
         if (first == AttackSide.Left) RightMilliseconds = result.Milliseconds;
         else LeftMilliseconds = result.Milliseconds;
+        CompleteSingle(result.Lane);
+        return label;
+    }
+
+    private void CompleteSingle(int lane)
+    {
         Phase = AttemptPhase.Complete;
         phaseStarted = null;
-        var completed = new CompletedAttempt(AttemptNumber, result.Lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow(), Label: CurrentAttemptLabel);
+        var completed = new CompletedAttempt(AttemptNumber, lane, LeftMilliseconds!.Value, RightMilliseconds!.Value, clock.GetLocalNow(), Label: CurrentAttemptLabel);
         lastCapturedAttempt = completed;
         lastCapturedFirstSide = firstSide;
         history.Add(completed);
+    }
+
+    private string ApplyAbsoluteSideResult(SideResult result, TimingModeDefinition mode)
+    {
+        string label = $"Terč {(result.Side == AttackSide.Left ? "L" : "P")}{result.Lane}";
+        if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
+        if (mode.SelectLaneOnFirstResult)
+        {
+            if (ActiveLane is int lane && lane != result.Lane) return label + " (jiná dráha – ignorováno)";
+            ActiveLane = result.Lane;
+            firstSide ??= result.Side;
+            int? previous = result.Side == AttackSide.Left ? LeftMilliseconds : RightMilliseconds;
+            if (previous is int old)
+            {
+                if (old != result.Milliseconds) MarkDataError();
+                return label;
+            }
+            if (result.Side == AttackSide.Left) LeftMilliseconds = result.Milliseconds;
+            else RightMilliseconds = result.Milliseconds;
+            if (LeftMilliseconds.HasValue && RightMilliseconds.HasValue) CompleteSingle(result.Lane);
+        }
+        else
+        {
+            var current = GetLaneMeasurement(result.Lane);
+            int? previous = result.Side == AttackSide.Left ? current.LeftMilliseconds : current.RightMilliseconds;
+            if (previous is int old)
+            {
+                if (old != result.Milliseconds) MarkDataError();
+                return label;
+            }
+            laneMeasurements[result.Lane] = result.Side == AttackSide.Left
+                ? current with { LeftMilliseconds = result.Milliseconds }
+                : current with { RightMilliseconds = result.Milliseconds };
+            if (laneMeasurements.Count == mode.RequiredResults && laneMeasurements.Values.All(l => l.ResultMilliseconds.HasValue))
+                CompleteMulti();
+        }
         return label;
     }
 
@@ -469,7 +488,7 @@ public class TimingSession
             return label + " (rozpor s výsledkem)";
         }
         laneMeasurements[result.Lane] = previous with { RelayMilliseconds = result.Milliseconds };
-        if (laneMeasurements.Count == Lv470Decoder.RelayLaneCount(Configuration?.Mode)) CompleteMulti();
+        if (laneMeasurements.Count == MeasurementMode?.RequiredResults) CompleteMulti();
         return label;
     }
 
@@ -514,7 +533,7 @@ public class TimingSession
         laneMeasurements[result.Lane] = first == AttackSide.Left
             ? current with { RightMilliseconds = result.Milliseconds }
             : current with { LeftMilliseconds = result.Milliseconds };
-        if (laneMeasurements.Count == 2 && laneMeasurements.Values.All(lane => lane.ResultMilliseconds.HasValue))
+        if (laneMeasurements.Count == MeasurementMode?.RequiredResults && laneMeasurements.Values.All(lane => lane.ResultMilliseconds.HasValue))
             CompleteMulti();
         return label;
     }
@@ -551,6 +570,7 @@ public class TimingSession
         laneMeasurements.Clear();
         laneFirstSides.Clear();
         firstSide = null;
+        usesAbsoluteSides = null;
         LeftMilliseconds = null;
         RightMilliseconds = null;
     }

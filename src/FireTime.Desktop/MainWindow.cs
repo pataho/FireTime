@@ -376,10 +376,10 @@ internal sealed partial class MainWindow : Window
         state.Children.Add(phaseLabel);
         preparationLabel = CopyText("", palette.Warning, 32, true);
         state.Children.Add(preparationLabel);
-        string activeLane = session.Configuration?.Mode == LaneMode.OneAttack ? $"  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}" : "";
+        string activeLane = session.MeasurementMode?.SelectLaneOnFirstResult == true ? $"  ·  Dráha {session.ActiveLane?.ToString() ?? "—"}" : "";
         stateSummaryLabel = CopyText(session.Configuration is null
             ? "Režim měření se zobrazí po načtení konfigurace časomíry."
-            : $"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}{activeLane}  ·  Příprava {Preparation(session.Configuration)}", palette.Muted);
+            : $"Pokus {session.AttemptNumber}  ·  {Mode(session.Configuration?.Mode)}{activeLane}{(session.Capabilities.Preparation ? $"  ·  Příprava {Preparation(session.Configuration)}" : "")}", palette.Muted);
         state.Children.Add(stateSummaryLabel);
         if (!session.IsSimulation)
         {
@@ -433,7 +433,7 @@ internal sealed partial class MainWindow : Window
             group.Children.Add(input);
             stack.Children.Add(Card(palette, group, 14));
         }
-        int relayCount = Lv470Decoder.RelayLaneCount(session.Configuration?.Mode);
+        int relayCount = session.MeasurementMode?.RelayLaneCount ?? 0;
         if (relayCount > 0)
         {
             // Each lane shows the shared elapsed time until its own result arrives.
@@ -457,10 +457,10 @@ internal sealed partial class MainWindow : Window
             }
             stack.Children.Add(results);
         }
-        else if (session.Configuration?.Mode == LaneMode.TwoAttacks)
+        else if (session.MeasurementMode is { Kind: MeasurementKind.Attack, SelectLaneOnFirstResult: false })
         {
             var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 };
-            for (int lane = 1; lane <= 2; lane++)
+            for (int lane = 1; lane <= session.MeasurementMode!.LaneCount; lane++)
             {
                 var column = Stack(10);
                 column.Children.Add(Text($"Dráha {lane}", palette.Text, 20, true));
@@ -504,6 +504,11 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(Card(palette, actions));
         }
 
+        if (!session.Capabilities.TargetStatus)
+        {
+            RefreshTiming(session.GetTimingSnapshot());
+            return;
+        }
         var targets = Stack(10);
         targets.Children.Add(Text("Stav terčů", palette.Text, 19, true));
         var targetGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
@@ -542,8 +547,8 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation)
         {
             var tests = Wrap();
-            AddWrapped(tests, Button("Ukázat chybu terčů", () => session.Apply([0xDF]), icon: UiIcon.Warning));
-            AddWrapped(tests, Button("Obnovit stav terčů", () => session.Apply([0xD0]), icon: UiIcon.Check));
+            AddWrapped(tests, Button("Ukázat chybu terčů", () => demoSession.Emit(new(TimingMessageKind.Targets, [], Targets: new(true, true, true, true))), icon: UiIcon.Warning));
+            AddWrapped(tests, Button("Obnovit stav terčů", () => demoSession.Emit(new(TimingMessageKind.Targets, [], Targets: new(false, false, false, false))), icon: UiIcon.Check));
             targets.Children.Add(tests);
         }
         stack.Children.Add(Card(palette, targets));
@@ -658,7 +663,7 @@ internal sealed partial class MainWindow : Window
         replayStep = 0;
         replayActive = true;
         preparationStarted = Stopwatch.GetTimestamp();
-        session.Apply([0x55]);
+        demoSession.Emit(new(TimingMessageKind.Preparation, []));
     }
 
     private void AdvanceDemo()
@@ -666,26 +671,26 @@ internal sealed partial class MainWindow : Window
         if (replayStep == 0 && Stopwatch.GetElapsedTime(preparationStarted) >= TimeSpan.FromSeconds(5))
         {
             replayStep = 1;
-            session.Apply([0xAB]);
+            demoSession.Emit(new(TimingMessageKind.Start, []));
         }
 
         int? elapsed = session.GetTimingSnapshot().ElapsedMilliseconds;
         if (replayStep == 1 && elapsed >= 6808)
         {
             replayStep = 2;
-            session.Apply([0xBA, 0x01, 0x00, 0x68, 0x08]);
+            demoSession.Emit(new(TimingMessageKind.AttackResult, [], Result: new(1, AttackSide.Right, 6808)));
         }
         if (replayStep == 2 && elapsed >= 12814)
         {
             replayActive = false;
-            session.Apply([0xBA, 0x02, 0x01, 0x28, 0x14]);
+            demoSession.Emit(new(TimingMessageKind.AttackResult, [], Result: new(1, null, 12814)));
         }
     }
 
     private void ResetDemo()
     {
         replayActive = false;
-        if (session.IsSimulation) session.Apply([0xAA]);
+        if (session.IsSimulation) demoSession.Emit(new(TimingMessageKind.Reset, []));
     }
 
     private void Results(StackPanel stack)
@@ -808,11 +813,11 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        int relayCount = Lv470Decoder.RelayLaneCount(session.Configuration?.Mode);
-        if (relayCount > 0 || session.Configuration?.Mode == LaneMode.TwoAttacks)
+        int relayCount = session.MeasurementMode?.RelayLaneCount ?? 0;
+        if (relayCount > 0 || session.MeasurementMode is { Kind: MeasurementKind.Attack, SelectLaneOnFirstResult: false })
         {
             AddWrapped(buttons, Button("Všechny dráhy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
-            for (int lane = 1; lane <= (relayCount > 0 ? relayCount : 2); lane++)
+            for (int lane = 1; lane <= session.MeasurementMode!.LaneCount; lane++)
             {
                 int selected = lane;
                 AddWrapped(buttons, Button($"Dráha {lane}", () => OpenDisplay(DisplayKind.Both, selected), icon: UiIcon.Monitor));
@@ -1071,17 +1076,27 @@ internal sealed partial class MainWindow : Window
         device.Children.Add(Text($"Časomíra {preferences.TimerProfile?.DisplayName ?? "—"}", palette.Text, 19, true));
         device.Children.Add(Text(session.IsSimulation ? "Pouze čtení – hodnoty ze simulované konfigurace." :
             session.Connection == DeviceConnection.Connected ? "Nastavení přijaté z časomíry (pouze čtení)." : "Čeká na konfiguraci z časomíry.", palette.Muted));
-        device.Children.Add(CopyText($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
+        var capabilities = session.IsSimulation ? session.Capabilities : preferences.TimerProfile?.Capabilities;
+        if (capabilities?.Preparation == true)
+            device.Children.Add(CopyText($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
         device.Children.Add(CopyText($"Dráhy: {Mode(session.Configuration?.Mode)}", palette.Text));
-        device.Children.Add(CopyText($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
-        if (session.TargetTimeAnomaly is byte unexpectedTargetTime)
-            device.Children.Add(CopyText($"Čas na terči: Neznámé (0x{unexpectedTargetTime:X2})", palette.Warning));
-        else
-            device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
-        device.Children.Add(CopyText($"Počet LED terče: {session.TargetLedCount?.ToString() ?? "Neznámé"}", palette.Text));
-        device.Children.Add(CopyText($"Čas konec bliká: {YesNo(session.FinalTimeFlashes)}", palette.Text));
-        device.Children.Add(CopyText($"Info displej: {session.InfoDisplay switch { InfoDisplayMode.SideAndOverall => "Označení L/P, C", InfoDisplayMode.SidesOnly => "Označení L, P", _ => "Neznámé" }}", palette.Text));
-        device.Children.Add(CopyText($"Čas spodní řádek: {YesNo(session.BottomRowTime)}", palette.Text));
+        if (capabilities?.HasSetting(DeviceSetting.SwitchingTargets) == true)
+            device.Children.Add(CopyText($"Spínací terče: {YesNo(session.SwitchingTargets)}", palette.Text));
+        if (capabilities?.HasSetting(DeviceSetting.TargetTime) == true)
+        {
+            if (session.TargetTimeAnomaly is byte unexpectedTargetTime)
+                device.Children.Add(CopyText($"Čas na terči: Neznámé (0x{unexpectedTargetTime:X2})", palette.Warning));
+            else
+                device.Children.Add(CopyText($"Čas na terči: {YesNo(session.TargetTime)}", palette.Text));
+        }
+        if (capabilities?.HasSetting(DeviceSetting.TargetLedCount) == true)
+            device.Children.Add(CopyText($"Počet LED terče: {session.TargetLedCount?.ToString() ?? "Neznámé"}", palette.Text));
+        if (capabilities?.HasSetting(DeviceSetting.FinalTimeFlashes) == true)
+            device.Children.Add(CopyText($"Čas konec bliká: {YesNo(session.FinalTimeFlashes)}", palette.Text));
+        if (capabilities?.HasSetting(DeviceSetting.InfoDisplay) == true)
+            device.Children.Add(CopyText($"Info displej: {session.InfoDisplay switch { InfoDisplayMode.SideAndOverall => capabilities.DisplayLabels is { } displayLabels ? $"Označení {displayLabels.Left}/{displayLabels.Right}, {displayLabels.Overall}" : "Označení včetně výsledku", InfoDisplayMode.SidesOnly => capabilities.DisplayLabels is { } sideLabels ? $"Označení {sideLabels.Left}, {sideLabels.Right}" : "Označení stran", _ => "Neznámé" }}", palette.Text));
+        if (capabilities?.HasSetting(DeviceSetting.BottomRowTime) == true)
+            device.Children.Add(CopyText($"Čas spodní řádek: {YesNo(session.BottomRowTime)}", palette.Text));
         stack.Children.Add(Card(palette, device));
 
         var appearance = Stack(12);
