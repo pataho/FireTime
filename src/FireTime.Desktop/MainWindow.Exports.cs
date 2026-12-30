@@ -37,12 +37,12 @@ internal sealed partial class MainWindow
             await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             await writer.WriteAsync(content);
             await writer.FlushAsync();
-            exportMessage = "Export uložen.";
+            exportMessage = L.T("Export uložen.");
         }
         catch (Exception)
         {
             exportFailed = true;
-            exportMessage = "Export se nepodařilo uložit. Zkontroluj oprávnění a volné místo.";
+            exportMessage = L.T("Export se nepodařilo uložit. Zkontroluj oprávnění a volné místo.");
         }
         finally
         {

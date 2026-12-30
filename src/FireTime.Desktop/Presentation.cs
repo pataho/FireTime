@@ -35,12 +35,11 @@ internal sealed class Palette(bool light)
 
 internal static class Presentation
 {
-    private static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
     public static string Time(int? milliseconds) => milliseconds is int ms
-        ? (ms / 1000m).ToString("0.000", Czech)
+        ? (ms / 1000m).ToString("0.000", L.Current.Culture)
         : "—";
 
-    public static string Estimate(int milliseconds) => (milliseconds / 1000m).ToString("0.00", Czech);
+    public static string Estimate(int milliseconds) => (milliseconds / 1000m).ToString("0.00", L.Current.Culture);
 
     public static string Countdown(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 
@@ -48,52 +47,52 @@ internal static class Presentation
         ? Time(captured) : timing.ElapsedMilliseconds is int ms ? Estimate(ms) : "—";
 
     public static string TimeSource(int? captured, TimingSnapshot timing, bool simulation) => captured.HasValue
-        ? (simulation ? "Čas z časomíry (simulace)" : "Čas z časomíry") : timing.ElapsedMilliseconds.HasValue ? "Průběžný čas" : "sekundy";
+        ? (simulation ? L.T("Čas z časomíry (simulace)") : L.T("Čas z časomíry")) : timing.ElapsedMilliseconds.HasValue ? L.T("Průběžný čas") : L.T("sekundy");
 
     public static string LivePhase(AttemptPhase phase, TimingSnapshot timing) =>
         timing.StartHighlight ? "START!" : Phase(phase);
 
     public static string Phase(AttemptPhase phase) => phase switch
     {
-        AttemptPhase.Preparation => "Příprava probíhá",
-        AttemptPhase.Running => "Měření probíhá",
-        AttemptPhase.Complete => "Pokus dokončen",
-        AttemptPhase.Recall => "Poslední časy – paměť",
-        AttemptPhase.DataError => "Chyba dat měření – čeká na reset nebo start",
-        AttemptPhase.Unknown => "Čeká na reset nebo start",
-        _ => "Připraveno"
+        AttemptPhase.Preparation => L.T("Příprava probíhá"),
+        AttemptPhase.Running => L.T("Měření probíhá"),
+        AttemptPhase.Complete => L.T("Pokus dokončen"),
+        AttemptPhase.Recall => L.T("Poslední časy – paměť"),
+        AttemptPhase.DataError => L.T("Chyba dat měření – čeká na reset nebo start"),
+        AttemptPhase.Unknown => L.T("Čeká na reset nebo start"),
+        _ => L.T("Připraveno")
     };
 
     public static string ConnectionLabel(TimingSession session) => session.Connection switch
     {
-        DeviceConnection.Opening => "Otevírání portu",
-        DeviceConnection.WaitingForConfiguration => "Poslouchám – čekám na časomíru",
-        DeviceConnection.Connected => "Časomíra synchronizována",
-        DeviceConnection.Faulted => "Chyba připojení",
-        _ => "Časomíra nepřipojena"
+        DeviceConnection.Opening => L.T("Otevírání portu"),
+        DeviceConnection.WaitingForConfiguration => L.T("Poslouchám – čekám na časomíru"),
+        DeviceConnection.Connected => L.T("Časomíra synchronizována"),
+        DeviceConnection.Faulted => L.T("Chyba připojení"),
+        _ => L.T("Časomíra nepřipojena")
     };
 
     public static string ConnectionHint(TimingSession session) => session.Connection switch
     {
-        DeviceConnection.Opening => "Otevírám sériový port.",
-        DeviceConnection.WaitingForConfiguration => "Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu.",
-        DeviceConnection.Connected => "Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení.",
-        DeviceConnection.Faulted => "Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program.",
-        _ => "Nejdřív vyber port a začni poslouchat. Potom zapni časomíru."
+        DeviceConnection.Opening => L.T("Otevírám sériový port."),
+        DeviceConnection.WaitingForConfiguration => L.T("Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu."),
+        DeviceConnection.Connected => L.T("Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení."),
+        DeviceConnection.Faulted => L.T("Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program."),
+        _ => L.T("Nejdřív vyber port a začni poslouchat. Potom zapni časomíru.")
     };
 
     public static string Mode(LaneMode? mode) => mode switch
     {
-        LaneMode.OneLane => "Jedna dráha", LaneMode.TwoLanes => "Dvě dráhy",
-        LaneMode.ThreeLanes => "Tři dráhy", LaneMode.FourLanes => "Čtyři dráhy",
-        LaneMode.OneAttack => "Jeden útok", LaneMode.TwoAttacks => "Dva útoky", _ => "Neznámý"
+        LaneMode.OneLane => L.T("Jedna dráha"), LaneMode.TwoLanes => L.T("Dvě dráhy"),
+        LaneMode.ThreeLanes => L.T("Tři dráhy"), LaneMode.FourLanes => L.T("Čtyři dráhy"),
+        LaneMode.OneAttack => L.T("Jeden útok"), LaneMode.TwoAttacks => L.T("Dva útoky"), _ => L.T("Neznámý")
     };
 
     public static string Preparation(TimerConfiguration? config) => config is { } c
         ? $"{c.PreparationSeconds / 60}:{c.PreparationSeconds % 60:00}" : "—";
 
-    public static string YesNo(bool? value) => value switch { true => "Ano", false => "Ne", _ => "Neznámé" };
-    public static string Target(bool? error) => error switch { true => "Chyba", false => "Připraven", _ => "Neznámý" };
+    public static string YesNo(bool? value) => value switch { true => L.T("Ano"), false => L.T("Ne"), _ => L.T("Neznámé") };
+    public static string Target(bool? error) => error switch { true => L.T("Chyba"), false => L.T("Připraven"), _ => L.T("Neznámý") };
 
     public static TextBlock Text(string text, IBrush color, double size = 14, bool strong = false) => new()
     {

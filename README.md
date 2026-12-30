@@ -24,7 +24,7 @@
 
 ---
 
-FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
+FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
 > **Early development.** [v0.2.0-alpha.5 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.5) implements all six LV 4.70 measurement modes, version-specific receive profiles, simulation and mode-aware results/displays. Physical application acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
@@ -138,7 +138,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 ## 🗺️ What's next?
 
 - **Alpha.5:** hardware alpha with ongoing practical acceptance; remaining physical checks continue into beta.1.
-- **Alpha.6:** Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)).
+- **Alpha.6 (development):** Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)); see [localization](docs/localization.md).
 - **Beta.1:** feature freeze; comprehensive hardware, data-integrity, desktop and packaging validation.
 - **RC.1 / 0.2.0:** release-candidate checks, distribution decision and stable release after approval.
 
