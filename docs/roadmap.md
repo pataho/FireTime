@@ -9,9 +9,9 @@
 - Czech Avalonia shell, responsive light/dark theme, simulation and replay data.
 - Independent, fullscreen virtual displays and in-memory demo result history.
 
-## 0.2 — hardware alpha (alpha.4 pre-release; acceptance ongoing)
+## 0.2 — hardware alpha (alpha.5 release candidate; acceptance ongoing)
 - Passive serial transport, conservative streaming decoder, configuration synchronization and manual reconnect/status handling. No heartbeat assumed.
-- LV 4.70 one-attack support on both physical lanes; safely report unsupported messages/modes.
+- LV 4.70 one-attack support on both physical lanes; alpha.5 adds four relay modes and simultaneous two attacks from verified hardware captures.
 - Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
 - Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
 - Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
@@ -20,8 +20,9 @@
 
 ### Alpha.5 development
 
-- Verify the two-attack mode and independent relay lanes 1–4 using raw hardware captures before decoding or presenting official results ([#5](https://github.com/pataho/FireTime/issues/5)). Follow the [capture plan](protocol/lv-4.70-capture-plan.md).
-- Prepare version-specific decoder profiles so changing the selected device changes the actual decoding strategy ([#28](https://github.com/pataho/FireTime/issues/28)). LV 4.70 is the only supported profile; LV 4.57 is not yet verified.
+- Integrate the verified two-attack and independent relay-lane captures ([#5](https://github.com/pataho/FireTime/issues/5)); complete physical application acceptance.
+- Version-specific decoder profiles select the actual receive strategy ([#28](https://github.com/pataho/FireTime/issues/28)); LV 4.70 is the only supported profile. LV 4.57 is not yet verified.
+- Optional team/attempt labels, mode-aware results and displays, schema-3 history, CSV mode/rank fields and settings scroll preservation.
 
 ### Remaining acceptance of existing features
 - Physical monitor placement, scaling and mixed-DPI displays (issue #2).
@@ -31,10 +32,11 @@
 - Complete the [desktop and hardware checklist](desktop-validation.md), including archive safeguards and copy/export behavior.
 
 ## 0.3 — results and displays (planned)
-- Capture two-attack and relay-mode results on hardware before implementing their mappings (issue #5).
+- Complete hardware acceptance for the two-attack and relay-mode application views (issue #5).
 - Integration design and local event API only after explicit security decisions.
 
 ## 0.4 — distribution (planned)
 - Release signing to be decided.
 
 The order may change with new hardware evidence. No stable release promised until validated. See [Releases](https://github.com/pataho/FireTime/releases) for published builds.
+

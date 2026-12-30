@@ -33,6 +33,7 @@ public sealed record AppPreferences
     public string? PreferredPort { get; init; }
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
+    public bool ShowAttemptLabel { get; init; }
     public UpdateChannel? PreferredUpdateChannel { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
@@ -43,7 +44,7 @@ public sealed record AppPreferences
         var displays = new Dictionary<string, WindowPlacement>(StringComparer.Ordinal);
         if (DisplayWindows is not null)
             foreach (var (kind, placement) in DisplayWindows)
-                if (kind is "Both" or "Left" or "Right" && placement is { IsValid: true })
+                if (kind is "Both" or "Left" or "Right" or "Lane1" or "Lane2" or "Lane3" or "Lane4" && placement is { IsValid: true })
                     displays[kind] = placement;
         var options = new Dictionary<string, ScoreboardPreferences>(StringComparer.Ordinal);
         if (DisplayOptions is not null)
@@ -173,3 +174,4 @@ public sealed class AppPreferenceStore
         }
     }
 }
+

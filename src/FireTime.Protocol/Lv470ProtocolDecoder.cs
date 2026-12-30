@@ -39,9 +39,11 @@ public sealed class Lv470ProtocolDecoder : ITimingProtocolDecoder
                 messages.Add(new(TimingMessageKind.InvalidResult, b));
             else if (frame.Kind == Lv470FrameKind.Event)
             {
-                if (Lv470Decoder.TryDecodeOneAttackResult(b, mode, out var result))
+                if (Lv470Decoder.TryDecodeAttackResult(b, mode, out var result))
                     messages.Add(new(TimingMessageKind.AttackResult, b, Result: result));
-                else if (b.Length == 1 && (mode is null or LaneMode.OneAttack) &&
+                else if (Lv470Decoder.TryDecodeRelayResult(b, mode, out var relay))
+                    messages.Add(new(TimingMessageKind.RelayResult, b, Relay: relay));
+                else if (b.Length == 1 &&
                     Lv470Decoder.TryDecodeTargetStatus(b[0], out var targets))
                     messages.Add(new(TimingMessageKind.Targets, b, Targets: targets));
                 else
@@ -55,7 +57,7 @@ public sealed class Lv470ProtocolDecoder : ITimingProtocolDecoder
                     } : TimingMessageKind.Unknown, b));
             }
             else
-                messages.Add(new(Lv470Decoder.TryDecodeOneAttackResult(b, LaneMode.OneAttack, out _)
+                messages.Add(new((Lv470Decoder.IsResult(b, LaneMode.OneAttack) || Lv470Decoder.IsResult(b, LaneMode.FourLanes))
                     ? TimingMessageKind.RecognizableTime : TimingMessageKind.Unknown, b));
         }
         return messages;

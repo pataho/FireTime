@@ -32,7 +32,7 @@ All bytes hexadecimal. Libor Valeš confirmed that communication is exclusively 
 | BA 04 00 18 50 | P2 1.850 s | first, lane 2 |
 | BA 05 00 58 44 | lane 2 final 5.844 s | second, L2 after P2 |
 
-Target status in one-attack mode: D0–DF is a four-bit error mask (bit 0 L1, bit 1 P1, bit 2 L2, bit 3 P2). The individual bits and combined masks above were confirmed by the owner; mixed masks not individually captured are implemented from the validated bitmask. Target mapping and result formats in other modes remain unverified.
+Target status in one-attack mode: D0–DF is a four-bit error mask (bit 0 L1, bit 1 P1, bit 2 L2, bit 3 P2). The individual bits and combined masks above were confirmed by the owner; mixed masks not individually captured are implemented from the validated bitmask. See the additional hardware validation below for the other modes.
 ### One-attack lane selection
 
 Owner confirms that four physical targets form two lanes (L1/P1 and L2/P2). In the **Jeden útok** mode, whichever lane registers a first target becomes the relevant lane for the attempt. The additional captures establish:
@@ -43,7 +43,7 @@ Owner confirms that four physical targets form two lanes (L1/P1 and L2/P2). In t
 | 2 | BA 03 | BA 04 | BA 05 |
 
 The final packet identifies the lane, not the physical side. Assign it to the opposite side of the first observed packet for that lane. This supersedes the earlier hypothesis that 02 means LP and 03 means PP second. Do not mix lanes. Keep the first selected lane until reset/new start, ignore packets from the other lane once selected, and do not manufacture a result when the first packet is missing or inconsistent. A final time lower than the first time is inconsistent. Cross-lane interleaving and duplicates are handled conservatively in software; confirm actual hardware behavior with further captures.
-Result bytes 3–5 fit six packed BCD decimal digits in milliseconds; reject nondecimal nibbles. Tested only in one-attack mode. Never substitute PC receive-time differences for official times.
+Result bytes 3–5 fit six packed BCD decimal digits in milliseconds; reject nondecimal nibbles. Also observed in all five additional modes on 2026-12-29. Never substitute PC receive-time differences for official times.
 Example interrupted attempt: AB AA, with no result. Owner observed 55 at 14:23:23.643 followed by AA at 14:28:23.635 on 2026-12-28 (299.992 s) when five-minute preparation expired without a start. Owner confirms the physical countdown immediately displays configured duration minus one second (5:00 starts at 4:59); mirror this display offset while retaining the configured duration. The PC must not invent a reset or start when its local countdown reaches zero; await AA or AB. Reset clears current attempt display, not committed history.
 
 ### Last-time recall and running limit
@@ -62,12 +62,12 @@ Low nibble is mode. All seven preparation options observed in one-attack mode:
 
 | Low nibble | Device label | Results verified? |
 | --- | --- | --- |
-| 1 | Jedna dráha | No |
-| 2 | Dvě dráhy | No |
-| 3 | Tři dráhy | No |
-| 4 | Čtyři dráhy | No |
+| 1 | Jedna dráha | Yes |
+| 2 | Dvě dráhy | Yes |
+| 3 | Tři dráhy | Yes |
+| 4 | Čtyři dráhy | Yes |
 | A | Jeden útok | Yes (both first-side orders on both physical lanes; cross-lane behavior pending) |
-| C | Dva útoky | No |
+| C | Dva útoky | Yes (interleaved results, both first-side orders) |
 
 At 5:00, observed parameter bytes 51 52 53 54 5A 5C respectively. All individual settings tested; not every cross-combination tested.
 
@@ -95,10 +95,10 @@ The following is a summary of the timing-device author's explanation, not a quot
 | 03 | Left target, lane 2 | Observed |
 | 04 | Right target, lane 2 | Observed |
 | 05 | Overall time, lane 2 | Observed |
-| 06 | Relay, lane 1 | Awaiting hardware test |
-| 07 | Relay, lane 2 | Awaiting hardware test |
-| 08 | Relay, lane 3 | Awaiting hardware test |
-| 09 | Relay, lane 4 | Awaiting hardware test |
+| 06 | Relay, lane 1 | Observed 2026-12-29 |
+| 07 | Relay, lane 2 | Observed 2026-12-29 |
+| 08 | Relay, lane 3 | Observed 2026-12-29 |
+| 09 | Relay, lane 4 | Observed 2026-12-29 |
 
 The description also confirms the preparation-duration bit layout and explains the low nibble as a mode bit (attack vs. relay) plus active-input count. The LED display count determines which physical targets or lane totals are shown; the precise behavior across the two-attack and relay modes is still to be verified.
 
@@ -113,15 +113,64 @@ The description also confirms the preparation-duration bit layout and explains t
 | Serial parameters | 9600 baud, 8N1, no flow control, DTR/RTS disabled. |
 | FF/F2/F4 | Not intended configuration values; the author could not explain their occurrence. |
 
-The author gave permission to include the technical information in the project's publicly available documentation. This section paraphrases the technical clarifications rather than reproducing private correspondence. Physical external-display behavior (including A8/A9 and the LED mapping), relay identifiers 06–09, and two-attack result handling still require hardware validation; no additional result mapping is enabled on the basis of the description alone.
+The author gave permission to include the technical information in the project's publicly available documentation. This section paraphrases the technical clarifications rather than reproducing private correspondence. Physical external-display behavior (including A8/A9 and the LED mapping), relay identifiers 06–09, and two-attack result handling originally required hardware validation. See the captures below for subsequent results.
 
 ## Initial receive-only stream implementation
-The hardware version selector is explicit (LV 4.70), not detected from a version field. Open 9600 8N1 with no flow control, DTR/RTS disabled; no data is sent. The initial sync requires an observed eight-byte config pattern with valid first parameter, A1/A2, AC/AE or observed FF/F4/F2, then AD/AF, A3/A4, A6/A7, A8/A9 in their observed positions. This is intentionally conservative, not a claim that all configurations have those bytes. FF/F4/F2 are tolerated only in the observed target-time position but target time remains unknown; they are not valid documented setting values. AA/D0 after the burst are processed as separate events. Configuration updates invalidate the previous current attempt/target state. Unknown or invalid structures are logged; incomplete known frames expire after approximately 300 ms of silence. Invalid configuration requires a fresh config. An invalid one-attack result retains the connection and configuration, marks a running attempt as a data error, stops the PC clock, and does not commit history. AA or AB recovers it; a subsequent valid result alone cannot complete the invalid attempt. BA in unverified modes is quarantined until a quiet interval rather than interpreting possible payload as events. The gap is a recovery heuristic, not official framing.
+The hardware version selector is explicit (LV 4.70), not detected from a version field. Open 9600 8N1 with no flow control, DTR/RTS disabled; no data is sent. The initial sync requires an observed eight-byte config pattern with valid first parameter, A1/A2, AC/AE or observed FF/F4/F2, then AD/AF, A3/A4, A6/A7, A8/A9 in their observed positions. This is intentionally conservative, not a claim that all configurations have those bytes. FF/F4/F2 are tolerated only in the observed target-time position but target time remains unknown; they are not valid documented setting values. AA/D0 after the burst are processed as separate events. Configuration updates invalidate the previous current attempt/target state. Unknown or invalid structures are logged; incomplete known frames expire after approximately 300 ms of silence. Invalid configuration requires a fresh config. An invalid one-attack result retains the connection and configuration, marks a running attempt as a data error, stops the PC clock, and does not commit history. AA or AB recovers it; a subsequent valid result alone cannot complete the invalid attempt. Before configuration, BA remains quarantined until a quiet interval. After configuration, all six verified modes frame BA as five bytes and validate the identifier against the selected mode. The gap is a recovery heuristic, not official framing.
 
 ## Open hardware tests
 1. Verify both Info display modes and bottom-row time with the external display connected, including persistence across attempts/resets (issue #11); capture further combinations as needed.
 2. Investigate anomalous FF/F4/F2 sequences after switching-target toggles if reproducible. Author confirmed they are unintended; their cause remains unknown. Repeat switching-target toggles with and without the external LED display, comparing otherwise identical configurations and recording raw bursts. Whether the presence of the display affects this anomaly is a hypothesis, not a conclusion. Explicit AC/AE selection restored the known setting in the measured captures.
-3. Verify mixed-lane triggering in one-attack mode; test result encoding and target mapping for each of the five other modes; include different finish order, reset mid-attempt, repeated results.
-4. Check target state mapping in other modes, including two-attack configuration; retest mixed masks in one-attack mode.
+3. Verify mixed-lane triggering in one-attack mode; test remaining duplicate, reset, interrupted attempt and malformed input edge cases on hardware.
+4. Check remaining target state mapping for four relays and two attacks, including combined masks; retest mixed masks in one-attack mode.
 5. Check countdown end behavior and reconnect during idle/attempt.
 6. Validate the author-confirmed mode/active-input count and LED mapping across modes on hardware. Communication is receive-only; no TX.
+
+
+
+## Additional LV 4.70 hardware captures (2026-12-29, alpha.5 development)
+
+The owner tested the five remaining modes on the same physical timing device.
+Each run began with AB and ended with AA after the results. The table shows the
+exact configuration burst and ordered result packets (HEX); values are packed BCD
+milliseconds. These samples are retained in the core regression checks.
+
+| Mode | Configuration | Ordered BA results |
+| --- | --- | --- |
+| One lane | 5A21A1AEADA3A7A9 | BA06002744; separately BA06017433 |
+| Two lanes | 5A22A1AEADA3A6A9 | BA06001951 BA07004308 |
+| Two lanes, reverse | same | BA07003042 BA06005163 |
+| Three lanes | 5A23A1AEADA3A6A9 | BA06003781 BA07005736 BA08008222 |
+| Three lanes, reverse | same | BA08002798 BA07005322 BA06006113 |
+| Four lanes | 5A24A1AEADA3A6A9 | BA06001901 BA07004719 BA08007709 BA09011231 |
+| Four lanes, reverse | same | BA09001562 BA08003432 BA07008472 BA06009467 |
+| Two attacks | 5A2CA1AEADA3A6A9 | BA00001576 BA02005001 BA03008038 BA05011265 |
+| Two attacks, reverse | same | BA04002727 BA05007899 BA01011530 BA02013029 |
+| Two attacks, interleaved | same | BA00001722 BA04006750 BA02009538 BA05014597 |
+| Two attacks, interleaved | same | BA01002615 BA03006101 BA05007773 BA02009715 |
+
+Relay IDs 06–09 identify lanes 1–4 independently of finish order. Accept only the
+configured active lanes. D0/D1 were observed in one lane, D0/D1/D2 in two lanes,
+D0/D1/D2/D4 in three lanes. The owner confirmed only L1 is checked in one lane.
+Four-lane status includes D8 by the already established bit mapping but is not
+captured here; only D0/D1 were captured in two-attack mode. Other combined masks
+in new modes are inferred from the established bitmask, not independently tested.
+
+Two attacks share one start; IDs 00/01 and 03/04 identify their respective first
+side; IDs 02 and 05 identify the corresponding final time. Maintain independent
+first-side state. The owner reports fixed lane 1 left and lane 2 right, with
+running times replaced by individual captured target times. Relay display has
+one running time and progressively lists finished lanes by finish order. FireTime
+sorts them by authoritative elapsed values rather than serial arrival time.
+
+The owner confirmed that Last Times is available only after all configured lanes
+or both attacks finish, including the relay modes. FireTime commits a single
+complete measurement only, discards partial measurements on reset, and recalls
+only complete results captured in the current synchronized session. A5 traffic
+in the additional modes, behavior on ties, malformed/duplicate traffic and
+external display settings remain hardware acceptance items; synthetic tests do
+not establish these as observed device behavior.
+
+History schema 3 adds the mode and individual lane results; schema 1 and 2
+archives migrate on load. CSV emits one row per completed lane under the same
+attempt number, with blank LP/PP for relays and additional mode and rank columns.

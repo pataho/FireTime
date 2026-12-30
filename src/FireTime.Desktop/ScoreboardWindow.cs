@@ -22,6 +22,9 @@ internal sealed class ScoreboardWindow : Window
     private readonly TextBlock phase, countdown;
     private readonly StackPanel preparationPanel, resultPanel, canvas, controls;
     private readonly TextBlock? leftCaption, rightCaption;
+    private readonly StackPanel multiPanel;
+    private readonly (TextBlock Caption, TextBlock Digits, Border Card)[] multiRows;
+    private readonly int? fixedLane;
     private ScoreboardPreferences options;
     public DisplayKind Kind { get; }
     private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
@@ -32,12 +35,14 @@ internal sealed class ScoreboardWindow : Window
     private static readonly IBrush ResultBackground = new SolidColorBrush(Color.Parse("#12663D"));
     private WindowState previous = WindowState.Normal;
 
-    public ScoreboardWindow(TimingSession session, DisplayKind kind, ScoreboardPreferences options)
+    public ScoreboardWindow(TimingSession session, DisplayKind kind, ScoreboardPreferences options, int? lane = null)
     {
         this.session = session;
         this.options = options;
         Kind = kind;
+        fixedLane = lane;
         Title = kind switch { DisplayKind.Left => "FireTime — LP", DisplayKind.Right => "FireTime — PP", _ => "FireTime — LP + PP" };
+        if (lane.HasValue) Title = $"FireTime — Dráha {lane}";
         Icon = Branding.CreateWindowIcon();
         Width = 850; Height = 480; MinWidth = 320; MinHeight = 220;
         Background = Brushes.Black;
@@ -69,6 +74,17 @@ internal sealed class ScoreboardWindow : Window
             rightCard = Line("PRAVÝ PROUD", right, out rightCaption);
             resultPanel.Children.Add(rightCard);
         }
+        multiPanel = Stack(12);
+        multiRows = new (TextBlock, TextBlock, Border)[5];
+        for (int i = 0; i < multiRows.Length; i++)
+        {
+            var digits = Digits();
+            digits.FontSize = 100;
+            var card = Line("", digits, out var caption);
+            multiRows[i] = (caption, digits, card);
+            multiPanel.Children.Add(card);
+        }
+        canvas.Children.Add(multiPanel);
         var view = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
         root.Children.Add(view);
         controls = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 12, Margin = new Thickness(10) };
@@ -142,15 +158,22 @@ internal sealed class ScoreboardWindow : Window
         sourceLabel.IsVisible = session.IsSimulation || options.ShowBrand;
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
-        bool supported = session.Configuration?.Mode == LaneMode.OneAttack;
+        var mode = session.Configuration?.Mode;
+        int relayCount = Lv470Decoder.RelayLaneCount(mode);
+        bool multi = relayCount > 0 || mode == LaneMode.TwoAttacks;
+        bool oneAttack = mode == LaneMode.OneAttack && fixedLane is null;
+        bool supported = oneAttack || (multi && Kind == DisplayKind.Both &&
+            (fixedLane is null || fixedLane.Value <= (relayCount > 0 ? relayCount : 2)));
         SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
-            ? "Režim zatím nepodporovaný" : LivePhase(session.Phase, timing));
+            ? "Displej není určen pro tento režim" : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
             session.Phase is AttemptPhase.Unknown or AttemptPhase.Preparation or AttemptPhase.DataError or AttemptPhase.Recall;
         phase.Foreground = timing.StartHighlight ? StartBrush : session.Phase == AttemptPhase.Complete ? FinishedBrush : session.Phase == AttemptPhase.DataError ? Brushes.OrangeRed : Brushes.White;
         bool preparing = available && session.Phase == AttemptPhase.Preparation;
         preparationPanel.IsVisible = preparing;
-        resultPanel.IsVisible = available && supported && !preparing;
+        resultPanel.IsVisible = available && oneAttack && !preparing;
+        multiPanel.IsVisible = available && supported && multi && !preparing;
+        if (multiPanel.IsVisible) RefreshMulti(timing, relayCount);
         SetDisplayText(countdown, timing.PreparationRemainingSeconds is int seconds ? Countdown(seconds) : "—");
         if (leftCaption is not null)
             SetDisplayText(leftCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Left) : null) ?? "LEVÝ PROUD");
@@ -158,6 +181,47 @@ internal sealed class ScoreboardWindow : Window
             SetDisplayText(rightCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Right) : null) ?? "PRAVÝ PROUD");
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
+    }
+
+    private void RefreshMulti(TimingSnapshot timing, int relayCount)
+    {
+        var rows = new List<(string Caption, int? Time, TimingSnapshot Timing, bool Highlight)>();
+        if (relayCount > 0)
+        {
+            if (fixedLane is int lane)
+            {
+                var captured = session.GetLaneMeasurement(lane).RelayMilliseconds;
+                rows.Add(($"DRÁHA {lane}", captured, timing, captured.HasValue));
+            }
+            else
+            {
+                if (session.Phase == AttemptPhase.Running)
+                    rows.Add(("PRŮBĚŽNÝ ČAS", null, timing, false));
+                foreach (var result in session.LaneMeasurements.Where(lane => lane.RelayMilliseconds.HasValue)
+                    .OrderBy(lane => lane.RelayMilliseconds).ThenBy(lane => lane.Lane))
+                    rows.Add(($"DRÁHA {result.Lane}", result.RelayMilliseconds, default, true));
+                if (rows.Count == 0) rows.Add(("ČAS", null, default, false));
+            }
+        }
+        else
+        {
+            foreach (int lane in fixedLane is int selected ? new[] { selected } : new[] { 1, 2 })
+            {
+                var result = session.GetLaneMeasurement(lane);
+                rows.Add(($"DRÁHA {lane} – LP", result.LeftMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Left)));
+                rows.Add(($"DRÁHA {lane} – PP", result.RightMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Right)));
+            }
+        }
+        for (int i = 0; i < multiRows.Length; i++)
+        {
+            var row = multiRows[i];
+            row.Card.IsVisible = i < rows.Count;
+            if (i >= rows.Count) continue;
+            var value = rows[i];
+            row.Caption.IsVisible = options.ShowLabels || fixedLane is null;
+            SetDisplayText(row.Caption, value.Caption);
+            UpdateDigits(row.Card, row.Digits, value.Time, value.Timing, value.Highlight);
+        }
     }
 
     private static void UpdateDigits(Border? card, TextBlock? digits, int? captured, TimingSnapshot timing, bool isResult)
@@ -174,3 +238,4 @@ internal sealed class ScoreboardWindow : Window
         else { previous = WindowState; WindowState = WindowState.FullScreen; }
     }
 }
+

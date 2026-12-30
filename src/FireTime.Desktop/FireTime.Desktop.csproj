@@ -48,3 +48,4 @@
                       Lines="@(FilesToBundle->'%(RelativePath)')" Overwrite="true" />
   </Target>
 </Project>
+

@@ -11,15 +11,28 @@ namespace FireTime.Core;
 public static class SessionExports
 {
     private static readonly CultureInfo Czech = CultureInfo.GetCultureInfo("cs-CZ");
-    private static string Seconds(int ms) => (ms / 1000m).ToString("0.000", Czech);
+    private static string Seconds(int? ms) => ms is int value ? (value / 1000m).ToString("0.000", Czech) : "";
+
+    // Quote arbitrary local labels and prevent formula evaluation in spreadsheet clients.
+    private static string CsvLabel(string? label)
+    {
+        if (string.IsNullOrWhiteSpace(label)) return "";
+        if ("=+-@".Contains(label.TrimStart()[0])) label = "'" + label;
+        return "\"" + label.Replace("\"", "\"\"") + "\"";
+    }
 
     public static string ResultsCsv(IEnumerable<CompletedAttempt> attempts, bool simulation)
     {
-        var csv = new StringBuilder("Pokus;Dráha;Dokončeno (ISO 8601);LP (s);PP (s);Výsledek (s);Zdroj\r\n");
+        var csv = new StringBuilder("Pokus;Dráha;Dokončeno (ISO 8601);LP (s);PP (s);Výsledek (s);Zdroj;Režim;Pořadí;Označení\r\n");
         foreach (var attempt in attempts)
         {
-            csv.Append(FormattableString.Invariant(
-                $"{attempt.Number};{attempt.Lane};{attempt.FinishedAt:O};{Seconds(attempt.LeftMilliseconds)};{Seconds(attempt.RightMilliseconds)};{Seconds(attempt.ResultMilliseconds)};{(simulation ? "Simulace" : "Časomíra")}\r\n"));
+            var lanes = attempt.LaneResults ?? [new LaneMeasurement(attempt.Lane, attempt.LeftMilliseconds, attempt.RightMilliseconds, null)];
+            foreach (var lane in lanes.OrderBy(lane => lane.Lane))
+            {
+                int rank = 1 + lanes.Count(other => other.ResultMilliseconds < lane.ResultMilliseconds);
+                csv.Append(FormattableString.Invariant(
+                    $"{attempt.Number};{lane.Lane};{attempt.FinishedAt:O};{Seconds(lane.LeftMilliseconds)};{Seconds(lane.RightMilliseconds)};{Seconds(lane.ResultMilliseconds)};{(simulation ? "Simulace" : "Časomíra")};{attempt.Mode};{rank};{CsvLabel(attempt.Label)}\r\n"));
+            }
         }
         return csv.ToString();
     }
@@ -39,3 +52,4 @@ public static class SessionExports
         return log.ToString();
     }
 }
+

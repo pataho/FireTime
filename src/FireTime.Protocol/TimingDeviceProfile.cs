@@ -6,14 +6,14 @@
 namespace FireTime.Protocol;
 
 /// <summary>Domain messages emitted by a device-specific decoder. Raw bytes are diagnostic only.</summary>
-public enum TimingMessageKind { Configuration, Start, Reset, Preparation, Recall, Targets, AttackResult, Unknown, RecognizableTime, InvalidConfiguration, InvalidResult }
+public enum TimingMessageKind { Configuration, Start, Reset, Preparation, Recall, Targets, AttackResult, Unknown, RecognizableTime, InvalidConfiguration, InvalidResult, RelayResult }
 
 public sealed record TimingSettings(TimerConfiguration Configuration, bool? SwitchingTargets = null,
     bool? TargetTime = null, byte? TargetTimeAnomaly = null, int? TargetLedCount = null,
     bool? FinalTimeFlashes = null, InfoDisplayMode? InfoDisplay = null, bool? BottomRowTime = null);
 
 public sealed record TimingMessage(TimingMessageKind Kind, byte[] Bytes,
-    TimingSettings? Settings = null, AttackResult? Result = null, TargetStatus? Targets = null);
+    TimingSettings? Settings = null, AttackResult? Result = null, TargetStatus? Targets = null, RelayResult? Relay = null);
 
 public interface ITimingProtocolDecoder
 {
