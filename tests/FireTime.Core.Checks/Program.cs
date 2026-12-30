@@ -89,7 +89,7 @@ byte[] attemptBytes = [0xAB, 0xBA, 1, 0, 0x68, 0x08, 0xBA, 2, 1, 0x28, 0x14];
 byte[] capture = [.. startup, .. attemptBytes];
 for (int split = 0; split <= capture.Length; split++)
 {
-    var parser = new Lv470StreamDecoder();
+    var parser = new Lv470ProtocolDecoder();
     var live = new TimingSession(false);
     Check(live.Configuration is null && live.Connection == DeviceConnection.Disconnected, "Live mode does not start with simulated settings");
     live.BeginConnection();
@@ -105,7 +105,7 @@ for (int split = 0; split <= capture.Length; split++)
 byte[] leftFirstCapture = [.. startup, 0xAB, 0xBA, 0, 0, 0x40, 0x73];
 for (int split = 0; split <= leftFirstCapture.Length; split++)
 {
-    var parser = new Lv470StreamDecoder();
+    var parser = new Lv470ProtocolDecoder();
     var live = new TimingSession(false);
     live.BeginConnection();
     live.PortOpened();
@@ -125,7 +125,7 @@ foreach (var (first, final, lane, left, right, side) in new (byte[], byte[], int
     byte[] bytes = [.. startup, 0xAB, .. first, .. final];
     for (int split = 0; split <= bytes.Length; split++)
     {
-        var parser = new Lv470StreamDecoder();
+        var parser = new Lv470ProtocolDecoder();
         var live = new TimingSession(false);
         live.BeginConnection();
         live.PortOpened();
@@ -160,7 +160,7 @@ laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
 laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
 Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Conflicting first side cannot complete");
 // Every target mask must reach the live session on the observed one-attack mode.
-var targetParser = new Lv470StreamDecoder();
+var targetParser = new Lv470ProtocolDecoder();
 var targetSession = new TimingSession(false);
 targetSession.BeginConnection();
 targetSession.PortOpened();
@@ -174,7 +174,7 @@ for (byte b = 0xD0; b <= 0xDF; b++)
 Check(targetSession.Events[^1].Description.Contains("L1, P1, L2, P2"), "Diagnostics names all failed targets");
 targetSession.Receive(targetParser.Feed([0xD0]));
 Check(targetSession.Targets == new TargetStatus(false, false, false, false), "All targets restored");
-var decoder = new Lv470StreamDecoder();
+var decoder = new Lv470ProtocolDecoder();
 var liveClock = new ManualClock();
 var sync = new TimingSession(false, liveClock);
 sync.BeginConnection();
@@ -215,13 +215,13 @@ sync.Receive(decoder.FlushGap());
 sync.Receive(decoder.Feed(startup));
 sync.Receive(decoder.Feed([0x5A, 0x54, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAB, 0xBA, 1, 0xAA, 0xAB, 0x55, 0xD0]));
 sync.Receive(decoder.FlushGap());
-Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.Running && sync.Targets is null, "Unknown multi-lane result payload cannot synthesize reset/start/target events");
+Check(sync.Configuration?.Mode == LaneMode.FourLanes && sync.History.Count == 0 && sync.Phase == AttemptPhase.DataError && sync.Targets is null, "Invalid multi-lane result payload cannot synthesize reset/start/target events");
 sync.Receive(decoder.Feed([0xAA]));
 Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval");
 sync.Disconnect("test fault");
 Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
 // Observed switching-target toggle and subsequent target-time recovery.
-var anomalyParser = new Lv470StreamDecoder();
+var anomalyParser = new Lv470ProtocolDecoder();
 var anomalySession = new TimingSession(false);
 anomalySession.BeginConnection();
 anomalySession.PortOpened();
@@ -257,7 +257,7 @@ anomalySession.Disconnect();
 Check(anomalySession.TargetTimeAnomaly is null && anomalySession.TargetTime is null && anomalySession.History.Count == 1,
     "Disconnect clears anomaly without losing results");
 // Observed menu toggles from LV 4.70 with the external display disconnected.
-var settingsParser = new Lv470StreamDecoder();
+var settingsParser = new Lv470ProtocolDecoder();
 var settingsSession = new TimingSession(false);
 settingsSession.BeginConnection();
 settingsSession.PortOpened();
@@ -319,10 +319,10 @@ try
     var store = new AppPreferenceStore(prefPath);
     var initial = store.Load(out var loadError);
     Check(loadError is null && initial.PreferredPort is null && !initial.LightTheme &&
-        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && initial.PreferredUpdateChannel is null, "Default preferences");
+        initial.TimerVersion == "LV 4.70" && !initial.DiagnosticsEnabled && !initial.ShowAttemptLabel && initial.PreferredUpdateChannel is null, "Default preferences");
     var configured = initial with
     {
-        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
+        PreferredPort = "COM10", LightTheme = true, DiagnosticsEnabled = true, ShowAttemptLabel = true, PreferredUpdateChannel = UpdateChannel.PreRelease,
         MainWindow = new WindowPlacement(-1000, 100, 1280, 820, true),
         DisplayWindows = new() { ["Both"] = new(1920, 0, 850, 480), ["Left"] = new(300, 150, 500, 300) },
         DisplayOptions = new() { ["Both"] = new(ShowLabels: false, SideBySide: true), ["Left"] = new(HideFullscreenControls: true) }
@@ -330,13 +330,13 @@ try
     Check(store.TrySave(configured, out var saveError) && saveError is null, "Save preferences");
     var restored = new AppPreferenceStore(prefPath).Load(out loadError);
     Check(loadError is null && restored.PreferredPort == "COM10" && restored.LightTheme &&
-        restored.DiagnosticsEnabled && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
+        restored.DiagnosticsEnabled && restored.ShowAttemptLabel && restored.PreferredUpdateChannel == UpdateChannel.PreRelease && restored.MainWindow == configured.MainWindow &&
         restored.DisplayWindows.Count == 2 && restored.DisplayWindows["Both"] == configured.DisplayWindows["Both"] &&
         restored.DisplayOptions["Both"] == configured.DisplayOptions["Both"] && restored.DisplayOptions["Left"].HideFullscreenControls, "Preferences round-trip");
     Check(store.TrySave(configured with { PreferredPort = "/dev/ttyUSB0", LightTheme = false, PreferredUpdateChannel = UpdateChannel.Release }, out _), "Replace settings atomically");
     Check(new AppPreferenceStore(prefPath).Load(out _) is { PreferredPort: "/dev/ttyUSB0", PreferredUpdateChannel: UpdateChannel.Release }, "Updated settings");
     File.WriteAllText(prefPath, "{\"SchemaVersion\":1,\"PreferredPort\":\"COM10\"}");
-    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null } && loadError is null, "Legacy settings retain automatic channel default");
+    Check(new AppPreferenceStore(prefPath).Load(out loadError) is { PreferredPort: "COM10", PreferredUpdateChannel: null, ShowAttemptLabel: false } && loadError is null, "Legacy settings retain automatic channel default");
     Check(Directory.GetFiles(prefDir).Length == 1, "No temporary files left behind");
     var sanitized = (configured with
     {
@@ -344,7 +344,7 @@ try
         DisplayWindows = new() { ["Invalid"] = new(0,0,500,500), ["Right"] = new(0,0,500,500) },
         DisplayOptions = new() { ["Invalid"] = new(), ["Right"] = new(SideBySide: true) }
     }).Normalize();
-    Check(sanitized.TimerVersion == "LV 4.70" && sanitized.PreferredPort is null &&
+    Check(sanitized.TimerVersion == "unknown" && sanitized.TimerProfile is null && sanitized.PreferredPort is null &&
         sanitized.PreferredUpdateChannel is null && sanitized.MainWindow is null && sanitized.DisplayWindows.Count == 1 &&
         sanitized.DisplayWindows.ContainsKey("Right") && sanitized.DisplayOptions.Count == 1 && !sanitized.DisplayOptions["Right"].SideBySide, "Normalize invalid preferences");
     foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
@@ -373,9 +373,127 @@ finally
 // CSV keeps authoritative millisecond precision and clearly marks simulation.
 var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
 var resultCsv = SessionExports.ResultsCsv([exported], false);
-Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
-Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace\r\n"), "CSV simulation source");
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;;\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
+Check(resultCsv.StartsWith("Pokus;Dráha;") && resultCsv.Contains("Označení;Model časomíry\r\n") &&
+    exported.DeviceProfileId is null && exported.DeviceModel is null, "Legacy result model remains unknown");
+// The six demonstration scenarios advance on monotonic test time, not the serial transport.
+var demoClock = new ManualClock();
+var allModesDemo = new DemoSession(demoClock);
+int completedDemos = 0;
+foreach (var topology in TimingModes.All)
+{
+    Check(allModesDemo.SelectMode(topology.Mode) && allModesDemo.Configuration?.Mode == topology.Mode &&
+        allModesDemo.Phase == AttemptPhase.Ready && allModesDemo.History.Count == completedDemos,
+        "Mode selection keeps earlier simulation results");
+    Check(allModesDemo.StartReplay() && allModesDemo.ReplayActive &&
+        allModesDemo.Phase == AttemptPhase.Preparation &&
+        !allModesDemo.SelectMode(LaneMode.OneAttack) && !allModesDemo.StartReplay(),
+        "Simulation mode cannot change or restart during preparation");
+    demoClock.Advance(4999);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.Phase == AttemptPhase.Preparation, "No premature simulated start");
+    demoClock.Advance(1);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.Phase == AttemptPhase.Running && allModesDemo.History.Count == completedDemos, "Simulated start after five seconds");
+    int firstTime = topology.Kind == MeasurementKind.IndependentLanes ? 6000 : topology.SelectLaneOnFirstResult ? 6808 : 5200;
+    demoClock.Advance(firstTime - 1);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.History.Count == completedDemos && allModesDemo.LaneMeasurements.Count == 0 &&
+        allModesDemo.LeftMilliseconds is null && allModesDemo.RightMilliseconds is null, "No captured values before first scheduled result");
+    demoClock.Advance(1);
+    allModesDemo.AdvanceReplay();
+    if (topology.Mode != LaneMode.OneLane)
+    {
+        Check(allModesDemo.Phase == AttemptPhase.Running && allModesDemo.History.Count == completedDemos,
+            "An unfinished simulation keeps timing");
+        demoClock.Advance(20_000);
+        allModesDemo.AdvanceReplay();
+    }
+    completedDemos++;
+    var completedDemo = allModesDemo.History[^1];
+    Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Complete &&
+        allModesDemo.History.Count == completedDemos && completedDemo.Mode == topology.Mode &&
+        completedDemo.DeviceProfileId == TimingDeviceProfiles.Lv470Id && completedDemo.DeviceModel == "LV 4.70" &&
+        (topology.SelectLaneOnFirstResult ? completedDemo.LeftMilliseconds == 12814 && completedDemo.RightMilliseconds == 6808 :
+            completedDemo.LaneResults?.Length == topology.RequiredResults),
+        "All six synthetic scenarios complete exactly once with the simulated device model");
+    if (topology.Mode == LaneMode.FourLanes)
+        Check(completedDemo.LaneResults!.OrderBy(lane => lane.ResultMilliseconds).Select(lane => lane.Lane).SequenceEqual([4, 2, 3, 1]),
+            "Four-lane simulation finishes out of lane order");
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.History.Count == completedDemos, "Delayed simulation ticks cannot duplicate history");
+}
+Check(allModesDemo.SelectMode(LaneMode.FourLanes) && allModesDemo.StartReplay(), "Start interrupted simulation");
+demoClock.Advance(5000);
+allModesDemo.AdvanceReplay();
+demoClock.Advance(6000);
+allModesDemo.AdvanceReplay();
+allModesDemo.ResetReplay();
+demoClock.Advance(20_000);
+allModesDemo.AdvanceReplay();
+Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Ready &&
+    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos,
+    "Reset cancels pending simulation events and preserves completed history");
+// Labels belong to one physical start, not to the following attempt.
+var labeled = new DemoSession();
+labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
+labeled.Apply([0xAB]);
+Check(labeled.CurrentAttemptLabel == "SDH Nová Ves" && labeled.NextAttemptLabel == "", "Capture and consume draft at start");
+labeled.SetNextAttemptLabel("wrong team");
+labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
+labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(labeled.History[0].Label == "SDH Nová Ves", "Store label with completed attempt");
+labeled.Apply([0xAA]);
+labeled.Apply([0xA5]);
+Check(labeled.CurrentAttemptLabel == "SDH Nová Ves", "Recall preserves label");
+labeled.Apply([0xAA]);
+labeled.SetNextAttemptLabel("aborted");
+labeled.Apply([0xAB]);
+labeled.Apply([0xAA]);
+labeled.Apply([0xAB]);
+labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
+labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
+Check(labeled.History.Count == 2 && labeled.History[1].Label is null, "Reset discards aborted label");
+// Completed labels remain editable local metadata; physical captures and next draft stay unchanged.
+var editDemo = new DemoSession();
+editDemo.SetNextAttemptLabel("Původní");
+editDemo.Apply([0xAB]);
+editDemo.Apply([0xBA, 1, 0, 0x68, 0x08]);
+editDemo.Apply([0xBA, 2, 1, 0x28, 0x14]);
+var originalEdit = editDemo.History[0];
+editDemo.SetNextAttemptLabel("Další tým");
+Check(editDemo.TryChangeAttemptLabel(originalEdit, "  Opravený tým  ") &&
+    editDemo.History[0] == (originalEdit with { Label = "Opravený tým" }) &&
+    editDemo.CurrentAttemptLabel == "Opravený tým" && editDemo.NextAttemptLabel == "Další tým",
+    "Relabel a completed attempt without changing captures, identity or next attempt draft");
+Check(!editDemo.TryChangeAttemptLabel(originalEdit, "Stale") &&
+    !editDemo.TryChangeAttemptLabel(editDemo.History[0], new string('a', 81)) &&
+    !editDemo.TryChangeAttemptLabel(editDemo.History[0], "bad\nlabel"), "Reject stale and invalid label changes");
+editDemo.Apply([0xAA]);
+editDemo.Apply([0xA5]);
+Check(editDemo.CurrentAttemptLabel == "Opravený tým", "Recall uses corrected cached label");
+editDemo.Apply([0xAA]);
+editDemo.Apply([0x55]);
+Check(!editDemo.TryChangeAttemptLabel(editDemo.History[0], "Blocked"), "Cannot relabel during preparation");
+editDemo.Apply([0xAB]);
+Check(!editDemo.TryChangeAttemptLabel(editDemo.History[0], "Blocked"), "Cannot relabel during live attempt");
+editDemo.Apply([0xAA]);
+Check(editDemo.TryChangeAttemptLabel(editDemo.History[0], "  ") && editDemo.History[0].Label is null &&
+    editDemo.History[0] == (originalEdit with { Label = null }), "Blank removes only the label");
+var labeledRelay = new TimingSession(false);
+var labeledParser = new Lv470ProtocolDecoder();
+labeledRelay.BeginConnection();
+labeledRelay.PortOpened();
+labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("5A22A1AEADA3A6A9")));
+labeledRelay.SetNextAttemptLabel("Štafeta A");
+labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("ABBA06001951BA07004308")));
+Check(labeledRelay.History.Count == 1 && labeledRelay.History[0].Label == "Štafeta A" && labeledRelay.History[0].DeviceProfileId == TimingDeviceProfiles.Lv470Id &&
+    labeledRelay.History[0].DeviceModel == "LV 4.70", "Multi-lane history preserves one label per start");
+Check(SessionExports.ResultsCsv(labeledRelay.History, false).Split("\r\n").Count(line => line.Contains("\"Štafeta A\";\"LV 4.70\"")) == 2, "CSV includes attempt label for each lane");
+var labeledExport = exported with { Label = "=1;\"team\"" };
+Check(SessionExports.ResultsCsv([labeledExport], false).Contains("\"'=1;\"\"team\"\"\""), "Quote and neutralize spreadsheet formulas in label");
 var diagnosticText = SessionExports.DiagnosticsText([
     new(DateTimeOffset.UnixEpoch, "Konfigurace LV 4.70", "5A3A"),
     new(DateTimeOffset.UnixEpoch, "Chyba sériového portu: /private/test", "")
@@ -383,9 +501,89 @@ var diagnosticText = SessionExports.DiagnosticsText([
 Check(diagnosticText.Contains("5A3A  Konfigurace LV 4.70") && diagnosticText.Contains("pouze příjem"), "Diagnostic export preserves HEX and source");
 Check(diagnosticText.Contains("Chyba sériového portu") && !diagnosticText.Contains("/private/test"), "Diagnostic export omits OS error details");
 Check(SessionExports.DiagnosticsText([], true).Contains("simulace"), "Diagnostic simulation source");
+// Real LV 4.70 captures from 2026-12-29. Each case must work at every read boundary.
+foreach (var (config, packets, expected) in new (string, string, LaneMeasurement[])[]
+{
+    ("5A21A1AEADA3A7A9", "BA06002744", [new(1, null, null, 2744)]),
+    ("5A21A1AEADA3A7A9", "BA06017433", [new(1, null, null, 17433)]),
+    ("5A22A1AEADA3A6A9", "BA06001951BA07004308", [new(1,null,null,1951),new(2,null,null,4308)]),
+    ("5A22A1AEADA3A6A9", "BA07003042BA06005163", [new(1,null,null,5163),new(2,null,null,3042)]),
+    ("5A23A1AEADA3A6A9", "BA06003781BA07005736BA08008222", [new(1,null,null,3781),new(2,null,null,5736),new(3,null,null,8222)]),
+    ("5A23A1AEADA3A6A9", "BA08002798BA07005322BA06006113", [new(1,null,null,6113),new(2,null,null,5322),new(3,null,null,2798)]),
+    ("5A24A1AEADA3A6A9", "BA06001901BA07004719BA08007709BA09011231", [new(1,null,null,1901),new(2,null,null,4719),new(3,null,null,7709),new(4,null,null,11231)]),
+    ("5A24A1AEADA3A6A9", "BA09001562BA08003432BA07008472BA06009467", [new(1,null,null,9467),new(2,null,null,8472),new(3,null,null,3432),new(4,null,null,1562)]),
+    ("5A2CA1AEADA3A6A9", "BA00001576BA02005001BA03008038BA05011265", [new(1,1576,5001,null),new(2,8038,11265,null)]),
+    ("5A2CA1AEADA3A6A9", "BA04002727BA05007899BA01011530BA02013029", [new(1,13029,11530,null),new(2,7899,2727,null)]),
+    ("5A2CA1AEADA3A6A9", "BA00001722BA04006750BA02009538BA05014597", [new(1,1722,9538,null),new(2,14597,6750,null)]),
+    ("5A2CA1AEADA3A6A9", "BA01002615BA03006101BA05007773BA02009715", [new(1,9715,2615,null),new(2,6101,7773,null)])
+})
+{
+    byte[] sequence = Convert.FromHexString(config + "AB" + packets);
+    for (int split = 0; split <= sequence.Length; split++)
+    {
+        var parser = new Lv470ProtocolDecoder();
+        var live = new TimingSession(false);
+        live.BeginConnection();
+        live.PortOpened();
+        live.Receive(parser.Feed(sequence.AsSpan(0, split)));
+        live.Receive(parser.Feed(sequence.AsSpan(split)));
+        Check(live.Phase == AttemptPhase.Complete && live.History.Count == 1 &&
+            live.LaneMeasurements.SequenceEqual(expected) &&
+            live.History[0].LaneResults!.SequenceEqual(expected) &&
+            live.UnknownCommunicationHex is null, "Observed multi-mode capture " + packets);
+        live.Receive(parser.Feed(Convert.FromHexString(packets[^10..])));
+        Check(live.History.Count == 1, "Duplicate last result cannot commit twice");
+        live.Receive(parser.Feed([0xAA, 0xA5]));
+        Check(live.Phase == AttemptPhase.Recall && live.LaneMeasurements.SequenceEqual(expected) &&
+            live.History.Count == 1, "Synthetic recall of complete multi-mode capture");
+        live.Receive(parser.Feed([0xAA]));
+        Check(live.LaneMeasurements.Count == 0, "Reset clears multi-mode display");
+    }
+    if (expected.Length > 1)
+    {
+        var parser = new Lv470ProtocolDecoder();
+        var live = new TimingSession(false);
+        live.BeginConnection();
+        live.PortOpened();
+        live.Receive(parser.Feed(sequence.AsSpan(0, sequence.Length - 5)));
+        Check(live.Phase == AttemptPhase.Running && live.History.Count == 0 &&
+            live.GetTimingSnapshot().ElapsedMilliseconds.HasValue, "Missing final lane keeps measurement running");
+        live.Receive(parser.Feed([0xAA, 0xA5]));
+        Check(live.History.Count == 0 && live.LaneMeasurements.Count == 0, "Incomplete multi-mode reset cannot create recall or history");
+    }
+}
+// Typed results and readiness use the active mode on the live path.
+var relayReadiness = new TimingSession(false);
+var relayDecoder = new Lv470ProtocolDecoder();
+relayReadiness.BeginConnection();
+relayReadiness.PortOpened();
+relayReadiness.Receive(relayDecoder.Feed(Convert.FromHexString("5A21A1AEADA3A7A9AADF")));
+Check(relayReadiness.Targets == new TargetStatus(true, false, false, false), "One-lane readiness ignores unused targets");
+relayReadiness.Receive(relayDecoder.Feed([0xDE]));
+Check(relayReadiness.Targets == new TargetStatus(false, false, false, false), "One-lane readiness uses L1 only");
+// Conflicting duplicate, missing first side, and invalid identifiers never complete a run.
+foreach (string bytes in new[] {
+    "5A22A1AEADA3A6A9ABBA06001951BA06004308",
+    "5A2CA1AEADA3A6A9ABBA02005001",
+    "5A21A1AEADA3A7A9ABBA07004308"
+})
+{
+    var parser = new Lv470ProtocolDecoder();
+    var live = new TimingSession(false);
+    live.BeginConnection();
+    live.PortOpened();
+    live.Receive(parser.Feed(Convert.FromHexString(bytes)));
+    Check(live.Phase == AttemptPhase.DataError && live.History.Count == 0, "Invalid multi-mode result rejected");
+}
+var multiArchiveAttempt = new CompletedAttempt(8, 0, null, null, DateTimeOffset.UnixEpoch, LaneMode.TwoLanes,
+    [new(1,null,null,5163), new(2,null,null,3042)]);
+var multiCsv = SessionExports.ResultsCsv([multiArchiveAttempt], false);
+Check(multiCsv.Contains(";;;5,163;Časomíra;TwoLanes;2") &&
+    multiCsv.Contains(";;;3,042;Časomíra;TwoLanes;1"), "Relay CSV leaves attack side fields empty and ranks captured times");
+
 // A transport failure during a second attempt retains only the authoritative earlier result.
 var unplugged = new TimingSession(false);
-var unplugParser = new Lv470StreamDecoder();
+var unplugParser = new Lv470ProtocolDecoder();
 unplugged.BeginConnection();
 unplugged.PortOpened();
 unplugged.Receive(unplugParser.Feed(capture));
@@ -395,7 +593,7 @@ Check(unplugged.History.Count == 1 && unplugged.Connection == DeviceConnection.F
     unplugged.ActiveLane is null && unplugged.LeftMilliseconds is null && unplugged.GetTimingSnapshot() == default, "Unplug discards incomplete attempt only");
 unplugged.BeginConnection();
 unplugged.PortOpened();
-unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
+unplugged.Receive(new Lv470ProtocolDecoder().Feed([0xAB]));
 Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
 // Clearing history is a local operation and never interrupts a physical attempt.
 var clearable = new DemoSession();
@@ -426,13 +624,33 @@ try
     Check(restored.History.Count == 1 && restored.AttemptNumber == 7 && restored.Phase == AttemptPhase.Unknown, "Restore history without live state");
     restored.BeginConnection();
     restored.PortOpened();
-    restored.Receive(new Lv470StreamDecoder().Feed(capture));
-    Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
+    restored.Receive(new Lv470ProtocolDecoder().Feed(capture));
+    Check(restored.History.Count == 2 && restored.History[1].Number == 8 && restored.History[0].DeviceModel is null &&
+        restored.History[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && restored.History[1].DeviceModel == "LV 4.70", "Restored history numbering");
     Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    var beforeEdit = restored.History[1];
+    Check(!restored.TryChangeAttemptLabel(beforeEdit, "New name") &&
+        !restored.TryChangeAttemptLabel(beforeEdit, "New name", _ => false) &&
+        ReferenceEquals(restored.History[1], beforeEdit) &&
+        restored.CurrentAttemptLabel == beforeEdit.Label,
+        "Live edit requires durable commit; failed write leaves capture and cache unchanged");
+    Check(restored.TryChangeAttemptLabel(beforeEdit, "SDH Test", proposed =>
+        store.TrySave(loaded.WithAttempts(proposed), out _)), "Commit label edit to live archive");
+    var afterEdit = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && afterEdit.Active.Attempts[1] == (beforeEdit with { Label = "SDH Test" }) &&
+        restored.History[1] == afterEdit.Active.Attempts[1] &&
+        SessionExports.ResultsCsv(restored.History, false).Contains("\"SDH Test\";\"LV 4.70\""),
+        "Corrected live label persists and exports without altering result or model");
     Check(store.TrySave(loaded.WithAttempts([]), out _) &&
         new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
 
+    Check(store.TrySave(initialArchive.WithAttempts([exported with { Label = "SDH Nová Ves" }, multiArchiveAttempt with { DeviceProfileId = TimingDeviceProfiles.Lv470Id, DeviceModel = "LV 4.70" }]), out _), "Save mixed-mode history");
+    var mixedArchive = new AttemptHistoryStore(historyPath).Load(out archiveError);
+    Check(archiveError is null && mixedArchive.Active.Attempts.Length == 2 && mixedArchive.Active.Attempts[0].Label == "SDH Nová Ves" &&
+        mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!) &&
+        mixedArchive.Active.Attempts[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && mixedArchive.Active.Attempts[1].DeviceModel == "LV 4.70",
+        "Mixed-mode archive round trip");
     // A prior alpha's archive is imported before any replacement.
     File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
     var migrated = store.Load(out archiveError);
@@ -456,6 +674,19 @@ try
         "Clearing current session preserves earlier archives");
     Check(competition.StartNew("Další", ResultSessionKind.Training, now, []).Archived.Length == 2,
         "Empty sessions do not create archive entries");
+    var oldArchivedAttempt = competition.Archived[1].Attempts[0];
+    Guid archivedId = competition.Archived[1].Id;
+    Check(!competition.TryChangeArchivedAttemptLabel(competition.Active.Id, oldArchivedAttempt, "Wrong", out _) &&
+        !competition.TryChangeArchivedAttemptLabel(competition.Archived[0].Id, oldArchivedAttempt with { }, "Wrong", out _),
+        "Archive label edit requires an existing archived session and exact current record");
+    Check(competition.TryChangeArchivedAttemptLabel(archivedId, oldArchivedAttempt, "Archivovaný tým", out var relabeledArchive) &&
+        relabeledArchive.Archived[1].Attempts[0] == (oldArchivedAttempt with { Label = "Archivovaný tým" }) &&
+        ReferenceEquals(relabeledArchive.Archived[0], competition.Archived[0]) &&
+        ReferenceEquals(relabeledArchive.Active, competition.Active) &&
+        ReferenceEquals(competition.Archived[1].Attempts[0], oldArchivedAttempt), "Edit only selected archived attempt");
+    Check(store.TrySave(relabeledArchive, out _) &&
+        new AttemptHistoryStore(historyPath).Load(out _).Archived[1].Attempts[0].Label == "Archivovaný tým",
+        "Archived label edit survives reopening");
     var duplicateNames = competition with
     {
         Archived = [competition.Archived[0], competition.Archived[1] with { Name = competition.Archived[0].Name }]
@@ -489,6 +720,64 @@ try
     Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
 }
 finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
+// A deliberately different test-only wire protocol proves live session independence.
+var synthetic = new TimingDeviceProfile("test-only", "Synthetic", new(19200, 7, DeviceParity.Even,
+    DeviceStopBits.Two, 500), () => new SyntheticDecoder(), 0, 100_000,
+    new(new[] { LaneMode.OneAttack }, true, false, false, DeviceSetting.None, MaximumResultMilliseconds: 100_000));
+var syntheticClock = new ManualClock();
+var syntheticSession = new TimingSession(false, syntheticClock);
+syntheticSession.BeginConnection(synthetic);
+syntheticSession.PortOpened();
+var syntheticDecoder = synthetic.CreateDecoder();
+syntheticSession.Receive(syntheticDecoder.Feed([0x11, 0x22]));
+Check(syntheticSession.Configuration?.PreparationSeconds == 180 &&
+    syntheticSession.Phase == AttemptPhase.Preparation &&
+    syntheticSession.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Selected profile configuration and countdown policy");
+syntheticSession.Receive(syntheticDecoder.Feed([0x33, 0x44, 0x66]));
+Check(syntheticSession.History.Count == 1 && syntheticSession.History[0].ResultMilliseconds == 12000 &&
+    syntheticSession.History[0].DeviceProfileId == "test-only" && syntheticSession.History[0].DeviceModel == "Synthetic" &&
+    syntheticSession.Events.Any(e => e.Description == "Konfigurace Synthetic" && e.Hex == "11"),
+    "Different wire bytes produce typed domain events with raw diagnostics");
+// A profile with no preparation, target mask or display settings cannot claim them.
+var minimal = synthetic with { Capabilities = new(new[] { LaneMode.OneAttack }, false, false, false, DeviceSetting.None) };
+var minimalSession = new TimingSession(false);
+minimalSession.BeginConnection(minimal);
+minimalSession.PortOpened();
+minimalSession.Receive([new(TimingMessageKind.Configuration, [0x11], Settings: new(new(0, LaneMode.OneAttack), true, true, null, 2, true, InfoDisplayMode.SideAndOverall, true))]);
+Check(minimalSession.Configuration.HasValue && minimalSession.SwitchingTargets is null &&
+    minimalSession.TargetTime is null && minimalSession.InfoDisplay is null && minimalSession.ExternalDisplayLabel(AttackSide.Left) is null,
+    "Unsupported device settings cannot leak into session");
+minimalSession.Receive([new(TimingMessageKind.Reset, []), new(TimingMessageKind.Targets, [], Targets: new(true, true, true, true)),
+    new(TimingMessageKind.Preparation, []), new(TimingMessageKind.Recall, [])]);
+Check(minimalSession.Phase == AttemptPhase.Ready && minimalSession.Targets is null, "Unsupported features do not change phase or readiness");
+minimalSession.Receive([new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.SideResult, [0x51], Side: new(1, AttackSide.Right, 12100)),
+    new(TimingMessageKind.SideResult, [0x52], Side: new(1, AttackSide.Left, 9500))]);
+Check(minimalSession.History.Count == 1 && minimalSession.History[0] is { LeftMilliseconds: 9500, RightMilliseconds: 12100 } &&
+    minimalSession.IsResultSide(AttackSide.Right), "Absolute side times may arrive in reverse order without LV first/final semantics");
+minimalSession.Receive([new(TimingMessageKind.Configuration, [], Settings: new(new(0, LaneMode.TwoAttacks)))]);
+Check(minimalSession.Connection == DeviceConnection.WaitingForConfiguration && minimalSession.Configuration is null, "Reject modes absent from selected capabilities");
+var independent = synthetic with { Capabilities = new(new[] { LaneMode.ThreeLanes }, false, false, false, DeviceSetting.None, MaximumResultMilliseconds: 150_000) };
+var independentSession = new TimingSession(false);
+independentSession.BeginConnection(independent);
+independentSession.PortOpened();
+independentSession.Receive([new(TimingMessageKind.Configuration, [], Settings: new(new(0, LaneMode.ThreeLanes))), new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.RelayResult, [], Relay: new(4, 8000))]);
+Check(independentSession.Phase == AttemptPhase.DataError && independentSession.History.Count == 0, "Invalid lane ID cannot create a result even from a typed decoder");
+independentSession.Receive([new(TimingMessageKind.Reset, []), new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.RelayResult, [], Relay: new(3, 120_000)),
+    new(TimingMessageKind.RelayResult, [], Relay: new(1, 110_000)),
+    new(TimingMessageKind.RelayResult, [], Relay: new(2, 130_000))]);
+Check(independentSession.History.Count == 1 && independentSession.History[0].LaneResults!.Length == 3,
+    "Generic lane topology finishes all declared lanes, independently of local elapsed display ceiling");
+Check(TimingDeviceProfiles.All.Count == 1 && TimingDeviceProfiles.Find("test-only") is null &&
+    TimingDeviceProfiles.Find("lv-4.57") is null, "Unknown or synthetic models are never offered");
+Check(!ReferenceEquals(TimingDeviceProfiles.Lv470.CreateDecoder(), TimingDeviceProfiles.Lv470.CreateDecoder()),
+    "Every connection owns a fresh decoder");
+Check(new AppPreferences().Normalize().TimerProfileId == TimingDeviceProfiles.Lv470Id &&
+    new AppPreferences { TimerProfileId = "lv-4.57" }.Normalize().TimerProfile is null,
+    "Migrate known legacy preferences but never substitute an unknown explicit profile");
+
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 
@@ -499,4 +788,25 @@ sealed class ManualClock : TimeProvider
     public override long GetTimestamp() => timestamp;
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(timestamp);
     public void Advance(long milliseconds) => timestamp += milliseconds;
+}
+
+sealed class SyntheticDecoder : ITimingProtocolDecoder
+{
+    public IReadOnlyList<TimingMessage> Feed(ReadOnlySpan<byte> bytes)
+    {
+        var messages = new List<TimingMessage>();
+        foreach (byte value in bytes)
+            messages.Add(value switch
+            {
+                0x11 => new(TimingMessageKind.Configuration, [value], Settings: new(new(180, LaneMode.OneAttack))),
+                0x22 => new(TimingMessageKind.Preparation, [value]),
+                0x33 => new(TimingMessageKind.Start, [value]),
+                0x44 => new(TimingMessageKind.SideResult, [value], Side: new(1, AttackSide.Left, 10000)),
+                0x66 => new(TimingMessageKind.SideResult, [value], Side: new(1, AttackSide.Right, 12000)),
+                _ => new(TimingMessageKind.Unknown, [value])
+            });
+        return messages;
+    }
+
+    public IReadOnlyList<TimingMessage> FlushGap() => [];
 }

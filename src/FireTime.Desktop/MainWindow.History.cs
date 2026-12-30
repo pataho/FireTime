@@ -113,6 +113,99 @@ internal sealed partial class MainWindow
         finally { historyDialogOpen = false; }
     }
 
+    private async Task EditAttemptLabelAsync(CompletedAttempt expected, Guid? archivedId)
+    {
+        if (historyDialogOpen || closing || !session.CanManageHistory ||
+            archivedId != viewedArchiveId || (session.IsSimulation && archivedId is not null)) return;
+        var target = session;
+        Guid activeId = archive.Active.Id;
+        historyDialogOpen = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = "Upravit označení pokusu", Width = 480, SizeToContent = SizeToContent.Height,
+                CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var content = Stack(12);
+            content.Margin = new Avalonia.Thickness(24);
+            content.Children.Add(Text($"Pokus {expected.Number} · {expected.FinishedAt:HH:mm:ss} · {expected.FinishedAt:dd.MM.yyyy}", palette.Text, 18, true));
+            content.Children.Add(Text("Změní se pouze označení. Naměřené časy zůstanou beze změny.", palette.Muted));
+            content.Children.Add(Text("Označení týmu / pokusu", palette.Text, 14, true));
+            var label = new TextBox
+            {
+                Text = expected.Label ?? "", PlaceholderText = "Např. SDH Měrotín",
+                MaxLength = TimingSession.MaxAttemptLabelLength
+            };
+            Avalonia.Automation.AutomationProperties.SetName(label, "Označení týmu nebo pokusu");
+            content.Children.Add(label);
+            var validation = Text("", palette.Error);
+            content.Children.Add(validation);
+            var buttons = Wrap();
+            var cancel = Button("Zrušit", () => dialog.Close(false));
+            cancel.IsCancel = true;
+            AddWrapped(buttons, cancel);
+            var save = Button("Uložit", () =>
+            {
+                if (closing || session != target || !target.CanManageHistory ||
+                    archive.Active.Id != activeId || viewedArchiveId != archivedId)
+                {
+                    validation.Text = "Mezitím se změnil stav měření nebo historie. Po skončení pokusu zkus akci znovu.";
+                    return;
+                }
+                if (!TimingSession.TryNormalizeAttemptLabel(label.Text, out var normalized))
+                {
+                    validation.Text = "Označení musí mít nejvýše 80 znaků a nesmí obsahovat řídicí znaky.";
+                    return;
+                }
+
+                bool saved;
+                if (archivedId is Guid id)
+                {
+                    if (!archive.TryChangeArchivedAttemptLabel(id, expected, normalized, out var updated))
+                    {
+                        validation.Text = "Tento výsledek se mezitím změnil nebo již není dostupný.";
+                        return;
+                    }
+                    saved = ReferenceEquals(updated, archive) || SaveLabelArchive(updated.WithAttempts(liveSession.History));
+                }
+                else
+                {
+                    saved = target.TryChangeAttemptLabel(expected, normalized, attempts =>
+                        SaveLabelArchive(archive.WithAttempts(attempts)));
+                }
+                if (!saved)
+                {
+                    validation.Text = "Označení nelze změnit nebo uložit. Původní výsledek zůstal zachovaný.";
+                    return;
+                }
+                dialog.Close(true);
+            }, true, UiIcon.Check);
+            save.IsDefault = true;
+            AddWrapped(buttons, save);
+            content.Children.Add(buttons);
+            dialog.Content = content;
+            dialog.Opened += (_, _) =>
+            {
+                label.Focus();
+                label.SelectionStart = 0;
+                label.SelectionEnd = label.Text?.Length ?? 0;
+            };
+            if (await dialog.ShowDialog<bool>(this))
+                HistoryActionResult("Označení pokusu bylo upraveno.");
+        }
+        finally { historyDialogOpen = false; }
+    }
+
+    /// <summary>Commit first; callers only replace an in-memory result after successful storage.</summary>
+    private bool SaveLabelArchive(HistoryArchive next)
+    {
+        if (!historyStore.TrySave(next, out historyError)) return false;
+        archive = next;
+        savedCount = next.Active.Attempts.Length;
+        return true;
+    }
+
     private static string SessionLabel(ResultSession entry) =>
         $"{entry.Name} · {entry.Kind switch { ResultSessionKind.Competition => "Soutěž", ResultSessionKind.Training => "Trénink", _ => "Historie" }} · {entry.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
 

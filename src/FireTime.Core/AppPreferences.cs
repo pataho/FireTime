@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
 using System.Text.Json;
+using FireTime.Protocol;
 
 namespace FireTime.Core;
 
@@ -25,9 +26,14 @@ public sealed record AppPreferences
     public const string SupportedTimerVersion = "LV 4.70";
     public int SchemaVersion { get; init; } = CurrentSchema;
     public string TimerVersion { get; init; } = SupportedTimerVersion;
+    public string? TimerProfileId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TimingDeviceProfile? TimerProfile => TimingDeviceProfiles.Find(TimerProfileId ??
+        (TimerVersion == SupportedTimerVersion ? TimingDeviceProfiles.Lv470Id : null));
     public string? PreferredPort { get; init; }
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
+    public bool ShowAttemptLabel { get; init; }
     public UpdateChannel? PreferredUpdateChannel { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
@@ -38,7 +44,7 @@ public sealed record AppPreferences
         var displays = new Dictionary<string, WindowPlacement>(StringComparer.Ordinal);
         if (DisplayWindows is not null)
             foreach (var (kind, placement) in DisplayWindows)
-                if (kind is "Both" or "Left" or "Right" && placement is { IsValid: true })
+                if (kind is "Both" or "Left" or "Right" or "Lane1" or "Lane2" or "Lane3" or "Lane4" && placement is { IsValid: true })
                     displays[kind] = placement;
         var options = new Dictionary<string, ScoreboardPreferences>(StringComparer.Ordinal);
         if (DisplayOptions is not null)
@@ -49,7 +55,8 @@ public sealed record AppPreferences
         if (string.IsNullOrEmpty(port) || port.Length > 512 || port.Any(char.IsControl)) port = null;
         return this with
         {
-            TimerVersion = SupportedTimerVersion,
+            TimerProfileId = TimerProfile?.Id ?? TimerProfileId,
+            TimerVersion = TimerProfile?.DisplayName ?? (TimerProfileId is null ? TimerVersion : TimerProfileId),
             PreferredPort = port,
             PreferredUpdateChannel = PreferredUpdateChannel is UpdateChannel.Release or UpdateChannel.PreRelease
                 ? PreferredUpdateChannel : null,
@@ -167,3 +174,4 @@ public sealed class AppPreferenceStore
         }
     }
 }
+

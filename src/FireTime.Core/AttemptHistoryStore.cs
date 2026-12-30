@@ -16,7 +16,7 @@ public sealed record HistoryArchive(int SchemaVersion, ResultSession Active, Res
     internal static HistoryArchive Empty(CompletedAttempt[]? attempts = null)
     {
         attempts ??= [];
-        return new(2, new(Guid.NewGuid(), "Výchozí historie", ResultSessionKind.General,
+        return new(3, new(Guid.NewGuid(), "Výchozí historie", ResultSessionKind.General,
             attempts.Length > 0 ? attempts[0].FinishedAt : DateTimeOffset.UtcNow, null, attempts), []);
     }
 
@@ -32,6 +32,25 @@ public sealed record HistoryArchive(int SchemaVersion, ResultSession Active, Res
         updated = this;
         if (id == Active.Id || !Archived.Any(entry => entry.Id == id)) return false;
         updated = this with { Archived = Archived.Where(entry => entry.Id != id).ToArray() };
+        return true;
+    }
+
+    /// <summary>Relabel a completed attempt in a specific archived session, without mutating either array.</summary>
+    public bool TryChangeArchivedAttemptLabel(Guid id, CompletedAttempt expected, string? value, out HistoryArchive updated)
+    {
+        updated = this;
+        if (id == Active.Id || !TimingSession.TryNormalizeAttemptLabel(value, out var label)) return false;
+        int sessionIndex = Array.FindIndex(Archived, entry => entry.Id == id);
+        if (sessionIndex < 0) return false;
+        var entry = Archived[sessionIndex];
+        int attemptIndex = Array.FindIndex(entry.Attempts, attempt => ReferenceEquals(attempt, expected));
+        if (attemptIndex < 0) return false;
+        if (expected.Label == label) return true;
+        var attempts = entry.Attempts.ToArray();
+        attempts[attemptIndex] = expected with { Label = label };
+        var sessions = Archived.ToArray();
+        sessions[sessionIndex] = entry with { Attempts = attempts };
+        updated = this with { Archived = sessions };
         return true;
     }
 
@@ -79,9 +98,9 @@ public sealed class AttemptHistoryStore
                 return HistoryArchive.Empty(old.Attempts);
             }
             var archive = document.RootElement.Deserialize<HistoryArchive>();
-            if (archive is null || !ValidArchive(archive))
+            if (archive is null || schema is not (2 or 3) || !ValidArchive(archive with { SchemaVersion = 3 }))
                 throw new JsonException("Invalid or unsupported results archive.");
-            return archive;
+            return archive with { SchemaVersion = 3 };
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
@@ -96,8 +115,30 @@ public sealed class AttemptHistoryStore
         int previous = 0;
         foreach (var attempt in attempts)
         {
-            if (attempt is null || attempt.Number <= previous || attempt.Lane is not (1 or 2) ||
-                attempt.LeftMilliseconds < 0 || attempt.RightMilliseconds < 0) return false;
+            if (attempt is null || attempt.Number <= previous || !Enum.IsDefined(attempt.Mode)) return false;
+            if (attempt.Label is { } label && (label.Length > TimingSession.MaxAttemptLabelLength || label.Any(char.IsControl))) return false;
+            // Earlier schemas and early schema-3 results had no model metadata. Never infer it.
+            if ((attempt.DeviceProfileId is null) != (attempt.DeviceModel is null) ||
+                (attempt.DeviceProfileId is { } id && (string.IsNullOrWhiteSpace(id) || id.Length > 128 || id.Any(char.IsControl))) ||
+                (attempt.DeviceModel is { } model && (string.IsNullOrWhiteSpace(model) || model.Length > 128 || model.Any(char.IsControl)))) return false;
+            static bool ValidTime(int? time) => time is >= 0 and <= FireTime.Protocol.TimingModes.MaximumSupportedMilliseconds;
+            if (attempt.Mode == FireTime.Protocol.LaneMode.OneAttack)
+            {
+                if (attempt.Lane is not (1 or 2) || !ValidTime(attempt.LeftMilliseconds) ||
+                    !ValidTime(attempt.RightMilliseconds) || attempt.LaneResults is not null) return false;
+            }
+            else
+            {
+                int relayCount = FireTime.Protocol.TimingModes.RelayLaneCount(attempt.Mode);
+                int count = FireTime.Protocol.TimingModes.Find(attempt.Mode)!.RequiredResults;
+                if (attempt.Lane != 0 || attempt.LeftMilliseconds.HasValue || attempt.RightMilliseconds.HasValue ||
+                    attempt.LaneResults is not { } lanes || lanes.Length != count ||
+                    lanes.Any(lane => lane is null || lane.Lane < 1 || lane.Lane > count ||
+                        (relayCount > 0
+                            ? !ValidTime(lane.RelayMilliseconds) || lane.LeftMilliseconds.HasValue || lane.RightMilliseconds.HasValue
+                            : lane.RelayMilliseconds.HasValue || !ValidTime(lane.LeftMilliseconds) || !ValidTime(lane.RightMilliseconds))) ||
+                    lanes.Select(lane => lane.Lane).Distinct().Count() != count) return false;
+            }
             previous = attempt.Number;
         }
         return true;
@@ -108,7 +149,7 @@ public sealed class AttemptHistoryStore
         static bool ValidSession(ResultSession? session) =>
             session is not null && session.Id != Guid.Empty && HistoryArchive.ValidName(session.Name) &&
             Enum.IsDefined(session.Kind) && session.Attempts is not null && Valid(session.Attempts);
-        if (archive.SchemaVersion != 2 || !ValidSession(archive.Active) ||
+        if (archive.SchemaVersion != 3 || !ValidSession(archive.Active) ||
             archive.Active.EndedAt is not null || archive.Archived is null) return false;
         var ids = new HashSet<Guid> { archive.Active.Id };
         return archive.Archived.All(session => ValidSession(session) &&
@@ -154,3 +195,4 @@ public sealed class AttemptHistoryStore
         }
     }
 }
+

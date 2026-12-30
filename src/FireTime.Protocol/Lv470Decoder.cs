@@ -4,26 +4,8 @@
 
 namespace FireTime.Protocol;
 
-public enum LaneMode : byte
-{
-    OneLane = 1,
-    TwoLanes = 2,
-    ThreeLanes = 3,
-    FourLanes = 4,
-    OneAttack = 0xA,
-    TwoAttacks = 0xC
-}
-
-public enum InfoDisplayMode { SideAndOverall, SidesOnly }
-
-public enum AttackSide { Right, Left }
-public readonly record struct TimerConfiguration(int PreparationSeconds, LaneMode Mode);
-/// <summary>First-side or final attack time. A final message has no encoded side.</summary>
-public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int Milliseconds);
-public readonly record struct TargetStatus(bool L1Error, bool P1Error, bool L2Error, bool P2Error);
-
-/// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
-public static class Lcd466Decoder
+/// <summary>Pure decoders for observed LV 4.70 messages, not a stream parser.</summary>
+public static class Lv470Decoder
 {
     public static bool TryDecodeConfiguration(ReadOnlySpan<byte> message, out TimerConfiguration value)
     {
@@ -32,19 +14,51 @@ public static class Lcd466Decoder
             return false;
         int b = message[1];
         int seconds = ((b >> 4) & 7) * 60 + ((b & 0x80) != 0 ? 30 : 0);
-        var mode = (LaneMode)(b & 15);
-        if (seconds is < 120 or > 300 || !Enum.IsDefined(mode))
+        LaneMode? mode = (b & 15) switch
+        {
+            1 => LaneMode.OneLane, 2 => LaneMode.TwoLanes, 3 => LaneMode.ThreeLanes, 4 => LaneMode.FourLanes,
+            0xA => LaneMode.OneAttack, 0xC => LaneMode.TwoAttacks, _ => null
+        };
+        if (seconds is < 120 or > 300 || mode is null)
             return false;
-        value = new(seconds, mode);
+        value = new(seconds, mode.Value);
         return true;
     }
 
     public static bool TryDecodeOneAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
     {
+        return TryDecodeAttackResult(message, mode == LaneMode.OneAttack ? mode : null, out value);
+    }
+
+    public static bool TryDecodeAttackResult(ReadOnlySpan<byte> message, LaneMode? mode, out AttackResult value)
+    {
         value = default;
-        if (mode != LaneMode.OneAttack || message.Length != 5 || message[0] != 0xBA || message[1] > 5)
+        if (mode is not (LaneMode.OneAttack or LaneMode.TwoAttacks) || !TryDecodeTime(message, out int ms) || message[1] > 5)
             return false;
-        int ms = 0;
+        int id = message[1];
+        AttackSide? firstSide = (id % 3) switch { 0 => AttackSide.Left, 1 => AttackSide.Right, _ => null };
+        value = new(id / 3 + 1, firstSide, ms);
+        return true;
+    }
+
+    public static int RelayLaneCount(LaneMode? mode) => TimingModes.RelayLaneCount(mode);
+
+    public static bool TryDecodeRelayResult(ReadOnlySpan<byte> message, LaneMode? mode, out RelayResult value)
+    {
+        value = default;
+        if (!TryDecodeTime(message, out int ms) || message[1] < 6 || message[1] >= 6 + RelayLaneCount(mode))
+            return false;
+        value = new(message[1] - 5, ms);
+        return true;
+    }
+
+    public static bool IsResult(ReadOnlySpan<byte> message, LaneMode? mode) =>
+        TryDecodeAttackResult(message, mode, out _) || TryDecodeRelayResult(message, mode, out _);
+
+    private static bool TryDecodeTime(ReadOnlySpan<byte> message, out int ms)
+    {
+        ms = 0;
+        if (message.Length != 5 || message[0] != 0xBA) return false;
         foreach (byte b in message[2..])
         {
             int high = b >> 4, low = b & 15;
@@ -52,9 +66,6 @@ public static class Lcd466Decoder
                 return false;
             ms = ms * 100 + high * 10 + low;
         }
-        int id = message[1];
-        AttackSide? firstSide = (id % 3) switch { 0 => AttackSide.Left, 1 => AttackSide.Right, _ => null };
-        value = new(id / 3 + 1, firstSide, ms);
         return true;
     }
 
@@ -77,3 +88,4 @@ public static class Lcd466Decoder
     };
     public static bool? DecodeBottomRowTime(byte b) => b switch { 0xA8 => false, 0xA9 => true, _ => null };
 }
+

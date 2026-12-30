@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.2.0-alpha.5 — Multi-mode timing and results
+
+- Separate the common timing topology and profile capabilities from LV wire decoding; support typed absolute-side results and reject incompatible modes or out-of-range data.
+- Introduce version-aware receive profiles and typed protocol messages; LV 4.70 remains the only registered device. Unknown profiles cannot connect.
+- Simulate all six timing modes with scheduled independent captures, and store the device profile ID and model name with new completed results and CSV exports. Older results retain unknown model metadata.
+- Allow editing or clearing a completed attempt label in active and archived results using a compact pencil action, without changing captured times. Live edits are committed atomically before updating the view.
+- Preserve settings scroll position when changing application preferences and restoring switch focus.
+- Show result time followed by date; display individual running lane times and avoid assuming a timing mode before synchronization.
+- Add an optional dashboard field for a local team or attempt label, captured at start and preserved in completed results and CSV. Disabled by default; up to 80 characters.
+
+- Support LV 4.70 one-, two-, three- and four-lane relay measurements and two simultaneous attacks from the verified 2026-12-29 captures.
+- Add mode-aware dashboard and virtual displays, independent attack-side tracking, and one complete history record per start.
+- Migrate older history archives to schema 3 and export individual lanes with mode and rank; relay LP/PP cells remain blank.
+- Add exact capture regression cases, split-frame coverage and interrupted/invalid measurement checks. Physical UI acceptance is still pending.
 
 ## 0.2.0-alpha.4 — Update channels and single-file Windows installer
 
@@ -64,3 +77,4 @@
 - Windows x64 and Linux x64 portable self-contained archives built after regression checks.
 
 This release contains no serial I/O and cannot measure real competitions. Actual hardware, Debian and mixed-DPI verification, installation packages, persistence, additional lane-mode mappings, and integrations remain future work.
+

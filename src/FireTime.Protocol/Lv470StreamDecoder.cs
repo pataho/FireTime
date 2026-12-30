@@ -17,13 +17,13 @@ public sealed class Lv470StreamDecoder
 
     public static bool IsConfiguration(ReadOnlySpan<byte> bytes) =>
         bytes.Length == 8 &&
-        Lcd466Decoder.TryDecodeConfiguration(bytes[..2], out _) &&
+        Lv470Decoder.TryDecodeConfiguration(bytes[..2], out _) &&
         bytes[2] is 0xA1 or 0xA2 &&
         bytes[3] is 0xAC or 0xAE or 0xF2 or 0xF4 or 0xFF &&
-        Lcd466Decoder.DecodeTargetLedCount(bytes[4]).HasValue &&
-        Lcd466Decoder.DecodeFinalTimeFlashes(bytes[5]).HasValue &&
-        Lcd466Decoder.DecodeInfoDisplay(bytes[6]).HasValue &&
-        Lcd466Decoder.DecodeBottomRowTime(bytes[7]).HasValue;
+        Lv470Decoder.DecodeTargetLedCount(bytes[4]).HasValue &&
+        Lv470Decoder.DecodeFinalTimeFlashes(bytes[5]).HasValue &&
+        Lv470Decoder.DecodeInfoDisplay(bytes[6]).HasValue &&
+        Lv470Decoder.DecodeBottomRowTime(bytes[7]).HasValue;
 
     public IReadOnlyList<Lv470Frame> Feed(ReadOnlySpan<byte> bytes)
     {
@@ -44,7 +44,7 @@ public sealed class Lv470StreamDecoder
                 byte[] frame = pending.ToArray();
                 if (frame[0] == 0x5A)
                 {
-                    if (IsConfiguration(frame) && Lcd466Decoder.TryDecodeConfiguration(frame.AsSpan(0, 2), out var config))
+                    if (IsConfiguration(frame) && Lv470Decoder.TryDecodeConfiguration(frame.AsSpan(0, 2), out var config))
                     {
                         mode = config.Mode;
                         Emit(frames, Lv470FrameKind.Configuration);
@@ -56,7 +56,7 @@ public sealed class Lv470StreamDecoder
                         opaque = true; // do not interpret remaining payload as events
                     }
                 }
-                else if (Lcd466Decoder.TryDecodeOneAttackResult(frame, mode, out _))
+                else if (Lv470Decoder.IsResult(frame, mode))
                     Emit(frames, Lv470FrameKind.Event);
                 else
                 {
@@ -75,8 +75,8 @@ public sealed class Lv470StreamDecoder
             else if (value == 0xBA)
             {
                 pending.Add(value);
-                if (mode == LaneMode.OneAttack) expected = 5;
-                else opaque = true; // layout in other modes is unknown; quarantine until silence
+                if (mode.HasValue) expected = 5;
+                else opaque = true; // no synchronized mode; quarantine until silence
             }
             else
             {
@@ -103,3 +103,4 @@ public sealed class Lv470StreamDecoder
         pending.Clear();
     }
 }
+
