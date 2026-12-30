@@ -36,7 +36,8 @@ internal static class Program
         if (!condition) throw new InvalidOperationException(message);
     }
 
-    private static void Pump() => Dispatcher.UIThread.RunJobs();
+    // Drain layout/input work without continuously draining background render jobs.
+    private static void Pump() => Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
 
     private static bool Visible(Visual item) => item.IsVisible &&
         item.GetVisualAncestors().All(parent => parent.IsVisible);
@@ -60,6 +61,7 @@ internal static class Program
     {
         var button = ControlNamed<Button>(root, label);
         Check(button.IsEnabled, $"Disabled button: {label}");
+        Console.WriteLine($"Click: {label}");
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Pump();
     }
@@ -113,14 +115,18 @@ internal static class Program
                 // Exercise both the normal and compact layout with real control trees.
                 window.Width = mode.Cards > 2 ? 800 : 1280;
                 window.Height = mode.Cards > 2 ? 600 : 820;
+                Console.WriteLine($"{scenario}: applying layout.");
                 Pump();
+                Console.WriteLine($"{scenario}: layout ready.");
                 var picker = ControlNamed<ComboBox>(window, T("Režim simulace", "Simulation mode"));
                 var entries = picker.ItemsSource!.Cast<string>().ToArray();
                 Check(entries.Length == 6, scenario + ": all modes available");
                 int index = Array.IndexOf(entries, mode.Name);
                 Check(index >= 0, scenario + ": mode localized");
+                Console.WriteLine($"{scenario}: selecting mode.");
                 picker.SelectedIndex = index;
                 Pump();
+                Console.WriteLine($"{scenario}: mode selected.");
                 Check(demo.Configuration?.Mode == mode.Mode, scenario + ": picker changes simulated mode");
                 Count(window, "—", mode.Cards, scenario + "/ready");
                 Has(window, T("Stav terčů", "Target status"), scenario);
@@ -135,9 +141,11 @@ internal static class Program
                 int historyBefore = demo.History.Count;
                 try
                 {
+                    Console.WriteLine($"{scenario}: showing scoreboards.");
                     display.Show();
                     fixedDisplay.Show();
                     Pump();
+                    Console.WriteLine($"{scenario}: scoreboards ready.");
                     Click(window, T("Spustit simulaci", "Start simulation"));
                     Has(window, T("Příprava probíhá", "Preparation in progress"), scenario);
                     Has(display, "3:00", scenario + "/display preparation");
