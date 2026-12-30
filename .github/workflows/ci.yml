@@ -201,3 +201,89 @@ jobs:
           name: FireTime-installer-${{ matrix.os }}
           path: artifacts/installers/
           if-no-files-found: error
+
+  # Build and verify the exact five beta.1 release assets on every candidate CI run.
+  release-assets:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-input
+      - name: Package verified builds and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f release-input/FireTime-preview-windows-latest/FireTime.exe
+          test -f release-input/FireTime-preview-ubuntu-latest/FireTime
+          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-beta.1-win-x64-setup.exe
+          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-beta.1-linux-amd64.deb
+          mkdir -p release
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-beta.1-win-x64.zip .)
+          chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
+          tar -czf release/FireTime-0.2.0-beta.1-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-beta.1-win-x64-setup.exe release/
+          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-beta.1-linux-amd64.deb release/
+          (cd release && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: FireTime-release-v0.2.0-beta.1
+          path: release/
+          if-no-files-found: error
+
+  # Only an explicitly approved final merge to main may publish beta.1.
+  release-0-2-beta-1:
+    needs: [checks, release-assets]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-beta.1')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-v0.2.0-beta.1
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: FireTime-release-v0.2.0-beta.1
+          path: release
+      - name: Publish approved beta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0-beta.1' ]]; then
+            echo "::error::Release commit title must match exactly."
+            exit 1
+          fi
+          if gh release view v0.2.0-beta.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-beta.1" >/dev/null 2>&1; then
+            echo "::error::Release or tag already exists; refusing to overwrite it."
+            exit 1
+          fi
+          (cd release && sha256sum -c SHA256SUMS.txt)
+          cat > release-notes.md <<'EOF'
+          FireTime Beta.1: feature freeze, physical timer feedback and reliability fixes.
+
+          ## What's new
+          - Preserve captured serial results during disconnect and shutdown; prevent accidental overwrite of local settings and results.
+          - Save completed independent lanes as a partial attempt on explicit reset. Unfinished lanes are not exported or recalled.
+          - Delete individual grouped attempts with confirmation, preserve numbering, and improve result colors and transient status messages.
+          - Mode-aware virtual display settings and titles, actionable synchronization guidance, and exact observed LV 4.70 configuration transitions.
+          - Extended automated regression, dependency audit and Alpha.6 installation upgrade checks.
+
+          ## Download and upgrade
+          - Windows x64: setup EXE or portable ZIP.
+          - Linux x64: portable TAR.GZ or universal Debian/Ubuntu amd64 DEB.
+          - SHA256SUMS.txt verifies all four downloads. Packages are self-contained and unsigned.
+          - Back up settings and results before upgrading or downgrading. Beta.1 uses history schema 4; older applications may not open it.
+
+          ## Validation and limitations
+          Alpha.6 was tested with LV 4.70 in all six measurement modes on 2026-12-30; Beta.1 addresses the findings. Windows/Linux CI must pass before publication. This beta is for field validation, not a stable release or timing certification. Exact post-fix physical acceptance, large-history desktop performance, real Linux desktop and mixed-DPI acceptance, and external LED behavior are tracked in issues #20, #53, #2, #3, #11 and #16. Only LV 4.70 is supported; FireTime sends no commands, and the physical timer remains authoritative. See the roadmap and protocol notes for limitations.
+          EOF
+          gh release create v0.2.0-beta.1 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-beta.1 — Reliability and field validation" --notes-file release-notes.md

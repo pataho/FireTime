@@ -141,3 +141,10 @@ Retest after beta.1 fixes (#54–60):
 This is a retest checklist, not evidence that the beta.1 fixes have passed on
 hardware.
 
+## Beta.1 release preparation
+
+PRs #51, #52 and #61 are integrated. The combined PR #61 CI run [52860792801](https://github.com/pataho/FireTime/actions/runs/52860792801) passed protocol, core, headless desktop, dependency audit and package lifecycle checks on Windows and Linux. This does not replace the exact-build manual retest.
+
+For #53, use a disposable profile and back up any real archive. At 100, 500 and 1000 active/archived records, record UI latency (Results open, scroll, label editing, return to dashboard), process working set and GC observations, and elapsed time from captured completion to a durable archive update. Repeat with diagnostics and at least two displays; check close/reopen and exact record count. Record OS, app commit, scenario and measurements in #53. Do not equate synthetic endurance or headless tests with real desktop measurements.
+
+Before approval, record the critical LV 4.70 retest (#20/#4/#5/#50/#56), confirm data protection and retention (#49/#57), and document blocked peripheral checks (#2/#3/#11/#16/#28/#53). Use the exact candidate CI artifacts; maintain backup copies before schema-4 migration. The release-assets job prepares all four downloads and SHA256SUMS.txt without publishing. Publication requires an approved main merge titled exactly `release: v0.2.0-beta.1`.

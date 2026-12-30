@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 0.2.0-beta.1
+## 0.2.0-beta.1 — Reliability and field validation (pre-release)
 
 - Feature freeze: correct data-integrity and reliability defects without adding timing modes or devices.
 - Drain accepted serial events before disconnect or shutdown to preserve complete captures.
@@ -10,6 +10,7 @@
 - Confirm deletion of individual grouped attempts in active and archived history without reusing deleted attempt numbers.
 - Improve result colors, temporary status messages, mode-aware virtual display names/settings and LV 4.70 synchronization guidance.
 - Decode four observed transient switching-target configuration pairs without inventing meanings for unclassified bytes.
+- Assemble and checksum all five release assets in candidate CI; publish only from an explicitly titled approved merge to main. Physical post-fix retest remains pending.
 
 ## 0.2.0-alpha.6 — Localization and desktop regression checks
 
