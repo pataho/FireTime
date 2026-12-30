@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.6"><img alt="Hardware alpha 0.2.0-alpha.6" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.6-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases"><img alt="Hardware beta 0.2.0-beta.1" src="https://img.shields.io/badge/beta-v0.2.0--beta.1-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** [v0.2.0-alpha.6 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.6) adds Czech/English localization and desktop regression checks to the six LV 4.70 measurement modes, version-specific receive profiles, simulation and mode-aware results/displays. Physical application acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
+> **Beta field validation.** This source revision prepares FireTime v0.2.0-beta.1: six LV 4.70 measurement modes, Czech/English localization, safer serial shutdown and local data, partial-attempt history and hardware acceptance fixes. Alpha.6 was tested on a physical LV 4.70 in all six modes; post-fix physical acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -48,15 +48,17 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
 | Independent timer-controlled or classic scoreboard labels | 0.2.0-alpha.2 |
 | Modern navigation, action controls and display preferences | 0.2.0-alpha.3 |
-| Anomalous target-time configuration warning (FF/F2/F4) | 0.2.0-alpha.3 |
+| Unknown configuration warning and exact observed transition pairs | 0.2.0-beta.1 |
 | Manual update availability check with selectable channel in Settings > About | 0.2.0-alpha.4 |
 | Czech/English UI, persistent language choice (applied at next launch) | 0.2.0-alpha.6 |
+| Partial independent-lane results on explicit reset, confirmed individual attempt deletion, mode-aware virtual displays | 0.2.0-beta.1 |
+| Ordered serial shutdown, protected data and export destinations | 0.2.0-beta.1 |
 
-The hardware alpha saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; alpha.5 includes multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. External integrations remain planned.
+FireTime saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for hardware pre-releases. CSV export includes only captured completed lanes (including those in partial attempts), with multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. External integrations remain planned.
 
 ## 🚀 Getting started
 
-### Download the hardware alpha
+### Download a hardware pre-release
 
 Visit the [releases page](https://github.com/pataho/FireTime/releases) for available versioned pre-releases.
 
@@ -75,32 +77,32 @@ cd FireTime
 dotnet run --project src/FireTime.Desktop
 ```
 
-The default branch contains the hardware alpha. Choose the application language in Settings > Application (applied at next launch). Choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. In alpha.5, it offers all six modes and isolated in-memory history. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen. Each display kind can follow the timer's L/P/C labels or use classic LEVÝ PROUD / PRAVÝ PROUD labels; the choice is saved locally and updates open displays.
+The default branch contains the last approved release. Choose the application language in Settings > Application (applied at next launch). Choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. In alpha.5, it offers all six modes and isolated in-memory history. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen. Each display kind can follow the timer's L/P/C labels or use classic LEVÝ PROUD / PRAVÝ PROUD labels; the choice is saved locally and updates open displays.
 
 ## 🔌 Hardware
 
 FireTime is an independent companion application. Its protocol notes distinguish observed behavior from the explanation and clarifications kindly provided by Libor Valeš; they are not official vendor documentation.
 
-The first supported hardware in the alpha is the **LV timing system, version 4.70**, from [casomiry.com](https://casomiry.com/).
+The supported hardware is the **LV timing system, version 4.70**, from [casomiry.com](https://casomiry.com/).
 
 | Parameter | Value |
 | --- | --- |
 | Connection | Serial (COM port on Windows, serial device on Linux) |
 | Serial format | 9600 baud, 8N1, no flow control; DTR/RTS disabled |
 | Direction | Device → PC (receive only) |
-| Verified measurement formats | All six modes on LV 4.70; alpha.5 software acceptance pending |
+| Verified measurement formats | All six modes on LV 4.70; Alpha.6 physical testing recorded, Beta.1 retest pending |
 | Device configuration | Read from the observed startup/configuration sequence |
 
 1. Close any other software using the serial port.
 2. Open **Nastavení**, select LV 4.70 and the serial port.
 3. Choose **Začít poslouchat**, then switch on the timing device.
 4. FireTime marks the device connected after receiving a recognized configuration.
-5. On subsequent launches, use **Začít poslouchat** on the dashboard with the saved model and port. Unrecognized communication is highlighted in red until reconnect; inspect Diagnostics for HEX data. The specific unintended FF/F2/F4 target-time configuration values are instead shown as unknown in yellow, preserving synchronization and measurement.
+5. On subsequent launches, use **Začít poslouchat** on the dashboard with the saved model and port. Unrecognized communication is highlighted in red until reconnect; inspect Diagnostics for HEX data. If the timer is already on and no configuration arrives, enter and exit its menu while idle. The exact observed A1/F4, A2/FF, A1/D4 and A2/DF transitions are recognized; unclassified values such as F2 remain unknown in yellow.
 
 On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
 > [!NOTE]
-> The hardware alpha never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results are stored as completed attempts. Completed live history is saved locally in `results.json` after each attempt and restored at launch. Simulated history remains in memory. Alpha.5 supports the four relay modes and simultaneous two attacks; hardware acceptance of the new application views is pending. Manual reconnect and serial adapter removal handling are implemented but still require hardware acceptance.
+> FireTime never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results supply official times. Explicit reset saves completed independent lanes as a partial attempt; unfinished lanes are not stored or recalled. Completed and partial live history is saved locally in `results.json`; simulation remains in memory. Back up the archive before upgrading or downgrading (Beta.1 uses schema 4). Manual reconnect, serial adapter removal and post-fix physical acceptance remain tracked in [#20](https://github.com/pataho/FireTime/issues/20).
 
 ## 🧩 Architecture
 
