@@ -81,6 +81,14 @@ foreach (byte[] observed in new byte[][]
         Check(frames.Length == 1 && frames[0].Kind == Lv470FrameKind.Configuration &&
             frames[0].Bytes.SequenceEqual(observed), "Observed configuration variant at any split");
     }
+Check(Lv470Decoder.DecodeTargetTime(0xA1, 0xF4) == true &&
+    Lv470Decoder.DecodeTargetTime(0xA2, 0xFF) == true &&
+    Lv470Decoder.DecodeTargetTime(0xA1, 0xD4) == false &&
+    Lv470Decoder.DecodeTargetTime(0xA2, 0xDF) == false &&
+    Lv470Decoder.DecodeTargetTime(0xA2, 0xD4) is null,
+    "Decode exact observed switch-target transition pairs");
+Check(!Lv470StreamDecoder.IsConfiguration(Convert.FromHexString("5A5AA2D4ADA3A6A9")),
+    "Reject unobserved D4 pairing");
 // Cross-combinations are software coverage, not additional hardware captures.
 foreach (byte led in new byte[] { 0xAD, 0xAF })
 foreach (byte flash in new byte[] { 0xA3, 0xA4 })

@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-beta.1 (development); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -25,7 +25,7 @@ Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alph
 - Create a named competition or training in Results; cancel first, then confirm. Verify the previously active results can be selected in the archive and exported, new attempts start at 1, switching sessions survives restart, and clearing current history does not remove earlier archives. Simulate a failed write and a timer start during the dialog; neither should discard previous results. Simulation does not create durable sessions.
 - Select an archived session, cancel the deletion dialog and verify it remains. Confirm deletion and verify only the selected archive disappears (including duplicate names), active results and numbering are unchanged, and deletion survives restart. Test a failed archive write and disabled deletion during preparation/measurement/error.
 - Change each of the four external-display settings on LV 4.70 and confirm Settings updates without losing sync. Run an attempt with A7, verify captured results and CSV stay intact. With timer-controlled labels enabled, check virtual display L/P and final C in A6, L/P in A7, and hidden labels remain hidden; actual external display behavior and bottom-row layout remain pending (issue #11).
-- Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
+- Reset during preparation or before any lane finishes: no result. Reset after at least one independent lane finishes: retain only completed lanes, mark missing lanes unfinished, never recall the partial attempt. Repeat reset and start to check duplicates. One-attack mode with only one target must never create a result.
 - Show target errors on both lanes and restore all four targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
 - Enable diagnostics, verify HEX including 5A3A and BA frames; export TXT, compare chronological HEX and full timestamps, verify OS exception paths are excluded, then disable diagnostics and verify navigation is hidden.
 - Resize at 720, 1040, and 1920 logical pixels; test 100%, 150%, 200% DPI, 4K native resolution. Check keyboard navigation and Czech text.
@@ -66,7 +66,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - Exercise all six modes on LV 4.70, including independent running lane times, both simultaneous attacks, reset and A5 recall; compare captured results with the physical timer. Verify remaining combined readiness masks and external displays.
 - Before configuration arrives, verify the dashboard does not assume a measurement mode. Verify result timestamps show time followed by date, and optional team/attempt labels persist in history and CSV when enabled. New results show the recorded device model even after switching profiles; legacy results display unknown model and export an empty model field.
 - Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
-- Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
+- Verify schema-1/2/3 migration to schema 4 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
 
 ## Alpha.6 and beta/RC acceptance
 
@@ -75,7 +75,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - RC.1: repeat critical hardware/desktop tests and automated checks against exact candidate; verify clean install, upgrade/uninstall, version/channel, checksums, license notices, supported-device matrix, and documented signing decision. No stable release with unresolved data-integrity or measurement-correctness defects; explicit owner approval required.
 
 ## Hardware acceptance — pending
-- Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 are unintended per Libor Valeš; verify the yellow current-value warning, diagnostic capture, preserved synchronization and completed results, and recovery after AC/AE. The involvement of the external display is unconfirmed.
+- Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 were unintended per Libor Valeš. Verify exact A1/F4 and A2/FF as enabled and A1/D4 and A2/DF as disabled, including initial synchronization. Verify the yellow current-value warning for unclassified F2, preserved synchronization and recovery after AC/AE. The involvement of the external display is unconfirmed.
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
 - Owner observed countdown display starts at configured duration minus one second, and the L1-first capture BA 00 00 40 73 (4.073 s) previously invalidated synchronization. Both first-side orders on lanes 1 and 2 have now been captured; final messages are BA 02/05 respectively, not side IDs. Retest updated lane-aware decoding on hardware; check the selected lane, both displayed times, highlight and history. Trigger a target on the other lane after the first to verify the hardware selects one lane. Retest countdown alignment.
 - Verify live AA and D0–DF target masks (D4, D8, DC, DF now owner-observed), 55 countdown, AB, both BA results and reset; verify 5-minute expiration sends AA without generating an attempt; compare paired results directly with physical timer.
@@ -103,3 +103,33 @@ Run `dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.
 The checks open the actual main window and virtual displays in a headless environment, use isolated temporary preferences/results paths, disable port enumeration and periodic background work, and advance a deterministic simulation clock. They exercise Czech and English, light and dark themes, normal and compact window sizes, all six modes, target errors, preparation, partial captures, per-lane running and finished values, result highlighting labels, history/navigation, diagnostics, and selecting a new language during an active attempt without restarting or storing simulated results.
 
 These are control-tree checks, not pixel/image comparisons, real monitor or DPI validation, native dialog interaction, installation acceptance, or physical timing verification. Those remain manual.
+
+
+## Beta.1 follow-up to 2026-12-30 physical alpha.6 testing
+
+The owner verified one attack, two attacks, and one to four relay lanes on LV
+4.70, including varying finish order; L2/D3 and P2/D4 were confirmed in relay
+mapping. Only active relay channels report target errors. Complete attempts
+and settings survived application restart. A serial connection opened while
+the timer is already on required a new configuration burst; entering and
+leaving the timer menu provided one, whereas AA alone did not. No transmit
+command is needed. The external LED display was not validated.
+
+Retest after beta.1 fixes (#54–60):
+- Two attacks: confirm both C values are green in result cards and selectable.
+- Label edit: success notice expires after five seconds, errors remain readable.
+- Two attacks and two/three/four relay lanes: reset after at least one completed
+  lane; verify one partial record, correct official values, unfinished lane
+  markers, no A5 recall, no duplicate on repeated AA, persistence and CSV.
+- Delete a grouped attempt in active and archived results: cancel, confirm,
+  restart, export and simulate failed storage. Other records and attempt
+  numbering must remain intact.
+- Check settings selectors and window titles for all six modes, Czech/English,
+  including existing windows across mode changes. Check narrow layouts.
+- Open serial listening after timer power-on; expect waiting until new
+  configuration, and follow the menu exit guidance.
+- Toggle switching targets with target time enabled and disabled. Verify exact
+  transitional pairs and unchanged menu exit; keep unknown F2 diagnostic.
+
+This is a retest checklist, not evidence that the beta.1 fixes have passed on
+hardware.

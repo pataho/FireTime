@@ -24,7 +24,7 @@ public sealed class Lv470ProtocolDecoder : ITimingProtocolDecoder
                 Lv470Decoder.TryDecodeConfiguration(b.AsSpan(0, 2), out var config))
             {
                 mode = config.Mode;
-                bool? targetTime = Lv470Decoder.DecodeTargetTime(b[3]);
+                bool? targetTime = Lv470Decoder.DecodeTargetTime(b[2], b[3]);
                 messages.Add(new(TimingMessageKind.Configuration, b, Settings: new(config,
                     Lv470Decoder.DecodeSwitchingTargets(b[2]), targetTime, targetTime is null ? b[3] : null,
                     Lv470Decoder.DecodeTargetLedCount(b[4]), Lv470Decoder.DecodeFinalTimeFlashes(b[5]),
@@ -63,3 +63,4 @@ public sealed class Lv470ProtocolDecoder : ITimingProtocolDecoder
         return messages;
     }
 }
+

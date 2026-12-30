@@ -74,7 +74,18 @@ At 5:00, observed parameter bytes 51 52 53 54 5A 5C respectively. All individual
 Following configuration/status bytes:
 - A1 = Spínací terče Ne (normally closed / opening contacts, rozpínací); A2 = Ano (normally open / closing contacts, spínací). Observed toggle in both directions; author confirmed.
 - AE = Čas na terči Ano; AC = Ne (observed toggle both directions). Do not generalize bit 1 to unknown F* values without evidence.
-- FF was observed after changing switching targets to Ano, F4 after returning to Ne. After power cycle A1 AE returned. A later repeat produced FF when enabling switching targets and **F2** when disabling them, with the other settings unchanged: `5A 2A A2 FF AD A3 A7 A9` → `5A 2A A1 F2 AD A3 A7 A9`. The timer menu still showed Čas na terči = Ano after F2. Independently toggling Čas na terči to Ne at 22:46:39 produced `5A 2A A1 AC AD A3 A7 A9`; toggling to Ano at 22:46:58 restored `5A 2A A1 AE AD A3 A7 A9`. These captures establish the association with switching-target toggles and restoration after an explicit target-time change, not the meaning of FF/F4/F2. Accept these exact observed anomalous bytes in the known configuration position, leave target time unknown until AC/AE is received and preserve other decoded settings. Do not generalize to every F* value. In the 2026-12-29 follow-up, Libor Valeš confirmed that FF/F2/F4 should not occur in this field and that their cause is unknown to him. They remain anomalous observations, not documented protocol values. FireTime displays the current unexpected byte in yellow in Settings and Diagnostics; diagnostic events retain the exact configuration burst and the unexpected byte. Normal AC/AE configuration clears the current warning, as does invalidation/disconnect; reset does not clear a still-current configuration. No warning changes measured result handling.
+- FF was observed after changing switching targets to Ano, F4 after returning to Ne. After power cycle A1 AE returned. A later repeat produced FF when enabling switching targets and **F2** when disabling them, with the other settings unchanged: `5A 2A A2 FF AD A3 A7 A9` → `5A 2A A1 F2 AD A3 A7 A9`. The timer menu still showed Čas na terči = Ano after F2. Independently toggling Čas na terči to Ne at 22:46:39 produced `5A 2A A1 AC AD A3 A7 A9`; toggling to Ano at 22:46:58 restored `5A 2A A1 AE AD A3 A7 A9`. These captures establish the association with switching-target toggles and restoration after an explicit target-time change, not the meaning of FF/F4/F2. At alpha.6, these exact observed anomalous bytes were accepted in the known configuration position with target time unknown until AC/AE. Do not generalize to every F* value. In the 2026-12-29 follow-up, Libor Valeš confirmed that FF/F2/F4 should not occur in this field and that their cause is unknown to him. They are not documented protocol values. For unclassified bytes such as F2, FireTime displays the current unexpected byte in yellow in Settings and Diagnostics; diagnostic events retain the exact configuration burst and the unexpected byte. Normal AC/AE configuration clears the current warning, as does invalidation/disconnect; reset does not clear a still-current configuration. No warning changes measured result handling.
+- On 2026-12-30, the owner tested alpha.6 with target time enabled and disabled, then exited the unchanged menu to obtain the stable setting. The observed transitional pairs are handled explicitly for beta.1:
+
+| Switching / target-time bytes | Stable pair after menu exit | Target time |
+| --- | --- | --- |
+| A1 F4 | A1 AE | enabled |
+| A2 FF | A2 AE | enabled |
+| A1 D4 | A1 AC | disabled |
+| A2 DF | A2 AC | disabled |
+
+  Samples: `5A 5A A1 F4 AD A3 A6 A9`, `5A 5A A2 FF AD A3 A6 A9`, `5A 5A A1 D4 AD A3 A6 A9`, `5A 5A A2 DF AD A3 A6 A9`. This is an empirical mapping of exact pairs, not a general bit encoding or vendor specification. F2 and unmatched previously tolerated F4/FF pairs remain unknown; unobserved D4/DF pairings are not accepted as configuration. See #60.
+
 - AD = Počet LED terče 2; AF = 4 (observed AD → AF → AD).
 - A3 = Čas konec bliká Ne; A4 = Ano (observed A3 → A4 → A3, reconfirmed using the exact menu label). The owner consulted the device manual: the external LED display flashes the fastest measured time (faster lane in relay/two-attack modes) or the overall time in one-attack mode. Exact repeated captures: No = `5A 2A A1 AE AD A3 A7 A9`; Yes = `5A 2A A1 AE AD A4 A7 A9`. This replaces the earlier incorrect “first target flashes” name. Libor Valeš confirmed the observed A3=false/A4=true mapping on 2026-12-29, correcting the reversed polarity in his initial description. This read-only setting does not alter results or cause FireTime virtual displays to flash.
 - A6 = Info displej Označení L/P, C; A7 = Označení L, P (observed A6 → A7 → A6).
@@ -116,7 +127,7 @@ The description also confirms the preparation-duration bit layout and explains t
 The author gave permission to include the technical information in the project's publicly available documentation. This section paraphrases the technical clarifications rather than reproducing private correspondence. Physical external-display behavior (including A8/A9 and the LED mapping), relay identifiers 06–09, and two-attack result handling originally required hardware validation. See the captures below for subsequent results.
 
 ## Initial receive-only stream implementation
-The hardware version selector is explicit (LV 4.70), not detected from a version field. Open 9600 8N1 with no flow control, DTR/RTS disabled; no data is sent. The initial sync requires an observed eight-byte config pattern with valid first parameter, A1/A2, AC/AE or observed FF/F4/F2, then AD/AF, A3/A4, A6/A7, A8/A9 in their observed positions. This is intentionally conservative, not a claim that all configurations have those bytes. FF/F4/F2 are tolerated only in the observed target-time position but target time remains unknown; they are not valid documented setting values. AA/D0 after the burst are processed as separate events. Configuration updates invalidate the previous current attempt/target state. Unknown or invalid structures are logged; incomplete known frames expire after approximately 300 ms of silence. Invalid configuration requires a fresh config. An invalid one-attack result retains the connection and configuration, marks a running attempt as a data error, stops the PC clock, and does not commit history. AA or AB recovers it; a subsequent valid result alone cannot complete the invalid attempt. Before configuration, BA remains quarantined until a quiet interval. After configuration, all six verified modes frame BA as five bytes and validate the identifier against the selected mode. The gap is a recovery heuristic, not official framing.
+The hardware version selector is explicit (LV 4.70), not detected from a version field. Open 9600 8N1 with no flow control, DTR/RTS disabled; no data is sent. The initial sync requires an observed eight-byte config pattern with valid first parameter, A1/A2, AC/AE, observed FF/F4/F2, or exact A1/D4 and A2/DF pairs, then AD/AF, A3/A4, A6/A7, A8/A9 in their observed positions. This is intentionally conservative, not a claim that all configurations have those bytes. The four observed transitional pairs above are interpreted empirically; F2 and unmatched tolerated F4/FF remain unknown. AA/D0 after the burst are processed as separate events. Configuration updates invalidate the previous current attempt/target state. Unknown or invalid structures are logged; incomplete known frames expire after approximately 300 ms of silence. Invalid configuration requires a fresh config. An invalid one-attack result retains the connection and configuration, marks a running attempt as a data error, stops the PC clock, and does not commit history. AA or AB recovers it; a subsequent valid result alone cannot complete the invalid attempt. Before configuration, BA remains quarantined until a quiet interval. After configuration, all six verified modes frame BA as five bytes and validate the identifier against the selected mode. The gap is a recovery heuristic, not official framing.
 
 ## Open hardware tests
 1. Verify both Info display modes and bottom-row time with the external display connected, including persistence across attempts/resets (issue #11); capture further combinations as needed.
@@ -164,13 +175,17 @@ one running time and progressively lists finished lanes by finish order. FireTim
 sorts them by authoritative elapsed values rather than serial arrival time.
 
 The owner confirmed that Last Times is available only after all configured lanes
-or both attacks finish, including the relay modes. FireTime commits a single
-complete measurement only, discards partial measurements on reset, and recalls
-only complete results captured in the current synchronized session. A5 traffic
-in the additional modes, behavior on ties, malformed/duplicate traffic and
-external display settings remain hardware acceptance items; synthetic tests do
-not establish these as observed device behavior.
+or both attacks finish, including the relay modes. FireTime beta.1 commits one record per complete measurement. On explicit AA
+during an independent multi-lane run, it retains only fully captured lanes if
+at least one finished, marks the attempt partial and uses reset receipt time
+as the record timestamp. A reset without a completed lane, a single attack
+with one target, transport failure or data error is not a partial result.
+A5 recalls only complete results captured in the current synchronized
+session; a partial attempt is not recalled. On 2026-12-30 the owner confirmed
+A5 after complete one- and two-attack measurements and that incomplete runs
+cannot be recalled. Behavior on ties, malformed/duplicate traffic and external
+display settings remain hardware acceptance items.
 
-History schema 3 adds the mode and individual lane results; schema 1 and 2
-archives migrate on load. CSV emits one row per completed lane under the same
+History schema 4 adds an explicit partial flag and the last deleted attempt number;
+schemas 1–3 migrate on load. Back up results before downgrading. CSV emits one row per completed lane under the same
 attempt number, with blank LP/PP for relays and additional mode and rank columns.

@@ -75,7 +75,9 @@ internal static class Presentation
     public static string ConnectionHint(TimingSession session) => session.Connection switch
     {
         DeviceConnection.Opening => L.T("Otevírám sériový port."),
-        DeviceConnection.WaitingForConfiguration => L.T("Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu."),
+        DeviceConnection.WaitingForConfiguration => session.DeviceProfile.Id == TimingDeviceProfiles.Lv470Id
+            ? L.T("Port je otevřený. V klidu otevři a opusť nastavení časomíry, není nutné nic měnit.")
+            : L.T("Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu."),
         DeviceConnection.Connected => L.T("Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení."),
         DeviceConnection.Faulted => L.T("Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program."),
         _ => L.T("Nejdřív vyber port a začni poslouchat. Potom zapni časomíru.")

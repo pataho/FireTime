@@ -152,6 +152,13 @@ internal static class Program
                     fixedDisplay.Show();
                     Pump();
                     Console.WriteLine($"{scenario}: scoreboards ready.");
+                    if (mode.Mode != LaneMode.OneAttack)
+                    {
+                        Check(display.Title == T("FireTime — Všechny dráhy", "FireTime — All lanes"),
+                            scenario + ": combined display title matches mode");
+                        Check(fixedDisplay.Title == T("FireTime — Dráha 1", "FireTime — Lane 1"),
+                            scenario + ": lane display title matches mode");
+                    }
                     Click(window, T("Spustit simulaci", "Start simulation"));
                     Has(window, T("Příprava probíhá", "Preparation in progress"), scenario);
                     Has(display, "2:59", scenario + "/display preparation");

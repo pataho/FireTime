@@ -19,7 +19,7 @@ public sealed record LaneMeasurement(int Lane, int? LeftMilliseconds, int? Right
 }
 public sealed record CompletedAttempt(int Number, int Lane, int? LeftMilliseconds, int? RightMilliseconds, DateTimeOffset FinishedAt,
     LaneMode Mode = LaneMode.OneAttack, LaneMeasurement[]? LaneResults = null, string? Label = null,
-    string? DeviceProfileId = null, string? DeviceModel = null)
+    string? DeviceProfileId = null, string? DeviceModel = null, bool IsPartial = false)
 {
     public int ResultMilliseconds => LaneResults is { Length: > 0 } lanes
         ? lanes.Min(lane => lane.ResultMilliseconds!.Value)
@@ -94,7 +94,7 @@ public class TimingSession
     private AttackSide? lastCapturedFirstSide;
     public event Action? Changed;
 
-    public TimingSession(bool simulation, TimeProvider? clock = null, IReadOnlyList<CompletedAttempt>? restoredHistory = null)
+    public TimingSession(bool simulation, TimeProvider? clock = null, IReadOnlyList<CompletedAttempt>? restoredHistory = null, int restoredSequence = 0)
     {
         this.clock = clock ?? TimeProvider.System;
         IsSimulation = simulation;
@@ -103,7 +103,7 @@ public class TimingSession
             if (restoredHistory is not null)
             {
                 history.AddRange(restoredHistory);
-                AttemptNumber = attemptSequence = history.Count == 0 ? 0 : history.Max(a => a.Number);
+                AttemptNumber = attemptSequence = Math.Max(restoredSequence, history.Count == 0 ? 0 : history.Max(a => a.Number));
             }
             return;
         }
@@ -119,6 +119,19 @@ public class TimingSession
         attemptSequence = 0;
         // A physically completed attempt remains on the dashboard until a timer event clears it.
         if (Phase != AttemptPhase.Complete) AttemptNumber = 0;
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Remove one exact history record after durable commit. Recall is independent of history.</summary>
+    public bool TryDeleteAttempt(CompletedAttempt expected, Func<IReadOnlyList<CompletedAttempt>, bool>? persist = null)
+    {
+        if (!CanManageHistory || (!IsSimulation && persist is null)) return false;
+        int index = history.FindIndex(attempt => ReferenceEquals(attempt, expected));
+        if (index < 0) return false;
+        var proposed = history.Where((_, i) => i != index).ToArray();
+        if (!IsSimulation && !persist!(proposed)) return false;
+        history.RemoveAt(index);
         Changed?.Invoke();
         return true;
     }
@@ -398,6 +411,15 @@ public class TimingSession
         }
         if (kind == TimingMessageKind.Reset)
         {
+            // An explicit reset terminates the current run. Only independent, fully captured
+            // lane results are official; do not populate the hardware recall cache.
+            if (Phase == AttemptPhase.Running && mode is { SelectLaneOnFirstResult: false, RequiredResults: > 1 })
+            {
+                var completedLanes = LaneMeasurements.Where(lane => lane.ResultMilliseconds.HasValue).ToArray();
+                if (completedLanes.Length > 0 && completedLanes.Length < mode.RequiredResults)
+                    history.Add(new CompletedAttempt(AttemptNumber, 0, null, null, clock.GetLocalNow(),
+                        Configuration!.Value.Mode, completedLanes, CurrentAttemptLabel, profile.Id, profile.DisplayName, IsPartial: true));
+            }
             ClearAttempt();
             Phase = AttemptPhase.Ready;
             return "Reset";

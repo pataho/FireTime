@@ -26,7 +26,9 @@ internal sealed class ScoreboardWindow : Window
     private readonly (TextBlock Caption, TextBlock Digits, Border Card)[] multiRows;
     private readonly int? fixedLane;
     private ScoreboardPreferences options;
+    private bool optionsApplied;
     public DisplayKind Kind { get; }
+    internal int? FixedLane => fixedLane;
     private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
     private static readonly IBrush EstimateBrush = new SolidColorBrush(Color.Parse("#9BC7FF"));
     private static readonly IBrush StartBrush = new SolidColorBrush(Color.Parse("#FFCE45"));
@@ -126,6 +128,8 @@ internal sealed class ScoreboardWindow : Window
 
     internal void ApplyOptions(ScoreboardPreferences next)
     {
+        if (optionsApplied && options == next) return;
+        optionsApplied = true;
         options = next;
         bool horizontal = Kind == DisplayKind.Both && options.SideBySide;
         canvas.Width = horizontal ? 1700 : 1000;
@@ -159,6 +163,9 @@ internal sealed class ScoreboardWindow : Window
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
         var mode = session.MeasurementMode;
+        Title = fixedLane is int laneTitle ? L.F($"FireTime — Dráha {laneTitle}") :
+            mode is { SelectLaneOnFirstResult: false } && Kind == DisplayKind.Both ? L.T("FireTime — Všechny dráhy") :
+            Kind switch { DisplayKind.Left => L.T("FireTime — LP"), DisplayKind.Right => L.T("FireTime — PP"), _ => L.T("FireTime — LP + PP") };
         int relayCount = mode?.RelayLaneCount ?? 0;
         bool multi = mode is { SelectLaneOnFirstResult: false };
         bool oneAttack = mode?.SelectLaneOnFirstResult == true && fixedLane is null;
