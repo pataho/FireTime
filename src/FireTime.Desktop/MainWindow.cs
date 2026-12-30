@@ -415,7 +415,7 @@ internal sealed partial class MainWindow : Window
             var input = new TextBox
             {
                 Text = running ? owner.CurrentAttemptLabel ?? "" : owner.NextAttemptLabel,
-                PlaceholderText = "Např. SDH Nová Ves",
+                PlaceholderText = "Např. SDH Měrotín",
                 MaxLength = TimingSession.MaxAttemptLabelLength,
                 IsReadOnly = running
             };
@@ -754,11 +754,19 @@ internal sealed partial class MainWindow : Window
             string deviceLabel = attempt.DeviceModel ?? "Model neznámý";
             Guid? editArchiveId = viewingArchive?.Id;
             var edit = Button("Upravit označení", () => _ = EditAttemptLabelAsync(attempt, editArchiveId), style: ActionStyle.Quiet);
+            edit.Content = ControlDesign.Icon(UiIcon.Edit);
             edit.IsEnabled = session.CanManageHistory;
+            edit.Padding = new Thickness(3);
+            edit.MinHeight = edit.Height = 28;
+            edit.MinWidth = edit.Width = 28;
+            edit.VerticalAlignment = VerticalAlignment.Top;
+            ToolTip.SetTip(edit, "Upravit označení");
             AutomationProperties.SetName(edit, $"Upravit označení pokusu {attempt.Number}");
-            var resultContent = Stack(6);
-            edit.HorizontalAlignment = HorizontalAlignment.Right;
+            // Keep the entire result selectable and the edit action beside it,
+            // not in a separate row that increases every card's height.
+            var resultContent = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
             resultContent.Children.Add(result);
+            Grid.SetColumn(edit, 1);
             resultContent.Children.Add(edit);
             if (attempt.LaneResults is { } lanes)
             {
