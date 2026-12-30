@@ -1,0 +1,12 @@
+<!--
+  Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+  SPDX-License-Identifier: GPL-3.0-only
+  Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <ProjectReference Include="../../src/FireTime.Desktop/FireTime.Desktop.csproj" />
+  </ItemGroup>
+</Project>

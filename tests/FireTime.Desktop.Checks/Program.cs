@@ -1,0 +1,256 @@
+// Copyright © 2026 Patrik Horák. Original project: https://github.com/pataho/FireTime
+// SPDX-License-Identifier: GPL-3.0-only
+// Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
+
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Headless;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using FireTime.Core;
+using FireTime.Desktop;
+using FireTime.Protocol;
+
+internal static class Program
+{
+    public static void Main()
+    {
+        Console.WriteLine("Starting Avalonia headless session.");
+        using var session = HeadlessUnitTestSession.StartNew(typeof(FireTimeApp));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        Console.WriteLine("Headless session started; dispatching checks.");
+        session.Dispatch(() =>
+        {
+            foreach (bool english in new[] { false, true })
+            foreach (bool light in new[] { false, true })
+                RunDesktop(english, light);
+        }, timeout.Token).GetAwaiter().GetResult();
+        Console.WriteLine("All FireTime desktop control-tree checks passed.");
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+        {
+            Console.Error.WriteLine(message);
+            throw new InvalidOperationException(message);
+        }
+    }
+
+    // Drain layout/input work without continuously draining background render jobs.
+    private static void Pump() => Dispatcher.UIThread.RunJobs(DispatcherPriority.Loaded);
+
+    private static bool Visible(Visual item) => item.IsVisible &&
+        item.GetVisualAncestors().All(parent => parent.IsVisible);
+
+    private static string[] Texts(Window root) => root.GetVisualDescendants().OfType<TextBlock>()
+        .Where(Visible).Select(t => !string.IsNullOrEmpty(t.Text) ? t.Text : string.Concat(t.Inlines?.OfType<Run>().Select(run => run.Text) ?? []))
+        .Where(t => !string.IsNullOrEmpty(t)).ToArray();
+
+    private static void Has(Window root, string value, string context) =>
+        Check(Texts(root).Any(t => t.Contains(value, StringComparison.Ordinal)), $"{context}: missing '{value}'");
+
+    private static void Count(Window root, string value, int expected, string context) =>
+        Check(Texts(root).Count(t => t == value) == expected, $"{context}: expected {expected} instances of '{value}'");
+
+    private static T ControlNamed<T>(Window root, string label) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().FirstOrDefault(c =>
+            Visible(c) && AutomationProperties.GetName(c) == label) ??
+        throw new InvalidOperationException($"Missing {typeof(T).Name}: {label}");
+
+    private static void Click(Window root, string label)
+    {
+        var button = ControlNamed<Button>(root, label);
+        Check(button.IsEnabled, $"Disabled button: {label}");
+        Console.WriteLine($"Click: {label}");
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Console.WriteLine($"Click handler returned: {label}");
+        Pump();
+        Console.WriteLine($"Click layout completed: {label}");
+    }
+
+    private static string Local(bool english, string cs, string en) => english ? en : cs;
+    private static string Time(bool english, string value) => english ? value : value.Replace('.', ',');
+
+    private static void RunDesktop(bool english, bool light)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "firetime-ui-" + Guid.NewGuid().ToString("N"));
+        var store = new AppPreferenceStore(Path.Combine(path, "settings.json"));
+        var historyStore = new AttemptHistoryStore(Path.Combine(path, "results.json"));
+        var language = english ? UiText.EnglishLanguage : UiText.DefaultLanguage;
+        Check(store.TrySave(new AppPreferences { Language = language, LightTheme = light,
+            DiagnosticsEnabled = true, ShowAttemptLabel = true }, out _), "Seed isolated settings");
+        var clock = new TestClock();
+        var demo = new DemoSession(clock);
+        var window = new MainWindow(store, historyStore, demo, false);
+        string T(string cs, string en) => Local(english, cs, en);
+        string F(string value) => Time(english, value);
+        string context = $"{language}/{(light ? "light" : "dark")}";
+        Console.WriteLine($"Starting {context}.");
+        try
+        {
+            Console.WriteLine("Showing main window.");
+            window.Show();
+            Console.WriteLine("Main window shown; pumping dispatcher.");
+            Pump();
+            Console.WriteLine("Initial dispatcher pump completed.");
+            Has(window, T("Režim měření se zobrazí po načtení konfigurace časomíry.",
+                "The timing mode will appear after the timer configuration is received."), context);
+            Count(window, "—", 0, context + "/unsynchronized");
+            Click(window, T("Nastavení", "Settings"));
+            Has(window, T("Jazyk aplikace", "Application language"), context);
+            Click(window, T("Simulace", "Simulation"));
+            Click(window, T("Přehled", "Dashboard"));
+
+            var modes = new (LaneMode Mode, string Name, int Cards, string[] Partial, string[] Final)[]
+            {
+                (LaneMode.OneLane, T("Jedna dráha", "One lane"), 1, ["6.000"], ["6.000"]),
+                (LaneMode.TwoLanes, T("Dvě dráhy", "Two lanes"), 2, ["6.000"], ["6.000", "8.000"]),
+                (LaneMode.ThreeLanes, T("Tři dráhy", "Three lanes"), 3, ["6.000"], ["6.000", "8.000", "10.000"]),
+                (LaneMode.FourLanes, T("Čtyři dráhy", "Four lanes"), 4, ["6.000"], ["6.000", "8.000", "10.000", "12.000"]),
+                (LaneMode.OneAttack, T("Jeden útok", "One attack"), 2, ["6.808"], ["6.808", "12.814"]),
+                (LaneMode.TwoAttacks, T("Dva útoky", "Two attacks"), 4, ["5.200", "6.500"], ["5.200", "6.500", "10.400", "12.814"])
+            };
+            foreach (var mode in modes)
+            {
+                string scenario = context + "/" + mode.Mode;
+                Console.WriteLine($"Starting {scenario}.");
+                // Exercise both the normal and compact layout with real control trees.
+                window.Width = mode.Cards > 2 ? 800 : 1280;
+                window.Height = mode.Cards > 2 ? 600 : 820;
+                Console.WriteLine($"{scenario}: applying layout.");
+                Pump();
+                Console.WriteLine($"{scenario}: layout ready.");
+                var picker = ControlNamed<ComboBox>(window, T("Režim simulace", "Simulation mode"));
+                var entries = picker.ItemsSource!.Cast<string>().ToArray();
+                Check(entries.Length == 6, scenario + ": all modes available");
+                int index = Array.IndexOf(entries, mode.Name);
+                Check(index >= 0, scenario + ": mode localized");
+                Console.WriteLine($"{scenario}: selecting mode.");
+                picker.SelectedIndex = index;
+                Pump();
+                Console.WriteLine($"{scenario}: mode selected.");
+                Check(demo.Configuration?.Mode == mode.Mode, scenario + ": picker changes simulated mode");
+                Count(window, "—", mode.Cards, scenario + "/ready");
+                Has(window, T("Stav terčů", "Target status"), scenario);
+                Click(window, T("Ukázat chybu terčů", "Show target error"));
+                Has(window, T("Chyba", "Error"), scenario + "/target fault");
+                Click(window, T("Obnovit stav terčů", "Restore target status"));
+
+                bool relay = mode.Mode is LaneMode.OneLane or LaneMode.TwoLanes or LaneMode.ThreeLanes or LaneMode.FourLanes;
+                var display = new ScoreboardWindow(demo, DisplayKind.Both, new(FollowTimerLabels: false));
+                var fixedDisplay = new ScoreboardWindow(demo, DisplayKind.Both, new(FollowTimerLabels: false),
+                    mode.Mode == LaneMode.OneAttack ? null : 1);
+                int historyBefore = demo.History.Count;
+                try
+                {
+                    Console.WriteLine($"{scenario}: showing scoreboards.");
+                    display.Show();
+                    fixedDisplay.Show();
+                    Pump();
+                    Console.WriteLine($"{scenario}: scoreboards ready.");
+                    Click(window, T("Spustit simulaci", "Start simulation"));
+                    Has(window, T("Příprava probíhá", "Preparation in progress"), scenario);
+                    Has(display, "2:59", scenario + "/display preparation");
+                    clock.Advance(5000);
+                    window.Tick();
+                    clock.Advance(2500);
+                    window.Tick();
+                    display.RefreshTiming(demo.GetTimingSnapshot());
+                    fixedDisplay.RefreshTiming(demo.GetTimingSnapshot());
+                    Pump();
+                    Count(window, F("2.50"), mode.Cards, scenario + "/running");
+                    Count(display, F("2.50"), relay ? 1 : mode.Cards, scenario + "/display running");
+                    Count(fixedDisplay, F("2.50"), relay ? 1 : 2, scenario + "/lane display running");
+                    // At seven seconds the first capture(s) have arrived; unfinished fields keep running.
+                    clock.Advance(4500);
+                    window.Tick();
+                    display.RefreshTiming(demo.GetTimingSnapshot());
+                    fixedDisplay.RefreshTiming(demo.GetTimingSnapshot());
+                    Pump();
+                    foreach (string value in mode.Partial)
+                    {
+                        Count(window, F(value), 1, scenario + "/partial");
+                        Count(display, F(value), 1, scenario + "/display partial");
+                    }
+                    Count(window, F("7.00"), mode.Cards - mode.Partial.Length, scenario + "/remaining running");
+                    Check(demo.History.Count == historyBefore + (mode.Mode == LaneMode.OneLane ? 1 : 0),
+                        scenario + ": only a completed attempt enters history");
+
+                    clock.Advance(6000);
+                    window.Tick();
+                    display.RefreshTiming(demo.GetTimingSnapshot());
+                    fixedDisplay.RefreshTiming(demo.GetTimingSnapshot());
+                    Pump();
+                    Has(window, T("Pokus dokončen", "Attempt completed"), scenario);
+                    Has(display, T("Pokus dokončen", "Attempt completed"), scenario + "/display phase");
+                    foreach (string value in mode.Final)
+                    {
+                        Count(window, F(value), 1, scenario + "/finished");
+                        Count(display, F(value), 1, scenario + "/display finished");
+                    }
+                    Check(demo.History.Count == historyBefore + 1, scenario + ": one history record");
+                    Count(window, T("Výsledný čas", "Final time"), relay ? mode.Cards : mode.Cards / 2,
+                        scenario + "/decisive results");
+                    Click(window, T("Výsledky", "Results"));
+                    Has(window, T("Pokus", "Attempt"), scenario + "/results header");
+                    foreach (string value in mode.Final)
+                        Has(window, F(value), scenario + "/history value");
+                    Click(window, T("Displeje", "Displays"));
+                    Has(window, T("Nový virtuální displej", "New virtual display"), scenario);
+                    Click(window, T("Diagnostika", "Diagnostics"));
+                    Has(window, T("Start měření", "Measurement start"), scenario + "/diagnostics");
+                    Click(window, T("Přehled", "Dashboard"));
+                    Click(window, T("Reset simulace", "Reset simulation"));
+                    Count(window, "—", mode.Cards, scenario + "/reset");
+                    Check(demo.History.Count == historyBefore + 1, scenario + ": reset retains result");
+                }
+                finally
+                {
+                    fixedDisplay.Close();
+                    display.Close();
+                    Pump();
+                }
+            }
+
+            // Changing the preference updates storage, not the existing active UI or session.
+            Click(window, T("Spustit simulaci", "Start simulation"));
+            clock.Advance(5000);
+            window.Tick();
+            Check(demo.Phase == AttemptPhase.Running, context + ": active simulation before changing language");
+            Click(window, T("Nastavení", "Settings"));
+            var languagePicker = ControlNamed<ComboBox>(window, T("Jazyk aplikace", "Application language"));
+            languagePicker.SelectedIndex = english ? 0 : 1;
+            Pump();
+            var saved = store.Load(out var error);
+            Check(error is null && saved.Language == (english ? UiText.DefaultLanguage : UiText.EnglishLanguage),
+                context + ": language persisted");
+            Check(L.Current.Language == language && demo.History.Count == 6 && demo.Phase == AttemptPhase.Running && demo.ReplayActive, context + ": no live language/session reset");
+            Has(window, T("Změna jazyka se projeví po restartu aplikace.",
+                "The language change takes effect after restarting the application."), context);
+            clock.Advance(13000);
+            window.Tick();
+            Check(demo.Phase == AttemptPhase.Complete && demo.History.Count == 7, context + ": measurement completes after saving language");
+            Check(!File.Exists(Path.Combine(path, "results.json")), context + ": simulated results never persisted");
+            Console.WriteLine($"Passed {context}: six modes, displays, pages and preference selection.");
+        }
+        finally
+        {
+            window.Close();
+            Pump();
+            Directory.Delete(path, true);
+        }
+    }
+
+    private sealed class TestClock : TimeProvider
+    {
+        private long timestamp;
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => timestamp;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(timestamp);
+        public void Advance(long milliseconds) => timestamp += milliseconds;
+    }
+}

@@ -13,7 +13,7 @@ namespace FireTime.Desktop;
 
 internal sealed partial class MainWindow
 {
-    private readonly FireTime.Core.AttemptHistoryStore historyStore = new();
+    private readonly FireTime.Core.AttemptHistoryStore historyStore;
     private HistoryArchive archive;
     private Guid? viewedArchiveId;
     private int savedCount;
@@ -73,25 +73,25 @@ internal sealed partial class MainWindow
         {
             var dialog = new Window
             {
-                Title = "Vymazat historii výsledků", Width = 480, SizeToContent = SizeToContent.Height,
+                Title = L.T("Vymazat historii výsledků"), Width = 480, SizeToContent = SizeToContent.Height,
                 CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(DialogHeading("Opravdu chceš vymazat aktuální historii?", UiIcon.Warning, palette.Warning));
-            content.Children.Add(Text($"Trvale se smaže {count} dokončených pokusů. Starší archivované soutěže zůstanou zachované. Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV.", palette.Muted));
+            content.Children.Add(DialogHeading(L.T("Opravdu chceš vymazat aktuální historii?"), UiIcon.Warning, palette.Warning));
+            content.Children.Add(Text(L.F($"Trvale se smaže {count} dokončených pokusů. Starší archivované soutěže zůstanou zachované. Číslování nových pokusů začne od 1. Doporučujeme nejdřív exportovat výsledky do CSV."), palette.Muted));
             var buttons = Wrap();
-            var cancel = Button("Zrušit", () => dialog.Close(false), true);
+            var cancel = Button(L.T("Zrušit"), () => dialog.Close(false), true);
             cancel.IsCancel = cancel.IsDefault = true;
             AddWrapped(buttons, cancel);
-            AddWrapped(buttons, Button("Vymazat historii", () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
+            AddWrapped(buttons, Button(L.T("Vymazat historii"), () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (!await dialog.ShowDialog<bool>(this)) return;
             if (closing || session != target || !target.CanManageHistory ||
                 target.History.Count != count || target.AttemptNumber != number)
             {
-                HistoryActionResult("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu.", true);
+                HistoryActionResult(L.T("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu."), true);
                 return;
             }
 
@@ -101,14 +101,14 @@ internal sealed partial class MainWindow
                 var next = archive.WithAttempts([]);
                 if (!historyStore.TrySave(next, out historyError))
                 {
-                    HistoryActionResult("Historii nelze vymazat – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
+                    HistoryActionResult(L.T("Historii nelze vymazat – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                     return;
                 }
                 archive = next;
                 savedCount = 0;
             }
             target.TryClearHistory();
-            HistoryActionResult("Historie byla vymazána. Další pokus začne číslem 1.", false);
+            HistoryActionResult(L.T("Historie byla vymazána. Další pokus začne číslem 1."), false);
         }
         finally { historyDialogOpen = false; }
     }
@@ -124,38 +124,38 @@ internal sealed partial class MainWindow
         {
             var dialog = new Window
             {
-                Title = "Upravit označení pokusu", Width = 480, SizeToContent = SizeToContent.Height,
+                Title = L.T("Upravit označení pokusu"), Width = 480, SizeToContent = SizeToContent.Height,
                 CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(12);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(Text($"Pokus {expected.Number} · {expected.FinishedAt:HH:mm:ss} · {expected.FinishedAt:dd.MM.yyyy}", palette.Text, 18, true));
-            content.Children.Add(Text("Změní se pouze označení. Naměřené časy zůstanou beze změny.", palette.Muted));
-            content.Children.Add(Text("Označení týmu / pokusu", palette.Text, 14, true));
+            content.Children.Add(Text(L.F($"Pokus {expected.Number} · {expected.FinishedAt:HH:mm:ss} · {expected.FinishedAt:dd.MM.yyyy}"), palette.Text, 18, true));
+            content.Children.Add(Text(L.T("Změní se pouze označení. Naměřené časy zůstanou beze změny."), palette.Muted));
+            content.Children.Add(Text(L.T("Označení týmu / pokusu"), palette.Text, 14, true));
             var label = new TextBox
             {
-                Text = expected.Label ?? "", PlaceholderText = "Např. SDH Měrotín",
+                Text = expected.Label ?? "", PlaceholderText = L.T("Např. SDH Měrotín"),
                 MaxLength = TimingSession.MaxAttemptLabelLength
             };
-            Avalonia.Automation.AutomationProperties.SetName(label, "Označení týmu nebo pokusu");
+            Avalonia.Automation.AutomationProperties.SetName(label, L.T("Označení týmu nebo pokusu"));
             content.Children.Add(label);
             var validation = Text("", palette.Error);
             content.Children.Add(validation);
             var buttons = Wrap();
-            var cancel = Button("Zrušit", () => dialog.Close(false));
+            var cancel = Button(L.T("Zrušit"), () => dialog.Close(false));
             cancel.IsCancel = true;
             AddWrapped(buttons, cancel);
-            var save = Button("Uložit", () =>
+            var save = Button(L.T("Uložit"), () =>
             {
                 if (closing || session != target || !target.CanManageHistory ||
                     archive.Active.Id != activeId || viewedArchiveId != archivedId)
                 {
-                    validation.Text = "Mezitím se změnil stav měření nebo historie. Po skončení pokusu zkus akci znovu.";
+                    validation.Text = L.T("Mezitím se změnil stav měření nebo historie. Po skončení pokusu zkus akci znovu.");
                     return;
                 }
                 if (!TimingSession.TryNormalizeAttemptLabel(label.Text, out var normalized))
                 {
-                    validation.Text = "Označení musí mít nejvýše 80 znaků a nesmí obsahovat řídicí znaky.";
+                    validation.Text = L.T("Označení musí mít nejvýše 80 znaků a nesmí obsahovat řídicí znaky.");
                     return;
                 }
 
@@ -164,7 +164,7 @@ internal sealed partial class MainWindow
                 {
                     if (!archive.TryChangeArchivedAttemptLabel(id, expected, normalized, out var updated))
                     {
-                        validation.Text = "Tento výsledek se mezitím změnil nebo již není dostupný.";
+                        validation.Text = L.T("Tento výsledek se mezitím změnil nebo již není dostupný.");
                         return;
                     }
                     saved = ReferenceEquals(updated, archive) || SaveLabelArchive(updated.WithAttempts(liveSession.History));
@@ -176,7 +176,7 @@ internal sealed partial class MainWindow
                 }
                 if (!saved)
                 {
-                    validation.Text = "Označení nelze změnit nebo uložit. Původní výsledek zůstal zachovaný.";
+                    validation.Text = L.T("Označení nelze změnit nebo uložit. Původní výsledek zůstal zachovaný.");
                     return;
                 }
                 dialog.Close(true);
@@ -192,7 +192,7 @@ internal sealed partial class MainWindow
                 label.SelectionEnd = label.Text?.Length ?? 0;
             };
             if (await dialog.ShowDialog<bool>(this))
-                HistoryActionResult("Označení pokusu bylo upraveno.");
+                HistoryActionResult(L.T("Označení pokusu bylo upraveno."));
         }
         finally { historyDialogOpen = false; }
     }
@@ -207,7 +207,7 @@ internal sealed partial class MainWindow
     }
 
     private static string SessionLabel(ResultSession entry) =>
-        $"{entry.Name} · {entry.Kind switch { ResultSessionKind.Competition => "Soutěž", ResultSessionKind.Training => "Trénink", _ => "Historie" }} · {entry.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
+        $"{(entry.Kind == ResultSessionKind.General && entry.Name == "Výchozí historie" ? L.T("Výchozí historie") : entry.Name)} · {entry.Kind switch { ResultSessionKind.Competition => L.T("Soutěž"), ResultSessionKind.Training => L.T("Trénink"), _ => L.T("Historie") }} · {entry.StartedAt.ToLocalTime():dd.MM.yyyy HH:mm}";
 
     private async Task DeleteArchivedSessionAsync(Guid id)
     {
@@ -220,27 +220,27 @@ internal sealed partial class MainWindow
         {
             var dialog = new Window
             {
-                Title = "Smazat archivovanou soutěž / trénink", Width = 480,
+                Title = L.T("Smazat archivovanou soutěž / trénink"), Width = 480,
                 SizeToContent = SizeToContent.Height, CanResize = false, Background = palette.Background,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(DialogHeading("Opravdu chceš smazat tuto soutěž / trénink?", UiIcon.Warning, palette.Warning));
+            content.Children.Add(DialogHeading(L.T("Opravdu chceš smazat tuto soutěž / trénink?"), UiIcon.Warning, palette.Warning));
             content.Children.Add(Text(SessionLabel(entry), palette.Text, 16, true));
-            content.Children.Add(Text($"Trvale se smaže {entry.Attempts.Length} dokončených pokusů. Tuto akci nelze vrátit. Ostatní soutěže a aktuální historie zůstanou zachované.", palette.Muted));
+            content.Children.Add(Text(L.F($"Trvale se smaže {entry.Attempts.Length} dokončených pokusů. Tuto akci nelze vrátit. Ostatní soutěže a aktuální historie zůstanou zachované."), palette.Muted));
             var buttons = Wrap();
-            var cancel = Button("Zrušit", () => dialog.Close(false), true);
+            var cancel = Button(L.T("Zrušit"), () => dialog.Close(false), true);
             cancel.IsCancel = cancel.IsDefault = true;
             AddWrapped(buttons, cancel);
-            AddWrapped(buttons, Button("Ano, trvale smazat", () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
+            AddWrapped(buttons, Button(L.T("Ano, trvale smazat"), () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (!await dialog.ShowDialog<bool>(this)) return;
             if (closing || session.IsSimulation || !session.CanManageHistory || viewedArchiveId != id ||
                 !archive.TryRemoveArchived(id, out var updated))
             {
-                HistoryActionResult("Mezitím se změnil stav měření nebo archivu. Zkus akci znovu.", true);
+                HistoryActionResult(L.T("Mezitím se změnil stav měření nebo archivu. Zkus akci znovu."), true);
                 return;
             }
 
@@ -248,13 +248,13 @@ internal sealed partial class MainWindow
             var next = updated.WithAttempts(liveSession.History);
             if (!historyStore.TrySave(next, out historyError))
             {
-                HistoryActionResult("Archivovanou soutěž / trénink nelze smazat – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
+                HistoryActionResult(L.T("Archivovanou soutěž / trénink nelze smazat – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                 return;
             }
             archive = next;
             savedCount = liveSession.History.Count;
             viewedArchiveId = null;
-            HistoryActionResult($"Archiv byl smazán: {entry.Name}.");
+            HistoryActionResult(L.F($"Archiv byl smazán: {entry.Name}."));
         }
         finally { historyDialogOpen = false; }
     }
@@ -271,30 +271,30 @@ internal sealed partial class MainWindow
         {
             var dialog = new Window
             {
-                Title = "Nová soutěž / trénink", Width = 480, SizeToContent = SizeToContent.Height,
+                Title = L.T("Nová soutěž / trénink"), Width = 480, SizeToContent = SizeToContent.Height,
                 CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(12);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(DialogHeading("Založit soutěž nebo trénink", UiIcon.Plus, palette.Accent));
-            content.Children.Add(Text("Dosavadní dokončené výsledky se uloží do archivu. Nové pokusy začnou číslem 1.", palette.Muted));
-            content.Children.Add(Text("Typ", palette.Text, 14, true));
-            var kind = new ComboBox { ItemsSource = new[] { "Soutěž", "Trénink" }, SelectedIndex = 0 };
+            content.Children.Add(DialogHeading(L.T("Založit soutěž nebo trénink"), UiIcon.Plus, palette.Accent));
+            content.Children.Add(Text(L.T("Dosavadní dokončené výsledky se uloží do archivu. Nové pokusy začnou číslem 1."), palette.Muted));
+            content.Children.Add(Text(L.T("Typ"), palette.Text, 14, true));
+            var kind = new ComboBox { ItemsSource = new[] { L.T("Soutěž"), L.T("Trénink") }, SelectedIndex = 0 };
             content.Children.Add(kind);
-            content.Children.Add(Text("Název", palette.Text, 14, true));
-            var name = new TextBox { PlaceholderText = "Např. Trénink 28. 12.", MaxLength = 100 };
+            content.Children.Add(Text(L.T("Název"), palette.Text, 14, true));
+            var name = new TextBox { PlaceholderText = L.T("Např. Trénink 28. 12."), MaxLength = 100 };
             content.Children.Add(name);
             var validation = Text("", palette.Error);
             content.Children.Add(validation);
             var buttons = Wrap();
-            var cancel = Button("Zrušit", () => dialog.Close(null));
+            var cancel = Button(L.T("Zrušit"), () => dialog.Close(null));
             cancel.IsCancel = true;
             AddWrapped(buttons, cancel);
-            AddWrapped(buttons, Button("Založit", () =>
+            AddWrapped(buttons, Button(L.T("Založit"), () =>
             {
                 if (!HistoryArchive.ValidName(name.Text))
                 {
-                    validation.Text = "Zadej platný název.";
+                    validation.Text = L.T("Zadej platný název.");
                     return;
                 }
                 dialog.Close(new NewSessionRequest(name.Text!.Trim(),
@@ -307,20 +307,20 @@ internal sealed partial class MainWindow
             if (closing || session != target || !target.CanManageHistory ||
                 target.AttemptNumber != number || target.History.Count != count)
             {
-                HistoryActionResult("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu.", true);
+                HistoryActionResult(L.T("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu."), true);
                 return;
             }
             var next = archive.StartNew(request.Name, request.Kind, DateTimeOffset.UtcNow, target.History);
             if (!historyStore.TrySave(next, out historyError))
             {
-                HistoryActionResult("Novou soutěž nebo trénink nelze založit – uložení se nezdařilo. Výsledky zůstaly zachované.", true);
+                HistoryActionResult(L.T("Novou soutěž nebo trénink nelze založit – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                 return;
             }
             archive = next;
             savedCount = 0;
             viewedArchiveId = null;
             target.TryClearHistory();
-            HistoryActionResult($"Založeno: {request.Name}. Další pokus začne číslem 1.");
+            HistoryActionResult(L.F($"Založeno: {request.Name}. Další pokus začne číslem 1."));
         }
         finally { historyDialogOpen = false; }
     }
@@ -333,18 +333,18 @@ internal sealed partial class MainWindow
         {
             var dialog = new Window
             {
-                Title = "Neuložené výsledky", Width = 480, SizeToContent = SizeToContent.Height,
+                Title = L.T("Neuložené výsledky"), Width = 480, SizeToContent = SizeToContent.Height,
                 CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
             };
             var content = Stack(16);
             content.Margin = new Avalonia.Thickness(24);
-            content.Children.Add(DialogHeading("Některé výsledky nejsou uložené", UiIcon.Warning, palette.Warning));
-            content.Children.Add(Text("V historii je můžeš exportovat do CSV, než aplikaci ukončíš.", palette.Muted));
+            content.Children.Add(DialogHeading(L.T("Některé výsledky nejsou uložené"), UiIcon.Warning, palette.Warning));
+            content.Children.Add(Text(L.T("V historii je můžeš exportovat do CSV, než aplikaci ukončíš."), palette.Muted));
             var buttons = Wrap();
-            var cancel = Button("Zůstat v aplikaci", () => dialog.Close(false), true);
+            var cancel = Button(L.T("Zůstat v aplikaci"), () => dialog.Close(false), true);
             cancel.IsCancel = cancel.IsDefault = true;
             AddWrapped(buttons, cancel);
-            AddWrapped(buttons, Button("Ukončit bez uložení", () => dialog.Close(true), icon: UiIcon.Warning, style: ActionStyle.Danger));
+            AddWrapped(buttons, Button(L.T("Ukončit bez uložení"), () => dialog.Close(true), icon: UiIcon.Warning, style: ActionStyle.Danger));
             content.Children.Add(buttons);
             dialog.Content = content;
             if (await dialog.ShowDialog<bool>(this))
@@ -354,7 +354,7 @@ internal sealed partial class MainWindow
             }
             else
             {
-                page = "Výsledky";
+                page = "Results";
                 if (session.IsSimulation) SwitchSession(liveSession);
                 else BuildShell();
             }

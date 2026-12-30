@@ -103,9 +103,9 @@ internal static class ControlDesign
         }
         AutomationProperties.SetName(button, label);
         if (style == ActionStyle.SelectedNavigation)
-            AutomationProperties.SetHelpText(button, "Aktuální stránka");
+            AutomationProperties.SetHelpText(button, L.T("Aktuální stránka"));
         else if (style == ActionStyle.SelectedSegment)
-            AutomationProperties.SetHelpText(button, "Aktuálně upravovaný typ displeje");
+            AutomationProperties.SetHelpText(button, L.T("Aktuálně upravovaný typ displeje"));
         button.Click += (_, _) => click();
         return button;
     }

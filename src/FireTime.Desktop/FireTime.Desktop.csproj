@@ -6,7 +6,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.2.0-alpha.5</Version>
+    <Version>0.2.0-alpha.6</Version>
     <AssemblyName>FireTime</AssemblyName>
     <Copyright>Copyright © 2026 Patrik Horák</Copyright>
     <RepositoryUrl>https://github.com/pataho/FireTime</RepositoryUrl>
@@ -25,6 +25,9 @@
   <ItemGroup>
     <AvaloniaResource Include="Assets/firetime.png" />
     <AvaloniaResource Include="Assets/firetime-logo.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="FireTime.Desktop.Checks" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />

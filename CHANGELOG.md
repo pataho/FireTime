@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-alpha.6 — Localization and desktop regression checks
+
+- Add headless desktop regression checks for all six simulation modes, Czech/English, light/dark themes, dashboard, scoreboards, results, diagnostics, and language persistence during a running attempt.
+
+- Add Czech/English localization with a persistent language selector in Settings. The selected language takes effect on the next launch without interrupting an active session.
+- Localize desktop views, dialogs, virtual displays, diagnostic descriptions and TXT exports; preserve original HEX, stored results, user labels and the established Czech CSV contract.
+- Add localization and preference regression checks. Maintainer completed a manual Alpha.6 check, including virtual displays on a 4K monitor (2026-12-30). Detailed physical and desktop acceptance continues in beta.1.
+- Document code signing and privacy policy; Windows packages remain unsigned.
+
 ## 0.2.0-alpha.5 — Multi-mode timing and results
 
 - Separate the common timing topology and profile capabilities from LV wire decoding; support typed absolute-side results and reject incompatible modes or out-of-range data.

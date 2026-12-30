@@ -38,14 +38,15 @@ public static class SessionExports
     }
 
     /// <summary>Opt-in protocol log; exclude OS exception details that may contain private paths.</summary>
-    public static string DiagnosticsText(IEnumerable<SessionEvent> events, bool simulation)
+    public static string DiagnosticsText(IEnumerable<SessionEvent> events, bool simulation, UiText? text = null)
     {
-        var log = new StringBuilder("FireTime — diagnostika\r\n");
-        log.Append(simulation ? "Zdroj: simulace\r\n" : "Zdroj: časomíra (pouze příjem)\r\n");
+        text ??= new UiText();
+        var log = new StringBuilder(text.Translate("FireTime — diagnostika") + "\r\n");
+        log.Append(text.Translate(simulation ? "Zdroj: simulace" : "Zdroj: časomíra (pouze příjem)") + "\r\n");
         foreach (var entry in events)
         {
             string description = entry.Description.StartsWith("Chyba sériového portu:", StringComparison.Ordinal)
-                ? "Chyba sériového portu" : entry.Description;
+                ? text.Translate("Chyba sériového portu") : entry.LocalizedDescription(text);
             log.Append(FormattableString.Invariant(
                 $"{entry.Timestamp:O}  {entry.Hex}  {description}\r\n"));
         }

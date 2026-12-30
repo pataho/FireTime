@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.5"><img alt="Hardware alpha 0.2.0-alpha.5" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.5-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.6"><img alt="Hardware alpha 0.2.0-alpha.6" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.6-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -24,10 +24,10 @@
 
 ---
 
-FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
+FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** [v0.2.0-alpha.5 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.5) implements all six LV 4.70 measurement modes, version-specific receive profiles, simulation and mode-aware results/displays. Physical application acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
+> **Early development.** [v0.2.0-alpha.6 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.6) adds Czech/English localization and desktop regression checks to the six LV 4.70 measurement modes, version-specific receive profiles, simulation and mode-aware results/displays. Physical application acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -50,8 +50,9 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Modern navigation, action controls and display preferences | 0.2.0-alpha.3 |
 | Anomalous target-time configuration warning (FF/F2/F4) | 0.2.0-alpha.3 |
 | Manual update availability check with selectable channel in Settings > About | 0.2.0-alpha.4 |
+| Czech/English UI, persistent language choice (applied at next launch) | 0.2.0-alpha.6 |
 
-The hardware alpha saves local appearance, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; alpha.5 includes multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. External integrations remain planned.
+The hardware alpha saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for the hardware alpha. CSV export is available for completed attempts; alpha.5 includes multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. External integrations remain planned.
 
 ## 🚀 Getting started
 
@@ -74,7 +75,7 @@ cd FireTime
 dotnet run --project src/FireTime.Desktop
 ```
 
-The default branch contains the hardware alpha. Choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. In alpha.5, it offers all six modes and isolated in-memory history. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen. Each display kind can follow the timer's L/P/C labels or use classic LEVÝ PROUD / PRAVÝ PROUD labels; the choice is saved locally and updates open displays.
+The default branch contains the hardware alpha. Choose the application language in Settings > Application (applied at next launch). Choose **Simulace** in **Nastavení** to experiment without connecting a timing device. The simulation demonstrates preparation, the yellow START indicator, captured times and result highlighting. In alpha.5, it offers all six modes and isolated in-memory history. Open **Displeje** for separate scoreboards; press F11 to toggle fullscreen. Each display kind can follow the timer's L/P/C labels or use classic LEVÝ PROUD / PRAVÝ PROUD labels; the choice is saved locally and updates open displays.
 
 ## 🔌 Hardware
 
@@ -138,7 +139,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 ## 🗺️ What's next?
 
 - **Alpha.5:** hardware alpha with ongoing practical acceptance; remaining physical checks continue into beta.1.
-- **Alpha.6:** Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)).
+- **Alpha.6:** final feature alpha with Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)); see [localization](docs/localization.md).
 - **Beta.1:** feature freeze; comprehensive hardware, data-integrity, desktop and packaging validation.
 - **RC.1 / 0.2.0:** release-candidate checks, distribution decision and stable release after approval.
 
@@ -147,6 +148,10 @@ See the [roadmap](docs/roadmap.md) and [release tracker #39](https://github.com/
 ## 🤝 Feedback and contributions
 
 Report reproducible bugs or request features through [GitHub Issues](https://github.com/pataho/FireTime/issues). See [CONTRIBUTING.md](CONTRIBUTING.md) for what to include in a report. Please share only sanitized diagnostic excerpts. For security-sensitive reports, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## Code signing policy
+
+FireTime's current public Windows builds are unsigned. The project is preparing to apply for free open-source signing through SignPath Foundation. See the [code signing policy and privacy statement](CODE_SIGNING.md) for the planned approval process and how the application handles local data and network requests.
 
 ## 📄 License
 

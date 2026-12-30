@@ -8,7 +8,10 @@ namespace FireTime.Core;
 
 public enum AttemptPhase { Unknown, Ready, Preparation, Running, Complete, DataError, Recall }
 public enum DeviceConnection { Disconnected, Opening, WaitingForConfiguration, Connected, Faulted }
-public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex);
+public sealed record SessionEvent(DateTimeOffset Timestamp, string Description, string Hex, DiagnosticMessage? Message = null)
+{
+    public string LocalizedDescription(UiText text) => Message?.Render(text) ?? text.Translate(Description);
+}
 public sealed record LaneMeasurement(int Lane, int? LeftMilliseconds, int? RightMilliseconds, int? RelayMilliseconds)
 {
     public int? ResultMilliseconds => RelayMilliseconds ??
@@ -218,7 +221,7 @@ public class TimingSession
         InvalidateCurrent();
         ConnectionError = error;
         Connection = error is null ? DeviceConnection.Disconnected : DeviceConnection.Faulted;
-        if (error is not null) Log([], $"Chyba sériového portu: {error}");
+        if (error is not null) Log([], DiagnosticMessage.F($"Chyba sériového portu: {error}"));
         Changed?.Invoke();
     }
 
@@ -240,8 +243,8 @@ public class TimingSession
                 ApplyConfiguration(settings);
                 Connection = DeviceConnection.Connected;
                 Log(message.Bytes, TargetTimeAnomaly is byte unexpected
-                    ? $"Konfigurace {profile.DisplayName} – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})"
-                    : $"Konfigurace {profile.DisplayName}");
+                    ? DiagnosticMessage.F($"Konfigurace {profile.DisplayName} – nestandardní hodnota nastavení času na terči (0x{unexpected:X2})")
+                    : DiagnosticMessage.F($"Konfigurace {profile.DisplayName}"));
             }
             else if (message.Kind is TimingMessageKind.InvalidConfiguration or TimingMessageKind.Configuration)
             {
@@ -258,8 +261,8 @@ public class TimingSession
             }
             else if (Connection == DeviceConnection.Connected)
             {
-                string description = ApplyDomainEvent(message.Kind, message.Result, message.Targets, message.Relay, message.Side);
-                if (description == "Neznámá zpráva")
+                DiagnosticMessage description = ApplyDomainEvent(message.Kind, message.Result, message.Targets, message.Relay, message.Side);
+                if (description.Source == "Neznámá zpráva")
                     UnknownCommunicationHex = Convert.ToHexString(message.Bytes);
                 Log(message.Bytes, description);
             }
@@ -315,7 +318,7 @@ public class TimingSession
         Changed?.Invoke();
     }
 
-    private string ApplyDomainEvent(TimingMessageKind kind, AttackResult? result = null, TargetStatus? targets = null, RelayResult? relay = null, SideResult? sideResult = null)
+    private DiagnosticMessage ApplyDomainEvent(TimingMessageKind kind, AttackResult? result = null, TargetStatus? targets = null, RelayResult? relay = null, SideResult? sideResult = null)
     {
         var mode = MeasurementMode;
         if (kind is TimingMessageKind.AttackResult or TimingMessageKind.SideResult or TimingMessageKind.RelayResult)
@@ -374,7 +377,7 @@ public class TimingSession
             if (target.P1Error) errors.Add("P1");
             if (target.L2Error) errors.Add("L2");
             if (target.P2Error) errors.Add("P2");
-            return errors.Count == 0 ? "Stav terčů – vše připraveno" : $"Stav terčů – chyba: {string.Join(", ", errors)}";
+            return errors.Count == 0 ? "Stav terčů – vše připraveno" : DiagnosticMessage.F($"Stav terčů – chyba: {string.Join(", ", errors)}");
         }
         if (kind == TimingMessageKind.Recall && Capabilities.Recall && mode is not null)
         {
@@ -423,13 +426,13 @@ public class TimingSession
         return "Neznámá zpráva";
     }
 
-    private string ApplyAttackResult(AttackResult result)
+    private DiagnosticMessage ApplyAttackResult(AttackResult result)
     {
-        string label = result.FirstSide switch
+        DiagnosticMessage label = result.FirstSide switch
         {
-            AttackSide.Left => $"První terč L{result.Lane}",
-            AttackSide.Right => $"První terč P{result.Lane}",
-            _ => $"Výsledný čas – dráha {result.Lane}"
+            AttackSide.Left => DiagnosticMessage.F($"První terč L{result.Lane}"),
+            AttackSide.Right => DiagnosticMessage.F($"První terč P{result.Lane}"),
+            _ => DiagnosticMessage.F($"Výsledný čas – dráha {result.Lane}")
         };
         if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
         // In one-attack mode, the first observed target selects a single lane.
@@ -478,9 +481,9 @@ public class TimingSession
         history.Add(completed);
     }
 
-    private string ApplyAbsoluteSideResult(SideResult result, TimingModeDefinition mode)
+    private DiagnosticMessage ApplyAbsoluteSideResult(SideResult result, TimingModeDefinition mode)
     {
-        string label = $"Terč {(result.Side == AttackSide.Left ? "L" : "P")}{result.Lane}";
+        DiagnosticMessage label = DiagnosticMessage.F($"Terč {(result.Side == AttackSide.Left ? "L" : "P")}{result.Lane}");
         if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
         if (mode.SelectLaneOnFirstResult)
         {
@@ -515,9 +518,9 @@ public class TimingSession
         return label;
     }
 
-    private string ApplyRelayResult(RelayResult result)
+    private DiagnosticMessage ApplyRelayResult(RelayResult result)
     {
-        string label = $"Výsledný čas – dráha {result.Lane}";
+        DiagnosticMessage label = DiagnosticMessage.F($"Výsledný čas – dráha {result.Lane}");
         if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
         var previous = GetLaneMeasurement(result.Lane);
         if (previous.RelayMilliseconds is int old)
@@ -531,13 +534,13 @@ public class TimingSession
         return label;
     }
 
-    private string ApplyMultiAttackResult(AttackResult result)
+    private DiagnosticMessage ApplyMultiAttackResult(AttackResult result)
     {
-        string label = result.FirstSide switch
+        DiagnosticMessage label = result.FirstSide switch
         {
-            AttackSide.Left => $"První terč L{result.Lane}",
-            AttackSide.Right => $"První terč P{result.Lane}",
-            _ => $"Výsledný čas – dráha {result.Lane}"
+            AttackSide.Left => DiagnosticMessage.F($"První terč L{result.Lane}"),
+            AttackSide.Right => DiagnosticMessage.F($"První terč P{result.Lane}"),
+            _ => DiagnosticMessage.F($"Výsledný čas – dráha {result.Lane}")
         };
         if (Phase != AttemptPhase.Running) return label + " (mimo měření)";
         var current = GetLaneMeasurement(result.Lane);
@@ -593,9 +596,9 @@ public class TimingSession
         phaseStarted = null;
     }
 
-    private void Log(ReadOnlySpan<byte> message, string description)
+    private void Log(ReadOnlySpan<byte> message, DiagnosticMessage description)
     {
-        events.Add(new(clock.GetLocalNow(), description, Convert.ToHexString(message)));
+        events.Add(new(clock.GetLocalNow(), description.Render(new UiText()), Convert.ToHexString(message), description));
         if (events.Count > 500) events.RemoveAt(0);
     }
 

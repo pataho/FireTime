@@ -34,6 +34,7 @@ public sealed record AppPreferences
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
     public bool ShowAttemptLabel { get; init; }
+    public string Language { get; init; } = UiText.DefaultLanguage;
     public UpdateChannel? PreferredUpdateChannel { get; init; }
     public WindowPlacement? MainWindow { get; init; }
     public Dictionary<string, WindowPlacement> DisplayWindows { get; init; } = new();
@@ -58,6 +59,7 @@ public sealed record AppPreferences
             TimerProfileId = TimerProfile?.Id ?? TimerProfileId,
             TimerVersion = TimerProfile?.DisplayName ?? (TimerProfileId is null ? TimerVersion : TimerProfileId),
             PreferredPort = port,
+            Language = UiText.NormalizeLanguage(Language),
             PreferredUpdateChannel = PreferredUpdateChannel is UpdateChannel.Release or UpdateChannel.PreRelease
                 ? PreferredUpdateChannel : null,
             MainWindow = MainWindow is { IsValid: true } ? MainWindow : null,

@@ -5,7 +5,7 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 ## Released foundations
 
 - 0.1 desktop preview: Czech Avalonia shell, simulation and independent full-screen displays.
-- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package. Alpha.4 is the preceding published release.
+- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package.
 
 ## Development to 0.2.0
 
@@ -17,20 +17,21 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 | 0.2.0-rc.1 | Release candidate | No release blockers, final distribution and documentation acceptance, CI |
 | 0.2.0 | Stable release | Approved RC evidence, supported scope and limitations documented, verified release assets |
 
-### Alpha.5 — multi-mode hardware pre-release (acceptance ongoing)
+### Alpha.5 — published multi-mode hardware pre-release (acceptance ongoing)
 
 - All six LV 4.70 modes: one attack, two simultaneous attacks, and one to four independent relay lanes. Hardware result formats captured; mode-aware session, overview, displays, results, history and CSV implemented ([#5](https://github.com/pataho/FireTime/issues/5)).
 - Device-neutral timing domain, profile capabilities and version-specific decoder/serial settings, with a test-only synthetic profile. LV 4.70 is the only supported real profile ([#28](https://github.com/pataho/FireTime/issues/28)).
 - Six-mode simulation, optional labels captured at start, editable completed labels including archives, compact pencil action, recorded device profile/model, time followed by date, settings scroll preservation and schema-3 migrations.
-- Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed; follow-up documentation CI must pass before integration/release.
+- Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed; physical acceptance remains ongoing.
 - Physical acceptance remains open: smoke-test six modes in simulation and with LV 4.70 (including reset/recall, exact lane/target values and displays), verify result edit/copy/export, settings and history after restart, and upgrade from alpha.4 without losing saved data. Unrecorded physical checks remain unverified and carry into beta.1. Do not approve known data-integrity or result-mapping defects.
 
 ### Alpha.6 — localization (last planned feature alpha)
 
-- Implement [#31](https://github.com/pataho/FireTime/issues/31): centralized Czech and English resources, persistent language choice (Czech default), fallback for missing strings.
+- Implementation and acceptance: [#31](https://github.com/pataho/FireTime/issues/31): centralized Czech and English resources, persistent language choice (Czech default), fallback for missing strings.
 - Translate navigation, settings, dashboard, results, diagnostics, dialogs, status/errors and virtual displays. Keep user-entered labels, raw HEX, authoritative integer milliseconds, persisted data and established CSV format unchanged.
 - Verify language changes, preference migration, serial continuity, both themes, responsive/high-DPI layouts and open displays; document restart requirements and adding languages.
-- Release only after localization and existing regression checks pass. No unrelated feature expansion; extend the alpha phase only if needed for correctness.
+- Headless desktop control-tree regression checks for both languages/themes and six simulated timing modes passed on Windows and Linux ([CI run 52743438964](https://github.com/pataho/FireTime/actions/runs/52743438964)). The maintainer completed a manual Alpha.6 check including virtual displays on a 4K monitor on 2026-12-30; detailed mixed-DPI, Linux desktop, upgrade and physical timing scenarios carry into beta.1.
+- Maintainer approved the Alpha.6 pre-release on 2026-12-30. Publish only after final release CI passes. No unrelated feature expansion; beta.1 begins the feature freeze.
 
 ### Beta.1 — feature freeze and acceptance
 

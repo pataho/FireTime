@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.5; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -68,7 +68,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
 - Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
 
-## Alpha.6 and beta/RC acceptance — planned
+## Alpha.6 and beta/RC acceptance
 
 - Alpha.6 (#31): verify Czech/English resources, fallback, persisted language, navigation, dialogs and open displays; switch languages during measurement and verify serial reception and captured data are unchanged. Test both themes, DPI, narrow layouts and CSV compatibility. Document restart behavior if needed.
 - Beta.1: complete measurement-critical physical checks below and all remaining applicable #20 scenarios. Repeat data integrity tests on the exact build and real supported desktops, including mixed-DPI displays and serial recovery. Track external LED limitations separately; no guessed behavior.
@@ -90,3 +90,16 @@ No automatic reconnect, heartbeat, confirmed compatibility with other firmware, 
 Earlier Actions logs reported a 64-character commit ID and failed in `git fetch` with `couldn't find remote ref` before .NET is installed. This is consistent with the SHA-256 initialization issue reported upstream in [actions/checkout#1843](https://github.com/actions/checkout/issues/1843). CI now selects the Git object format from the workflow commit hash length, passes it only to checkout, disables credential persistence, and checks that HEAD is exactly GITHUB_SHA. The local SHA-1/SHA-256 exact-commit fetch smoke test and subsequent hosted checkout checks passed. No switch to a mutable branch ref or authentication permission change is required.
 
 The subsequent hosted Windows and Ubuntu builds both passed checkout, verified the exact revision, and installed .NET 10. The next failure was the SDK's GitHub SourceLink rejecting a 64-character SourceRoot.RevisionId. As an interim compatibility measure, implicit SourceLink and Git queries are disabled repository-wide (see [dotnet/sourcelink#1097](https://github.com/dotnet/sourcelink/issues/1097)); CI explicitly supplies GITHUB_SHA as SourceRevisionId. PDB source-server mapping is not generated. Re-enable SourceLink when SHA-256 support is verified. Both hosted jobs passed for alpha.1, alpha.2, alpha.3 and the integrated alpha.4 development build. PR #13 upgraded official Actions to Node.js 24 major tags and passed Windows and Linux CI. The alpha.3 main release workflow also passed the release-only steps using the upgraded Actions. Manual validation remains as listed.
+
+
+## Alpha.6 localization
+
+Follow the manual acceptance checklist in [localization](localization.md). On 2026-12-30, the maintainer confirmed completion of the manual Alpha.6 check, including virtual displays on a 4K monitor, and approved release. Integrated Windows/Linux [CI run 52743438964](https://github.com/pataho/FireTime/actions/runs/52743438964) passed. Specific DPI combinations, Linux desktop, upgrade and physical timing cases not individually recorded remain in the beta/RC acceptance tracker (#20).
+
+## Automated desktop control-tree checks
+
+Run `dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release`. Windows and Linux CI run this executable before publishing preview packages. The test-only Avalonia.Headless package uses the same pinned version as the desktop UI; it is not referenced by the application or published packages.
+
+The checks open the actual main window and virtual displays in a headless environment, use isolated temporary preferences/results paths, disable port enumeration and periodic background work, and advance a deterministic simulation clock. They exercise Czech and English, light and dark themes, normal and compact window sizes, all six modes, target errors, preparation, partial captures, per-lane running and finished values, result highlighting labels, history/navigation, diagnostics, and selecting a new language during an active attempt without restarting or storing simulated results.
+
+These are control-tree checks, not pixel/image comparisons, real monitor or DPI validation, native dialog interaction, installation acceptance, or physical timing verification. Those remain manual.
