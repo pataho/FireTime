@@ -373,9 +373,69 @@ finally
 // CSV keeps authoritative millisecond precision and clearly marks simulation.
 var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
 var resultCsv = SessionExports.ResultsCsv([exported], false);
-Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
-Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;\r\n"), "CSV simulation source");
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;;\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
+Check(resultCsv.StartsWith("Pokus;Dráha;") && resultCsv.Contains("Označení;Model časomíry\r\n") &&
+    exported.DeviceProfileId is null && exported.DeviceModel is null, "Legacy result model remains unknown");
+// The six demonstration scenarios advance on monotonic test time, not the serial transport.
+var demoClock = new ManualClock();
+var allModesDemo = new DemoSession(demoClock);
+int completedDemos = 0;
+foreach (var topology in TimingModes.All)
+{
+    Check(allModesDemo.SelectMode(topology.Mode) && allModesDemo.Configuration?.Mode == topology.Mode &&
+        allModesDemo.Phase == AttemptPhase.Ready && allModesDemo.History.Count == completedDemos,
+        "Mode selection keeps earlier simulation results");
+    Check(allModesDemo.StartReplay() && allModesDemo.ReplayActive &&
+        allModesDemo.Phase == AttemptPhase.Preparation &&
+        !allModesDemo.SelectMode(LaneMode.OneAttack) && !allModesDemo.StartReplay(),
+        "Simulation mode cannot change or restart during preparation");
+    demoClock.Advance(4999);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.Phase == AttemptPhase.Preparation, "No premature simulated start");
+    demoClock.Advance(1);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.Phase == AttemptPhase.Running && allModesDemo.History.Count == completedDemos, "Simulated start after five seconds");
+    int firstTime = topology.Kind == MeasurementKind.IndependentLanes ? 6000 : topology.SelectLaneOnFirstResult ? 6808 : 5200;
+    demoClock.Advance(firstTime - 1);
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.History.Count == completedDemos && allModesDemo.LaneMeasurements.Count == 0 &&
+        allModesDemo.LeftMilliseconds is null && allModesDemo.RightMilliseconds is null, "No captured values before first scheduled result");
+    demoClock.Advance(1);
+    allModesDemo.AdvanceReplay();
+    if (topology.Mode != LaneMode.OneLane)
+    {
+        Check(allModesDemo.Phase == AttemptPhase.Running && allModesDemo.History.Count == completedDemos,
+            "An unfinished simulation keeps timing");
+        demoClock.Advance(20_000);
+        allModesDemo.AdvanceReplay();
+    }
+    completedDemos++;
+    var completedDemo = allModesDemo.History[^1];
+    Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Complete &&
+        allModesDemo.History.Count == completedDemos && completedDemo.Mode == topology.Mode &&
+        completedDemo.DeviceProfileId == TimingDeviceProfiles.Lv470Id && completedDemo.DeviceModel == "LV 4.70" &&
+        (topology.SelectLaneOnFirstResult ? completedDemo.LeftMilliseconds == 12814 && completedDemo.RightMilliseconds == 6808 :
+            completedDemo.LaneResults?.Length == topology.RequiredResults),
+        "All six synthetic scenarios complete exactly once with the simulated device model");
+    if (topology.Mode == LaneMode.FourLanes)
+        Check(completedDemo.LaneResults!.OrderBy(lane => lane.ResultMilliseconds).Select(lane => lane.Lane).SequenceEqual([4, 2, 3, 1]),
+            "Four-lane simulation finishes out of lane order");
+    allModesDemo.AdvanceReplay();
+    Check(allModesDemo.History.Count == completedDemos, "Delayed simulation ticks cannot duplicate history");
+}
+Check(allModesDemo.SelectMode(LaneMode.FourLanes) && allModesDemo.StartReplay(), "Start interrupted simulation");
+demoClock.Advance(5000);
+allModesDemo.AdvanceReplay();
+demoClock.Advance(6000);
+allModesDemo.AdvanceReplay();
+allModesDemo.ResetReplay();
+demoClock.Advance(20_000);
+allModesDemo.AdvanceReplay();
+Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Ready &&
+    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos,
+    "Reset cancels pending simulation events and preserves completed history");
 // Labels belong to one physical start, not to the following attempt.
 var labeled = new DemoSession();
 labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
@@ -403,8 +463,9 @@ labeledRelay.PortOpened();
 labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("5A22A1AEADA3A6A9")));
 labeledRelay.SetNextAttemptLabel("Štafeta A");
 labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("ABBA06001951BA07004308")));
-Check(labeledRelay.History.Count == 1 && labeledRelay.History[0].Label == "Štafeta A", "Multi-lane history preserves one label per start");
-Check(SessionExports.ResultsCsv(labeledRelay.History, false).Split("\r\n").Count(line => line.Contains("\"Štafeta A\"")) == 2, "CSV includes attempt label for each lane");
+Check(labeledRelay.History.Count == 1 && labeledRelay.History[0].Label == "Štafeta A" && labeledRelay.History[0].DeviceProfileId == TimingDeviceProfiles.Lv470Id &&
+    labeledRelay.History[0].DeviceModel == "LV 4.70", "Multi-lane history preserves one label per start");
+Check(SessionExports.ResultsCsv(labeledRelay.History, false).Split("\r\n").Count(line => line.Contains("\"Štafeta A\";\"LV 4.70\"")) == 2, "CSV includes attempt label for each lane");
 var labeledExport = exported with { Label = "=1;\"team\"" };
 Check(SessionExports.ResultsCsv([labeledExport], false).Contains("\"'=1;\"\"team\"\"\""), "Quote and neutralize spreadsheet formulas in label");
 var diagnosticText = SessionExports.DiagnosticsText([
@@ -538,16 +599,18 @@ try
     restored.BeginConnection();
     restored.PortOpened();
     restored.Receive(new Lv470ProtocolDecoder().Feed(capture));
-    Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
+    Check(restored.History.Count == 2 && restored.History[1].Number == 8 && restored.History[0].DeviceModel is null &&
+        restored.History[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && restored.History[1].DeviceModel == "LV 4.70", "Restored history numbering");
     Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
     Check(store.TrySave(loaded.WithAttempts([]), out _) &&
         new AttemptHistoryStore(historyPath).Load(out _).Active.Attempts.Length == 0,
         "Explicit history clear survives restart");
 
-    Check(store.TrySave(initialArchive.WithAttempts([exported with { Label = "SDH Nová Ves" }, multiArchiveAttempt]), out _), "Save mixed-mode history");
+    Check(store.TrySave(initialArchive.WithAttempts([exported with { Label = "SDH Nová Ves" }, multiArchiveAttempt with { DeviceProfileId = TimingDeviceProfiles.Lv470Id, DeviceModel = "LV 4.70" }]), out _), "Save mixed-mode history");
     var mixedArchive = new AttemptHistoryStore(historyPath).Load(out archiveError);
     Check(archiveError is null && mixedArchive.Active.Attempts.Length == 2 && mixedArchive.Active.Attempts[0].Label == "SDH Nová Ves" &&
-        mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!),
+        mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!) &&
+        mixedArchive.Active.Attempts[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && mixedArchive.Active.Attempts[1].DeviceModel == "LV 4.70",
         "Mixed-mode archive round trip");
     // A prior alpha's archive is imported before any replacement.
     File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
@@ -620,6 +683,7 @@ Check(syntheticSession.Configuration?.PreparationSeconds == 180 &&
     syntheticSession.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Selected profile configuration and countdown policy");
 syntheticSession.Receive(syntheticDecoder.Feed([0x33, 0x44, 0x66]));
 Check(syntheticSession.History.Count == 1 && syntheticSession.History[0].ResultMilliseconds == 12000 &&
+    syntheticSession.History[0].DeviceProfileId == "test-only" && syntheticSession.History[0].DeviceModel == "Synthetic" &&
     syntheticSession.Events.Any(e => e.Description == "Konfigurace Synthetic" && e.Hex == "11"),
     "Different wire bytes produce typed domain events with raw diagnostics");
 // A profile with no preparation, target mask or display settings cannot claim them.

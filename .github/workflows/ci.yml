@@ -230,6 +230,7 @@ jobs:
           - Support all six LV 4.70 measurement modes, including four relay modes and simultaneous two attacks.
           - Mode-aware dashboard and virtual displays, independent running lane times and complete results.
           - Optional team/attempt labels, result time and date, schema-3 history migration and CSV mode/rank fields.
+          - Simulate all six timing modes, without a physical timer; new completed results and CSV record the device model.
           - Preserve settings scroll when changing application preferences.
           - Exact hardware capture regression fixtures and split-frame checks.
 
