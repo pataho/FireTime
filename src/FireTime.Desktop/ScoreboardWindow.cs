@@ -158,12 +158,12 @@ internal sealed class ScoreboardWindow : Window
         sourceLabel.IsVisible = session.IsSimulation || options.ShowBrand;
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
-        var mode = session.Configuration?.Mode;
-        int relayCount = Lv470Decoder.RelayLaneCount(mode);
-        bool multi = relayCount > 0 || mode == LaneMode.TwoAttacks;
-        bool oneAttack = mode == LaneMode.OneAttack && fixedLane is null;
+        var mode = session.MeasurementMode;
+        int relayCount = mode?.RelayLaneCount ?? 0;
+        bool multi = mode is { SelectLaneOnFirstResult: false };
+        bool oneAttack = mode?.SelectLaneOnFirstResult == true && fixedLane is null;
         bool supported = oneAttack || (multi && Kind == DisplayKind.Both &&
-            (fixedLane is null || fixedLane.Value <= (relayCount > 0 ? relayCount : 2)));
+            (fixedLane is null || mode!.ContainsLane(fixedLane.Value)));
         SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
             ? "Displej není určen pro tento režim" : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
@@ -205,7 +205,7 @@ internal sealed class ScoreboardWindow : Window
         }
         else
         {
-            foreach (int lane in fixedLane is int selected ? new[] { selected } : new[] { 1, 2 })
+            foreach (int lane in fixedLane is int selected ? new[] { selected } : Enumerable.Range(1, session.MeasurementMode!.LaneCount).ToArray())
             {
                 var result = session.GetLaneMeasurement(lane);
                 rows.Add(($"DRÁHA {lane} – LP", result.LeftMilliseconds, timing, session.IsMultiAttackResultSide(lane, AttackSide.Left)));

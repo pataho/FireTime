@@ -6,14 +6,14 @@
 namespace FireTime.Protocol;
 
 /// <summary>Domain messages emitted by a device-specific decoder. Raw bytes are diagnostic only.</summary>
-public enum TimingMessageKind { Configuration, Start, Reset, Preparation, Recall, Targets, AttackResult, Unknown, RecognizableTime, InvalidConfiguration, InvalidResult, RelayResult }
+public enum TimingMessageKind { Configuration, Start, Reset, Preparation, Recall, Targets, AttackResult, Unknown, RecognizableTime, InvalidConfiguration, InvalidResult, RelayResult, SideResult }
 
 public sealed record TimingSettings(TimerConfiguration Configuration, bool? SwitchingTargets = null,
     bool? TargetTime = null, byte? TargetTimeAnomaly = null, int? TargetLedCount = null,
     bool? FinalTimeFlashes = null, InfoDisplayMode? InfoDisplay = null, bool? BottomRowTime = null);
 
 public sealed record TimingMessage(TimingMessageKind Kind, byte[] Bytes,
-    TimingSettings? Settings = null, AttackResult? Result = null, TargetStatus? Targets = null, RelayResult? Relay = null);
+    TimingSettings? Settings = null, AttackResult? Result = null, TargetStatus? Targets = null, RelayResult? Relay = null, SideResult? Side = null);
 
 public interface ITimingProtocolDecoder
 {
@@ -29,15 +29,18 @@ public sealed record SerialReceiveSettings(int BaudRate, int DataBits, DevicePar
     DeviceStopBits StopBits, int GapMilliseconds);
 
 public sealed record TimingDeviceProfile(string Id, string DisplayName, SerialReceiveSettings Serial,
-    Func<ITimingProtocolDecoder> CreateDecoder, int PreparationOffsetSeconds, int MaximumElapsedMilliseconds);
+    Func<ITimingProtocolDecoder> CreateDecoder, int PreparationOffsetSeconds, int MaximumElapsedMilliseconds, TimingDeviceCapabilities Capabilities);
 
 public static class TimingDeviceProfiles
 {
     public const string Lv470Id = "lv-4.70";
     public static TimingDeviceProfile Lv470 { get; } = new(Lv470Id, "LV 4.70",
         new(9600, 8, DeviceParity.None, DeviceStopBits.One, 300),
-        () => new Lv470ProtocolDecoder(), 1, 999_999);
+        () => new Lv470ProtocolDecoder(), 1, 999_999,
+        new(Array.AsReadOnly(TimingModes.All.Select(m => m.Mode).ToArray()), true, true, true,
+            DeviceSetting.All, new("L", "P", "C")));
 
+    public static TimingDeviceProfile Default => Lv470;
     public static IReadOnlyList<TimingDeviceProfile> All { get; } = Array.AsReadOnly(new[] { Lv470 });
     public static TimingDeviceProfile? Find(string? id) => All.FirstOrDefault(p => p.Id == id);
 }

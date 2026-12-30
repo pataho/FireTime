@@ -607,7 +607,8 @@ try
 finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
 // A deliberately different test-only wire protocol proves live session independence.
 var synthetic = new TimingDeviceProfile("test-only", "Synthetic", new(19200, 7, DeviceParity.Even,
-    DeviceStopBits.Two, 500), () => new SyntheticDecoder(), 0, 100_000);
+    DeviceStopBits.Two, 500), () => new SyntheticDecoder(), 0, 100_000,
+    new(new[] { LaneMode.OneAttack }, true, false, false, DeviceSetting.None, MaximumResultMilliseconds: 100_000));
 var syntheticClock = new ManualClock();
 var syntheticSession = new TimingSession(false, syntheticClock);
 syntheticSession.BeginConnection(synthetic);
@@ -621,6 +622,38 @@ syntheticSession.Receive(syntheticDecoder.Feed([0x33, 0x44, 0x66]));
 Check(syntheticSession.History.Count == 1 && syntheticSession.History[0].ResultMilliseconds == 12000 &&
     syntheticSession.Events.Any(e => e.Description == "Konfigurace Synthetic" && e.Hex == "11"),
     "Different wire bytes produce typed domain events with raw diagnostics");
+// A profile with no preparation, target mask or display settings cannot claim them.
+var minimal = synthetic with { Capabilities = new(new[] { LaneMode.OneAttack }, false, false, false, DeviceSetting.None) };
+var minimalSession = new TimingSession(false);
+minimalSession.BeginConnection(minimal);
+minimalSession.PortOpened();
+minimalSession.Receive([new(TimingMessageKind.Configuration, [0x11], Settings: new(new(0, LaneMode.OneAttack), true, true, null, 2, true, InfoDisplayMode.SideAndOverall, true))]);
+Check(minimalSession.Configuration.HasValue && minimalSession.SwitchingTargets is null &&
+    minimalSession.TargetTime is null && minimalSession.InfoDisplay is null && minimalSession.ExternalDisplayLabel(AttackSide.Left) is null,
+    "Unsupported device settings cannot leak into session");
+minimalSession.Receive([new(TimingMessageKind.Reset, []), new(TimingMessageKind.Targets, [], Targets: new(true, true, true, true)),
+    new(TimingMessageKind.Preparation, []), new(TimingMessageKind.Recall, [])]);
+Check(minimalSession.Phase == AttemptPhase.Ready && minimalSession.Targets is null, "Unsupported features do not change phase or readiness");
+minimalSession.Receive([new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.SideResult, [0x51], Side: new(1, AttackSide.Right, 12100)),
+    new(TimingMessageKind.SideResult, [0x52], Side: new(1, AttackSide.Left, 9500))]);
+Check(minimalSession.History.Count == 1 && minimalSession.History[0] is { LeftMilliseconds: 9500, RightMilliseconds: 12100 } &&
+    minimalSession.IsResultSide(AttackSide.Right), "Absolute side times may arrive in reverse order without LV first/final semantics");
+minimalSession.Receive([new(TimingMessageKind.Configuration, [], Settings: new(new(0, LaneMode.TwoAttacks)))]);
+Check(minimalSession.Connection == DeviceConnection.WaitingForConfiguration && minimalSession.Configuration is null, "Reject modes absent from selected capabilities");
+var independent = synthetic with { Capabilities = new(new[] { LaneMode.ThreeLanes }, false, false, false, DeviceSetting.None, MaximumResultMilliseconds: 150_000) };
+var independentSession = new TimingSession(false);
+independentSession.BeginConnection(independent);
+independentSession.PortOpened();
+independentSession.Receive([new(TimingMessageKind.Configuration, [], Settings: new(new(0, LaneMode.ThreeLanes))), new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.RelayResult, [], Relay: new(4, 8000))]);
+Check(independentSession.Phase == AttemptPhase.DataError && independentSession.History.Count == 0, "Invalid lane ID cannot create a result even from a typed decoder");
+independentSession.Receive([new(TimingMessageKind.Reset, []), new(TimingMessageKind.Start, []),
+    new(TimingMessageKind.RelayResult, [], Relay: new(3, 120_000)),
+    new(TimingMessageKind.RelayResult, [], Relay: new(1, 110_000)),
+    new(TimingMessageKind.RelayResult, [], Relay: new(2, 130_000))]);
+Check(independentSession.History.Count == 1 && independentSession.History[0].LaneResults!.Length == 3,
+    "Generic lane topology finishes all declared lanes, independently of local elapsed display ceiling");
 Check(TimingDeviceProfiles.All.Count == 1 && TimingDeviceProfiles.Find("test-only") is null &&
     TimingDeviceProfiles.Find("lv-4.57") is null, "Unknown or synthetic models are never offered");
 Check(!ReferenceEquals(TimingDeviceProfiles.Lv470.CreateDecoder(), TimingDeviceProfiles.Lv470.CreateDecoder()),
@@ -652,8 +685,8 @@ sealed class SyntheticDecoder : ITimingProtocolDecoder
                 0x11 => new(TimingMessageKind.Configuration, [value], Settings: new(new(180, LaneMode.OneAttack))),
                 0x22 => new(TimingMessageKind.Preparation, [value]),
                 0x33 => new(TimingMessageKind.Start, [value]),
-                0x44 => new(TimingMessageKind.AttackResult, [value], Result: new(1, AttackSide.Left, 10000)),
-                0x66 => new(TimingMessageKind.AttackResult, [value], Result: new(1, null, 12000)),
+                0x44 => new(TimingMessageKind.SideResult, [value], Side: new(1, AttackSide.Left, 10000)),
+                0x66 => new(TimingMessageKind.SideResult, [value], Side: new(1, AttackSide.Right, 12000)),
                 _ => new(TimingMessageKind.Unknown, [value])
             });
         return messages;
