@@ -574,8 +574,8 @@ foreach (var (config, packets, expected) in new (string, string, LaneMeasurement
         live.Receive(parser.Feed([0xAA, 0xA5]));
         Check(live.History.Count == 1 && live.History[0].IsPartial &&
             live.History[0].LaneResults!.SequenceEqual(captured) && captured.Length == expected.Length - 1 &&
-            live.LaneMeasurements.Count == 0 && live.Phase != AttemptPhase.Recall,
-            "Reset retains completed lanes without recall or invented times");
+            live.LaneMeasurements.Count == 0 && live.Phase == AttemptPhase.Recall,
+            "Reset retains completed lanes; synthetic A5 has no cached times");
         live.Receive(parser.Feed([0xAA]));
         Check(live.History.Count == 1, "Repeated reset cannot duplicate partial history");
         live.Receive(parser.Feed([0xAB, 0xAA]));
