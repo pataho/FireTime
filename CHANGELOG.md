@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (0.2.0-alpha.5) — Multi-mode timing and results
+## 0.2.0-alpha.5 — Multi-mode timing and results
 
 - Separate the common timing topology and profile capabilities from LV wire decoding; support typed absolute-side results and reject incompatible modes or out-of-range data.
 - Introduce version-aware receive profiles and typed protocol messages; LV 4.70 remains the only registered device. Unknown profiles cannot connect.

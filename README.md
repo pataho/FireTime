@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4"><img alt="Hardware alpha 0.2.0-alpha.4" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.4-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.5"><img alt="Hardware alpha 0.2.0-alpha.5" src="https://img.shields.io/badge/alpha-v0.2.0--alpha.5-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one Czech-language application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Early development.** The alpha.5 development branch implements all six LV 4.70 measurement modes; physical application acceptance remains ongoing. The previously published [v0.2.0-alpha.4 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.4) supports passive serial reception for LV 4.70, manual update checks with a selectable channel and a single-file Windows installer. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). It is not a production release. The physical timing system remains authoritative.
+> **Early development.** [v0.2.0-alpha.5 hardware alpha](https://github.com/pataho/FireTime/releases/tag/v0.2.0-alpha.5) implements all six LV 4.70 measurement modes, version-specific receive profiles, simulation and mode-aware results/displays. Physical application acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -41,8 +41,8 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | 🔌 Serial port selection and automatic configuration synchronization | Hardware alpha |
 | 🛣️ One-attack mode, automatic physical lane selection and both current times | Hardware alpha |
 | Four relay modes and simultaneous two-attack mode | 0.2.0-alpha.5 (hardware captures verified; software acceptance pending) |
-| Optional and editable team/attempt label, recorded model, result timestamps and stable settings scroll | 0.2.0-alpha.5 (development) |
-| Six-mode simulation and version-specific device profiles | 0.2.0-alpha.5 (development; LV 4.70 only) |
+| Optional and editable team/attempt label, recorded model, result timestamps and stable settings scroll | 0.2.0-alpha.5 |
+| Six-mode simulation and version-specific device profiles | 0.2.0-alpha.5 (LV 4.70 only) |
 | 🎯 Four-target status, grouped by lane | Hardware alpha |
 | 🛠️ Opt-in diagnostics with received HEX traffic and TXT export | Hardware alpha |
 | Last-time recall (A5), unknown communication warning and quick listening | Hardware alpha |
@@ -137,7 +137,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 
 ## 🗺️ What's next?
 
-- **Alpha.5:** finish focused hardware and application acceptance, upgrade checks and release review.
+- **Alpha.5:** hardware alpha with ongoing practical acceptance; remaining physical checks continue into beta.1.
 - **Alpha.6:** Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)).
 - **Beta.1:** feature freeze; comprehensive hardware, data-integrity, desktop and packaging validation.
 - **RC.1 / 0.2.0:** release-candidate checks, distribution decision and stable release after approval.
