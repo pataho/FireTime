@@ -12,7 +12,7 @@ using Avalonia.Styling;
 namespace FireTime.Desktop;
 
 internal enum ActionStyle { Secondary, Primary, Quiet, Danger, Navigation, SelectedNavigation, Segment, SelectedSegment }
-internal enum UiIcon { None, Dashboard, Trophy, Monitor, Settings, Terminal, Refresh, Download, Trash, Plus, Play, Plug, Stop, Close, Fullscreen, Warning, Check }
+internal enum UiIcon { None, Dashboard, Trophy, Monitor, Settings, Terminal, Refresh, Download, Trash, Plus, Play, Plug, Stop, Close, Fullscreen, Warning, Check, Edit }
 
 internal static class ControlDesign
 {
@@ -42,6 +42,7 @@ internal static class ControlDesign
             UiIcon.Fullscreen => "M3,3 H10 V5 H5 V10 H3 Z M14,3 H21 V10 H19 V5 H14 Z M3,14 H5 V19 H10 V21 H3 Z M19,14 H21 V21 H14 V19 H19 Z",
             UiIcon.Warning => "M12,2 L23,22 H1 Z M12,6 L4,20 H20 Z M11,10 H13 V15 H11 Z M11,17 H13 V19 H11 Z",
             UiIcon.Check => "M3,12 L5,10 L9,14 L19,4 L21,6 L9,18 Z",
+            UiIcon.Edit => "M3,16 L15,4 L20,9 L8,21 H3 Z M5,17 V19 H7 L17,9 L15,7 Z M16,3 L18,1 L23,6 L21,8 Z",
             _ => "M0,0"
         })
     };

@@ -134,7 +134,7 @@ internal sealed partial class MainWindow
             content.Children.Add(Text("Označení týmu / pokusu", palette.Text, 14, true));
             var label = new TextBox
             {
-                Text = expected.Label ?? "", PlaceholderText = "Např. SDH Nová Ves",
+                Text = expected.Label ?? "", PlaceholderText = "Např. SDH Měrotín",
                 MaxLength = TimingSession.MaxAttemptLabelLength
             };
             Avalonia.Automation.AutomationProperties.SetName(label, "Označení týmu nebo pokusu");
