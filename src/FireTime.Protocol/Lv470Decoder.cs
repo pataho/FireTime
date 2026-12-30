@@ -23,8 +23,8 @@ public readonly record struct AttackResult(int Lane, AttackSide? FirstSide, int 
 public readonly record struct RelayResult(int Lane, int Milliseconds);
 public readonly record struct TargetStatus(bool L1Error, bool P1Error, bool L2Error, bool P2Error);
 
-/// <summary>Pure decoders for observed LCD466/4 messages, not a stream parser.</summary>
-public static class Lcd466Decoder
+/// <summary>Pure decoders for observed LV 4.70 messages, not a stream parser.</summary>
+public static class Lv470Decoder
 {
     public static bool TryDecodeConfiguration(ReadOnlySpan<byte> message, out TimerConfiguration value)
     {

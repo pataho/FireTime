@@ -74,7 +74,7 @@ internal sealed partial class MainWindow : Window
         savedCount = restoredHistory.Length;
         liveSession.Changed += PersistHistory;
         session = liveSession;
-        Title = "FireTime — LV 4.70";
+        Title = "FireTime";
         Icon = Branding.CreateWindowIcon();
         Width = 1280; Height = 820; MinWidth = 720; MinHeight = 500;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -131,7 +131,7 @@ internal sealed partial class MainWindow : Window
         wordmark.FontWeight = Avalonia.Media.FontWeight.Bold;
         brand.Children.Add(wordmark);
         navigation.Children.Add(brand);
-        navigation.Children.Add(Text("LV 4.70  ·  0.2 alpha", palette.Muted, 12));
+        navigation.Children.Add(Text($"{preferences.TimerProfile?.DisplayName ?? "Neznámá časomíra"}  ·  0.2 alpha", palette.Muted, 12));
         if (!compact) navigation.Children.Add(new Border { Height = 1, Background = palette.Border });
         Panel items = compact ? Wrap() : Stack(6);
         Button? focusTarget = null;
@@ -352,13 +352,13 @@ internal sealed partial class MainWindow : Window
                 session.Connection is DeviceConnection.Connected or DeviceConnection.WaitingForConfiguration)
             {
                 string preview = hex.Length > 32 ? hex[..32] + "…" : hex;
-                SetDisplayText(headerStatus, $"LV 4.70  •  Neznámá komunikace (0x{preview})");
+                SetDisplayText(headerStatus, $"{preferences.TimerProfile?.DisplayName ?? "Neznámá časomíra"}  •  Neznámá komunikace (0x{preview})");
                 headerStatus.Foreground = palette.Error;
             }
             else
             {
                 SetDisplayText(headerStatus, session.IsSimulation ? "SIMULACE  •  Neoficiální výsledky" :
-                    "LV 4.70  •  " + ConnectionLabel(session));
+                    (preferences.TimerProfile?.DisplayName ?? "Neznámá časomíra") + "  •  " + ConnectionLabel(session));
                 headerStatus.Foreground = !session.IsSimulation && session.Connection == DeviceConnection.Connected
                     ? palette.Good : palette.Warning;
             }
@@ -387,7 +387,7 @@ internal sealed partial class MainWindow : Window
             {
                 state.Children.Add(Text(ConnectionHint(session), palette.Muted));
                 var connectionActions = Wrap();
-                if (preferences.PreferredPort is { } preferred && !ListenerActive &&
+                if (preferences.TimerProfile is not null && preferences.PreferredPort is { } preferred && !ListenerActive &&
                     session.Connection is DeviceConnection.Disconnected or DeviceConnection.Faulted)
                 {
                     var quickConnect = Button($"Začít poslouchat ({preferences.TimerVersion} · {preferred})", () => _ = StartPreferredPortAsync(), true, UiIcon.Plug);
@@ -433,7 +433,7 @@ internal sealed partial class MainWindow : Window
             group.Children.Add(input);
             stack.Children.Add(Card(palette, group, 14));
         }
-        int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
+        int relayCount = Lv470Decoder.RelayLaneCount(session.Configuration?.Mode);
         if (relayCount > 0)
         {
             // Each lane shows the shared elapsed time until its own result arrives.
@@ -808,7 +808,7 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        int relayCount = Lcd466Decoder.RelayLaneCount(session.Configuration?.Mode);
+        int relayCount = Lv470Decoder.RelayLaneCount(session.Configuration?.Mode);
         if (relayCount > 0 || session.Configuration?.Mode == LaneMode.TwoAttacks)
         {
             AddWrapped(buttons, Button("Všechny dráhy", () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
@@ -1016,7 +1016,8 @@ internal sealed partial class MainWindow : Window
         if (!session.IsSimulation)
         {
             connection.Children.Add(Text(ConnectionHint(session), palette.Muted));
-            var version = new ComboBox { ItemsSource = new[] { AppPreferences.SupportedTimerVersion }, SelectedItem = preferences.TimerVersion, IsEnabled = !ListenerActive };
+            var version = new ComboBox { ItemsSource = TimingDeviceProfiles.All.Select(p => p.DisplayName).ToArray(),
+                SelectedItem = preferences.TimerProfile?.DisplayName, PlaceholderText = "Vyber verzi časomíry", IsEnabled = !ListenerActive };
             connection.Children.Add(Text("Verze časomíry", palette.Text, 14, true));
             connection.Children.Add(version);
             var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = "Vyber sériový port", MinWidth = 200, IsEnabled = !ListenerActive };
@@ -1024,7 +1025,19 @@ internal sealed partial class MainWindow : Window
             connection.Children.Add(portChoice);
             var buttons = Wrap();
             var connect = Button("Začít poslouchat", StartListening, true, UiIcon.Plug);
-            connect.IsEnabled = !ListenerActive && selectedPort is not null;
+            connect.IsEnabled = !ListenerActive && selectedPort is not null && preferences.TimerProfile is not null;
+            version.SelectionChanged += (_, _) =>
+            {
+                if (ListenerActive || version.SelectedItem is not string name) return;
+                var profile = TimingDeviceProfiles.All.FirstOrDefault(p => p.DisplayName == name);
+                if (profile is null) return;
+                preferences = preferences with { TimerProfileId = profile.Id, TimerVersion = profile.DisplayName };
+                SavePreferences();
+                liveSession.Disconnect();
+                connect.IsEnabled = selectedPort is not null;
+            };
+            if (preferences.TimerProfile is null)
+                connection.Children.Add(Text("Uložená verze časomíry není podporována. Vyber dostupnou verzi.", palette.Warning));
             portChoice.SelectionChanged += (_, _) =>
             {
                 selectedPort = portChoice.SelectedItem as string;
@@ -1033,7 +1046,7 @@ internal sealed partial class MainWindow : Window
                     preferences = preferences with { PreferredPort = selectedPort };
                     SavePreferences();
                 }
-                connect.IsEnabled = !ListenerActive && selectedPort is not null;
+                connect.IsEnabled = !ListenerActive && selectedPort is not null && preferences.TimerProfile is not null;
             };
             var scan = Button(listingPorts ? "Načítám porty…" : "Obnovit porty", () => _ = RefreshPortsAsync(), icon: UiIcon.Refresh);
             scan.IsEnabled = !ListenerActive && !listingPorts;
@@ -1055,7 +1068,7 @@ internal sealed partial class MainWindow : Window
         }
         stack.Children.Add(Card(palette, connection));
         var device = Stack(12);
-        device.Children.Add(Text("Časomíra LV 4.70", palette.Text, 19, true));
+        device.Children.Add(Text($"Časomíra {preferences.TimerProfile?.DisplayName ?? "—"}", palette.Text, 19, true));
         device.Children.Add(Text(session.IsSimulation ? "Pouze čtení – hodnoty ze simulované konfigurace." :
             session.Connection == DeviceConnection.Connected ? "Nastavení přijaté z časomíry (pouze čtení)." : "Čeká na konfiguraci z časomíry.", palette.Muted));
         device.Children.Add(CopyText($"Čas přípravy: {Preparation(session.Configuration)}", palette.Text));
@@ -1112,7 +1125,7 @@ internal sealed partial class MainWindow : Window
         about.Children.Add(CopyText($"FireTime  {versionParts[0]}", palette.Text, 21, true));
         if (versionParts.Length > 1)
             about.Children.Add(CopyText("Sestavení: " + versionParts[1], palette.Muted, 12));
-        about.Children.Add(Text("Aplikace pro hasičský sport — LV 4.70", palette.Text));
+        about.Children.Add(Text("Aplikace pro hasičský sport", palette.Text));
         about.Children.Add(CopyText($"Platforma: {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})", palette.Muted));
         about.Children.Add(CopyText($"Runtime: {RuntimeInformation.FrameworkDescription}", palette.Muted));
         about.Children.Add(CopyText("Copyright © 2026 Patrik Horák", palette.Muted));
@@ -1148,7 +1161,7 @@ internal sealed partial class MainWindow : Window
         if (page is "Nastavení" or "Přehled") Refresh();
         try
         {
-            ports = await Task.Run(Lv470SerialListener.ListPorts);
+            ports = await Task.Run(SerialTimingListener.ListPorts);
             var portComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
             selectedPort = ports.FirstOrDefault(port => string.Equals(port, preferences.PreferredPort, portComparison));
             portListError = null;
@@ -1183,18 +1196,19 @@ internal sealed partial class MainWindow : Window
 
     private void StartListening()
     {
-        if (session.IsSimulation || ListenerActive || selectedPort is null || closing) return;
+        if (session.IsSimulation || ListenerActive || selectedPort is null || closing ||
+            preferences.TimerProfile is not { } profile) return;
         listenerCancellation?.Dispose();
         var cancellation = new CancellationTokenSource();
         listenerCancellation = cancellation;
         int generation = ++listenerGeneration;
         string port = selectedPort;
-        liveSession.BeginConnection();
+        liveSession.BeginConnection(profile);
         void Post(Action action) => Dispatcher.UIThread.Post(() =>
         {
             if (!closing && generation == listenerGeneration) action();
         });
-        listenerTask = Lv470SerialListener.ListenAsync(port,
+        listenerTask = SerialTimingListener.ListenAsync(profile, port,
             () => Post(liveSession.PortOpened),
             frames => Post(() => liveSession.Receive(frames)),
             error => Post(() => liveSession.Disconnect("Připojení selhalo. Zkontroluj port, kabel a oprávnění. " + error.Message)),

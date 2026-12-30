@@ -106,7 +106,7 @@ public sealed class AttemptHistoryStore
             }
             else
             {
-                int relayCount = FireTime.Protocol.Lcd466Decoder.RelayLaneCount(attempt.Mode);
+                int relayCount = FireTime.Protocol.Lv470Decoder.RelayLaneCount(attempt.Mode);
                 int count = relayCount == 0 ? 2 : relayCount;
                 if (attempt.Lane != 0 || attempt.LeftMilliseconds.HasValue || attempt.RightMilliseconds.HasValue ||
                     attempt.LaneResults is not { } lanes || lanes.Length != count ||

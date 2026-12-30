@@ -89,7 +89,7 @@ byte[] attemptBytes = [0xAB, 0xBA, 1, 0, 0x68, 0x08, 0xBA, 2, 1, 0x28, 0x14];
 byte[] capture = [.. startup, .. attemptBytes];
 for (int split = 0; split <= capture.Length; split++)
 {
-    var parser = new Lv470StreamDecoder();
+    var parser = new Lv470ProtocolDecoder();
     var live = new TimingSession(false);
     Check(live.Configuration is null && live.Connection == DeviceConnection.Disconnected, "Live mode does not start with simulated settings");
     live.BeginConnection();
@@ -105,7 +105,7 @@ for (int split = 0; split <= capture.Length; split++)
 byte[] leftFirstCapture = [.. startup, 0xAB, 0xBA, 0, 0, 0x40, 0x73];
 for (int split = 0; split <= leftFirstCapture.Length; split++)
 {
-    var parser = new Lv470StreamDecoder();
+    var parser = new Lv470ProtocolDecoder();
     var live = new TimingSession(false);
     live.BeginConnection();
     live.PortOpened();
@@ -125,7 +125,7 @@ foreach (var (first, final, lane, left, right, side) in new (byte[], byte[], int
     byte[] bytes = [.. startup, 0xAB, .. first, .. final];
     for (int split = 0; split <= bytes.Length; split++)
     {
-        var parser = new Lv470StreamDecoder();
+        var parser = new Lv470ProtocolDecoder();
         var live = new TimingSession(false);
         live.BeginConnection();
         live.PortOpened();
@@ -160,7 +160,7 @@ laneSelection.Apply([0xBA, 4, 0, 0x18, 0x50]);
 laneSelection.Apply([0xBA, 3, 0, 0x34, 0x71]);
 Check(laneSelection.Phase == AttemptPhase.DataError && laneSelection.History.Count == 1, "Conflicting first side cannot complete");
 // Every target mask must reach the live session on the observed one-attack mode.
-var targetParser = new Lv470StreamDecoder();
+var targetParser = new Lv470ProtocolDecoder();
 var targetSession = new TimingSession(false);
 targetSession.BeginConnection();
 targetSession.PortOpened();
@@ -174,7 +174,7 @@ for (byte b = 0xD0; b <= 0xDF; b++)
 Check(targetSession.Events[^1].Description.Contains("L1, P1, L2, P2"), "Diagnostics names all failed targets");
 targetSession.Receive(targetParser.Feed([0xD0]));
 Check(targetSession.Targets == new TargetStatus(false, false, false, false), "All targets restored");
-var decoder = new Lv470StreamDecoder();
+var decoder = new Lv470ProtocolDecoder();
 var liveClock = new ManualClock();
 var sync = new TimingSession(false, liveClock);
 sync.BeginConnection();
@@ -221,7 +221,7 @@ Check(sync.Phase == AttemptPhase.Ready, "Parser recovers after silent interval")
 sync.Disconnect("test fault");
 Check(sync.Connection == DeviceConnection.Faulted && sync.Configuration is null && sync.ConnectionError is not null, "Failure clears settings");
 // Observed switching-target toggle and subsequent target-time recovery.
-var anomalyParser = new Lv470StreamDecoder();
+var anomalyParser = new Lv470ProtocolDecoder();
 var anomalySession = new TimingSession(false);
 anomalySession.BeginConnection();
 anomalySession.PortOpened();
@@ -257,7 +257,7 @@ anomalySession.Disconnect();
 Check(anomalySession.TargetTimeAnomaly is null && anomalySession.TargetTime is null && anomalySession.History.Count == 1,
     "Disconnect clears anomaly without losing results");
 // Observed menu toggles from LV 4.70 with the external display disconnected.
-var settingsParser = new Lv470StreamDecoder();
+var settingsParser = new Lv470ProtocolDecoder();
 var settingsSession = new TimingSession(false);
 settingsSession.BeginConnection();
 settingsSession.PortOpened();
@@ -344,7 +344,7 @@ try
         DisplayWindows = new() { ["Invalid"] = new(0,0,500,500), ["Right"] = new(0,0,500,500) },
         DisplayOptions = new() { ["Invalid"] = new(), ["Right"] = new(SideBySide: true) }
     }).Normalize();
-    Check(sanitized.TimerVersion == "LV 4.70" && sanitized.PreferredPort is null &&
+    Check(sanitized.TimerVersion == "unknown" && sanitized.TimerProfile is null && sanitized.PreferredPort is null &&
         sanitized.PreferredUpdateChannel is null && sanitized.MainWindow is null && sanitized.DisplayWindows.Count == 1 &&
         sanitized.DisplayWindows.ContainsKey("Right") && sanitized.DisplayOptions.Count == 1 && !sanitized.DisplayOptions["Right"].SideBySide, "Normalize invalid preferences");
     foreach (string invalid in new[] { "{broken", "{\"SchemaVersion\":999}" })
@@ -397,7 +397,7 @@ labeled.Apply([0xBA, 1, 0, 0x68, 0x08]);
 labeled.Apply([0xBA, 2, 1, 0x28, 0x14]);
 Check(labeled.History.Count == 2 && labeled.History[1].Label is null, "Reset discards aborted label");
 var labeledRelay = new TimingSession(false);
-var labeledParser = new Lv470StreamDecoder();
+var labeledParser = new Lv470ProtocolDecoder();
 labeledRelay.BeginConnection();
 labeledRelay.PortOpened();
 labeledRelay.Receive(labeledParser.Feed(Convert.FromHexString("5A22A1AEADA3A6A9")));
@@ -434,7 +434,7 @@ foreach (var (config, packets, expected) in new (string, string, LaneMeasurement
     byte[] sequence = Convert.FromHexString(config + "AB" + packets);
     for (int split = 0; split <= sequence.Length; split++)
     {
-        var parser = new Lv470StreamDecoder();
+        var parser = new Lv470ProtocolDecoder();
         var live = new TimingSession(false);
         live.BeginConnection();
         live.PortOpened();
@@ -454,7 +454,7 @@ foreach (var (config, packets, expected) in new (string, string, LaneMeasurement
     }
     if (expected.Length > 1)
     {
-        var parser = new Lv470StreamDecoder();
+        var parser = new Lv470ProtocolDecoder();
         var live = new TimingSession(false);
         live.BeginConnection();
         live.PortOpened();
@@ -465,6 +465,15 @@ foreach (var (config, packets, expected) in new (string, string, LaneMeasurement
         Check(live.History.Count == 0 && live.LaneMeasurements.Count == 0, "Incomplete multi-mode reset cannot create recall or history");
     }
 }
+// Typed results and readiness use the active mode on the live path.
+var relayReadiness = new TimingSession(false);
+var relayDecoder = new Lv470ProtocolDecoder();
+relayReadiness.BeginConnection();
+relayReadiness.PortOpened();
+relayReadiness.Receive(relayDecoder.Feed(Convert.FromHexString("5A21A1AEADA3A7A9AADF")));
+Check(relayReadiness.Targets == new TargetStatus(true, false, false, false), "One-lane readiness ignores unused targets");
+relayReadiness.Receive(relayDecoder.Feed([0xDE]));
+Check(relayReadiness.Targets == new TargetStatus(false, false, false, false), "One-lane readiness uses L1 only");
 // Conflicting duplicate, missing first side, and invalid identifiers never complete a run.
 foreach (string bytes in new[] {
     "5A22A1AEADA3A6A9ABBA06001951BA06004308",
@@ -472,7 +481,7 @@ foreach (string bytes in new[] {
     "5A21A1AEADA3A7A9ABBA07004308"
 })
 {
-    var parser = new Lv470StreamDecoder();
+    var parser = new Lv470ProtocolDecoder();
     var live = new TimingSession(false);
     live.BeginConnection();
     live.PortOpened();
@@ -487,7 +496,7 @@ Check(multiCsv.Contains(";;;5,163;Časomíra;TwoLanes;2") &&
 
 // A transport failure during a second attempt retains only the authoritative earlier result.
 var unplugged = new TimingSession(false);
-var unplugParser = new Lv470StreamDecoder();
+var unplugParser = new Lv470ProtocolDecoder();
 unplugged.BeginConnection();
 unplugged.PortOpened();
 unplugged.Receive(unplugParser.Feed(capture));
@@ -497,7 +506,7 @@ Check(unplugged.History.Count == 1 && unplugged.Connection == DeviceConnection.F
     unplugged.ActiveLane is null && unplugged.LeftMilliseconds is null && unplugged.GetTimingSnapshot() == default, "Unplug discards incomplete attempt only");
 unplugged.BeginConnection();
 unplugged.PortOpened();
-unplugged.Receive(new Lv470StreamDecoder().Feed([0xAB]));
+unplugged.Receive(new Lv470ProtocolDecoder().Feed([0xAB]));
 Check(unplugged.Connection == DeviceConnection.WaitingForConfiguration && unplugged.Phase == AttemptPhase.Unknown, "Reconnect requires configuration; no synthetic attempt");
 // Clearing history is a local operation and never interrupts a physical attempt.
 var clearable = new DemoSession();
@@ -528,7 +537,7 @@ try
     Check(restored.History.Count == 1 && restored.AttemptNumber == 7 && restored.Phase == AttemptPhase.Unknown, "Restore history without live state");
     restored.BeginConnection();
     restored.PortOpened();
-    restored.Receive(new Lv470StreamDecoder().Feed(capture));
+    restored.Receive(new Lv470ProtocolDecoder().Feed(capture));
     Check(restored.History.Count == 2 && restored.History[1].Number == 8, "Restored history numbering");
     Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
     Check(store.TrySave(loaded.WithAttempts([]), out _) &&
@@ -596,6 +605,30 @@ try
     Check(new AppPreferenceStore(Path.Combine(historyDir, "settings.json")).TryDelete(out _) && File.Exists(historyPath), "Uninstall preserves live results");
 }
 finally { if (Directory.Exists(historyDir)) Directory.Delete(historyDir, true); }
+// A deliberately different test-only wire protocol proves live session independence.
+var synthetic = new TimingDeviceProfile("test-only", "Synthetic", new(19200, 7, DeviceParity.Even,
+    DeviceStopBits.Two, 500), () => new SyntheticDecoder(), 0, 100_000);
+var syntheticClock = new ManualClock();
+var syntheticSession = new TimingSession(false, syntheticClock);
+syntheticSession.BeginConnection(synthetic);
+syntheticSession.PortOpened();
+var syntheticDecoder = synthetic.CreateDecoder();
+syntheticSession.Receive(syntheticDecoder.Feed([0x11, 0x22]));
+Check(syntheticSession.Configuration?.PreparationSeconds == 180 &&
+    syntheticSession.Phase == AttemptPhase.Preparation &&
+    syntheticSession.GetTimingSnapshot().PreparationRemainingSeconds == 180, "Selected profile configuration and countdown policy");
+syntheticSession.Receive(syntheticDecoder.Feed([0x33, 0x44, 0x66]));
+Check(syntheticSession.History.Count == 1 && syntheticSession.History[0].ResultMilliseconds == 12000 &&
+    syntheticSession.Events.Any(e => e.Description == "Konfigurace Synthetic" && e.Hex == "11"),
+    "Different wire bytes produce typed domain events with raw diagnostics");
+Check(TimingDeviceProfiles.All.Count == 1 && TimingDeviceProfiles.Find("test-only") is null &&
+    TimingDeviceProfiles.Find("lv-4.57") is null, "Unknown or synthetic models are never offered");
+Check(!ReferenceEquals(TimingDeviceProfiles.Lv470.CreateDecoder(), TimingDeviceProfiles.Lv470.CreateDecoder()),
+    "Every connection owns a fresh decoder");
+Check(new AppPreferences().Normalize().TimerProfileId == TimingDeviceProfiles.Lv470Id &&
+    new AppPreferences { TimerProfileId = "lv-4.57" }.Normalize().TimerProfile is null,
+    "Migrate known legacy preferences but never substitute an unknown explicit profile");
+
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 
@@ -608,3 +641,23 @@ sealed class ManualClock : TimeProvider
     public void Advance(long milliseconds) => timestamp += milliseconds;
 }
 
+sealed class SyntheticDecoder : ITimingProtocolDecoder
+{
+    public IReadOnlyList<TimingMessage> Feed(ReadOnlySpan<byte> bytes)
+    {
+        var messages = new List<TimingMessage>();
+        foreach (byte value in bytes)
+            messages.Add(value switch
+            {
+                0x11 => new(TimingMessageKind.Configuration, [value], Settings: new(new(180, LaneMode.OneAttack))),
+                0x22 => new(TimingMessageKind.Preparation, [value]),
+                0x33 => new(TimingMessageKind.Start, [value]),
+                0x44 => new(TimingMessageKind.AttackResult, [value], Result: new(1, AttackSide.Left, 10000)),
+                0x66 => new(TimingMessageKind.AttackResult, [value], Result: new(1, null, 12000)),
+                _ => new(TimingMessageKind.Unknown, [value])
+            });
+        return messages;
+    }
+
+    public IReadOnlyList<TimingMessage> FlushGap() => [];
+}

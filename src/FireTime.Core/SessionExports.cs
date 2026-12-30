@@ -40,7 +40,7 @@ public static class SessionExports
     /// <summary>Opt-in protocol log; exclude OS exception details that may contain private paths.</summary>
     public static string DiagnosticsText(IEnumerable<SessionEvent> events, bool simulation)
     {
-        var log = new StringBuilder("FireTime — LV 4.70\r\n");
+        var log = new StringBuilder("FireTime — diagnostika\r\n");
         log.Append(simulation ? "Zdroj: simulace\r\n" : "Zdroj: časomíra (pouze příjem)\r\n");
         foreach (var entry in events)
         {

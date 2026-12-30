@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
 using System.Text.Json;
+using FireTime.Protocol;
 
 namespace FireTime.Core;
 
@@ -25,6 +26,10 @@ public sealed record AppPreferences
     public const string SupportedTimerVersion = "LV 4.70";
     public int SchemaVersion { get; init; } = CurrentSchema;
     public string TimerVersion { get; init; } = SupportedTimerVersion;
+    public string? TimerProfileId { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TimingDeviceProfile? TimerProfile => TimingDeviceProfiles.Find(TimerProfileId ??
+        (TimerVersion == SupportedTimerVersion ? TimingDeviceProfiles.Lv470Id : null));
     public string? PreferredPort { get; init; }
     public bool LightTheme { get; init; }
     public bool DiagnosticsEnabled { get; init; }
@@ -50,7 +55,8 @@ public sealed record AppPreferences
         if (string.IsNullOrEmpty(port) || port.Length > 512 || port.Any(char.IsControl)) port = null;
         return this with
         {
-            TimerVersion = SupportedTimerVersion,
+            TimerProfileId = TimerProfile?.Id ?? TimerProfileId,
+            TimerVersion = TimerProfile?.DisplayName ?? (TimerProfileId is null ? TimerVersion : TimerProfileId),
             PreferredPort = port,
             PreferredUpdateChannel = PreferredUpdateChannel is UpdateChannel.Release or UpdateChannel.PreRelease
                 ? PreferredUpdateChannel : null,

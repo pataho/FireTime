@@ -1,6 +1,6 @@
 # LV 4.70 — protocol field notes
 
-Tested device: LV timing system from casomiry.com, version 4.70 (owner reported). The legacy file and decoder name LCD466/4 refers to the original product reference; this is not confirmation of wire compatibility with other LV versions. Whether 4.70 denotes firmware or another device revision has not been independently established.
+Tested device: LV timing system from casomiry.com, version 4.70 (owner reported). The historical LCD466/4 name refers to the original product reference; this is not confirmation of wire compatibility with other LV versions. Whether 4.70 denotes firmware or another device revision has not been independently established.
 
 Sources: owner hardware captures on 2026-12-27/28, earlier static examination of the owner's software, and a protocol description provided directly by **Libor Valeš**, author of the timing device, in personal correspondence. Thanks to Libor Valeš for explaining the protocol from the device source code and for confirming the corrections and granting permission to make the technical protocol information available in the project's documentation (follow-up received 2026-12-29). These are FireTime field notes, not an official published vendor specification. The author's description and independently observed behavior are distinguished below.
 

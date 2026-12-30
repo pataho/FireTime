@@ -159,7 +159,7 @@ internal sealed class ScoreboardWindow : Window
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
         var mode = session.Configuration?.Mode;
-        int relayCount = Lcd466Decoder.RelayLaneCount(mode);
+        int relayCount = Lv470Decoder.RelayLaneCount(mode);
         bool multi = relayCount > 0 || mode == LaneMode.TwoAttacks;
         bool oneAttack = mode == LaneMode.OneAttack && fixedLane is null;
         bool supported = oneAttack || (multi && Kind == DisplayKind.Both &&

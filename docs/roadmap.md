@@ -18,7 +18,11 @@
 - Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4; issue #10).
 - Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3. Alpha.4 uses an official self-contained .NET single-file Windows installer with separate legal documents; owner-confirmed Windows installation and timer communication.
 
-- Alpha.5 adds optional team/attempt labels, mode-aware results and displays, schema-3 history, CSV mode/rank fields and settings scroll preservation.
+### Alpha.5 development
+
+- Integrate the verified two-attack and independent relay-lane captures ([#5](https://github.com/pataho/FireTime/issues/5)); complete physical application acceptance.
+- Version-specific decoder profiles select the actual receive strategy ([#28](https://github.com/pataho/FireTime/issues/28)); LV 4.70 is the only supported profile. LV 4.57 is not yet verified.
+- Optional team/attempt labels, mode-aware results and displays, schema-3 history, CSV mode/rank fields and settings scroll preservation.
 
 ### Remaining acceptance of existing features
 - Physical monitor placement, scaling and mixed-DPI displays (issue #2).

@@ -15,7 +15,7 @@ Remove personal information, competition records and credentials from screenshot
 
 ## Development
 
-Discuss larger changes in an issue before implementing them. Keep changes focused, use a feature branch and open a pull request. Read [AGENTS.md](AGENTS.md) for development conventions and [protocol field notes](docs/protocol/lcd466-4.md) for the distinction between observations and unverified assumptions.
+Discuss larger changes in an issue before implementing them. Keep changes focused, use a feature branch and open a pull request. Read [AGENTS.md](AGENTS.md) for development conventions and [protocol field notes](docs/protocol/lv-4.70.md) for the distinction between observations and unverified assumptions.
 
 Use .NET 10 and run:
 

@@ -13,6 +13,12 @@ FireTime complements a physical timer rather than replacing its measurement. Sta
 
 Dependency direction: Desktop -> Core and Devices; Core -> Protocol; Devices -> Protocol. Pure decoding has no dependency on GUI, serial APIs or database. Keep I/O cancellation explicit. Preserve original bytes and receive timestamps in opt-in diagnostics; use integer milliseconds for results.
 
+## Version-aware receive path (alpha.5 development)
+
+The explicit device profile owns the serial parameters, quiet-gap interval, decoder factory and local timing-estimate policy. The generic serial listener constructs a fresh decoder per connection; it never sends data. `ITimingProtocolDecoder` emits typed `TimingMessage` events with raw diagnostic bytes. The live `TimingSession` handles domain events without interpreting wire opcodes; only the separately delimited LV 4.70 simulation retains its legacy byte entry point. The settings selector resolves the saved profile ID (migrating the known legacy display name); unknown profile IDs cannot connect. The single registered profile is LV 4.70. Synthetic tests exercise a different test-only encoding; this is not support for a real additional device.
+
+Keep device configuration and result mappings inside the profile decoder. The typed result model carries verified attack and independent-lane events. See [capture plan](protocol/lv-4.70-capture-plan.md). Do not register an LV 4.57 profile until its protocol and serial behavior have been verified.
+
 ## Multi-mode timing (alpha.5)
 All six LV 4.70 measurement formats are supported from observed hardware captures. Independent lanes retain their own finish times; simultaneous attacks track each pair independently. Completed results are stored once per start, with mode-aware history and CSV export. Schema-3 archives migrate earlier schemas; optional local attempt labels are captured at start. Physical UI acceptance and remaining protocol edge cases are pending.
 
