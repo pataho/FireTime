@@ -59,10 +59,20 @@ The owner approved the refreshed desktop appearance on Windows. The remaining ex
 - Remaining checks: 999.999 s clamp, unknown-frame warning and recognizable pre-sync BA frames, quick listening with available/missing saved port, recall without cached result and no duplicate history.
 
 ## Alpha.5 acceptance — pending
+
+Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed on commit `ea972bec30e4c670d4291690759e293df31741d9a5b1f5e82ec260a291a4064f`. This includes the six-mode simulator, device-neutral contract and label edit regressions, plus automated package checks. GUI and physical hardware scenarios below are not inferred from CI. Record evidence in issue #20; follow the [release roadmap](roadmap.md) and tracker #39.
+
+- Before alpha.5 approval, run the focused six-mode simulation/hardware, display, label-edit, history/export and upgrade smoke checks; retain backups and verify an alpha.4 archive and settings survive the actual upgrade. Record untested cases explicitly.
 - Exercise all six modes on LV 4.70, including independent running lane times, both simultaneous attacks, reset and A5 recall; compare captured results with the physical timer. Verify remaining combined readiness masks and external displays.
 - Before configuration arrives, verify the dashboard does not assume a measurement mode. Verify result timestamps show time followed by date, and optional team/attempt labels persist in history and CSV when enabled. New results show the recorded device model even after switching profiles; legacy results display unknown model and export an empty model field.
 - Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
 - Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
+
+## Alpha.6 and beta/RC acceptance — planned
+
+- Alpha.6 (#31): verify Czech/English resources, fallback, persisted language, navigation, dialogs and open displays; switch languages during measurement and verify serial reception and captured data are unchanged. Test both themes, DPI, narrow layouts and CSV compatibility. Document restart behavior if needed.
+- Beta.1: complete measurement-critical physical checks below and all remaining applicable #20 scenarios. Repeat data integrity tests on the exact build and real supported desktops, including mixed-DPI displays and serial recovery. Track external LED limitations separately; no guessed behavior.
+- RC.1: repeat critical hardware/desktop tests and automated checks against exact candidate; verify clean install, upgrade/uninstall, version/channel, checksums, license notices, supported-device matrix, and documented signing decision. No stable release with unresolved data-integrity or measurement-correctness defects; explicit owner approval required.
 
 ## Hardware acceptance — pending
 - Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 are unintended per Libor Valeš; verify the yellow current-value warning, diagnostic capture, preserved synchronization and completed results, and recovery after AC/AE. The involvement of the external display is unconfirmed.

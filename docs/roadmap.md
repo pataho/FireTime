@@ -1,42 +1,67 @@
 # Roadmap
 
-## Foundation (implemented)
-- Repository conventions and evidence-based protocol documentation.
-- Pure configuration/result/target decoders and regression checks.
-- CI on Windows/Linux.
+Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), physical acceptance in [#20](https://github.com/pataho/FireTime/issues/20), and progress in [GitHub Issues](https://github.com/pataho/FireTime/issues). Versions below are target checkpoints, not calendar commitments. Passing CI proves automated checks, not physical hardware acceptance.
 
-## 0.1 — desktop preview (implemented)
-- Czech Avalonia shell, responsive light/dark theme, simulation and replay data.
-- Independent, fullscreen virtual displays and in-memory demo result history.
+## Released foundations
 
-## 0.2 — hardware alpha (alpha.5 release candidate; acceptance ongoing)
-- Passive serial transport, conservative streaming decoder, configuration synchronization and manual reconnect/status handling. No heartbeat assumed.
-- LV 4.70 one-attack support on both physical lanes; alpha.5 adds four relay modes and simultaneous two attacks from verified hardware captures.
-- Independent virtual display options, explicit monitor selection, saved layout and optional classic labels.
-- Durable live attempt history, named competition/training archives, confirmed deletion and CSV export; selectable result and diagnostic text.
-- Modern desktop controls and author-confirmed protocol clarifications, with explicit anomaly warnings (alpha.3).
-- Manual GitHub release availability check with selectable Release/Pre-release channel in Settings > About (alpha.4; issue #10).
-- Windows installer and Debian/Ubuntu package with automated lifecycle checks, checksums and distribution license notices from alpha.3. Alpha.4 uses an official self-contained .NET single-file Windows installer with separate legal documents; owner-confirmed Windows installation and timer communication.
+- 0.1 desktop preview: Czech Avalonia shell, simulation and independent full-screen displays.
+- 0.2.0-alpha.1–alpha.4: receive-only LV 4.70 one-attack measurement, durable competition/training history, CSV, target diagnostics, display options, update channels, Windows single-file installer and Debian/Ubuntu package. Alpha.4 is the last published release when this plan was written.
 
-### Alpha.5 development
+## Development to 0.2.0
 
-- Integrate the verified two-attack and independent relay-lane captures ([#5](https://github.com/pataho/FireTime/issues/5)); complete physical application acceptance.
-- Version-specific decoder profiles select the actual receive strategy ([#28](https://github.com/pataho/FireTime/issues/28)); LV 4.70 is the only supported profile. LV 4.57 is not yet verified.
-- Optional team/attempt labels, mode-aware results and displays, schema-3 history, CSV mode/rank fields and settings scroll preservation.
+| Version | Scope | Exit criteria |
+| --- | --- | --- |
+| 0.2.0-alpha.5 | Feature-complete six-mode LV 4.70 alpha | Focused hardware/UI and history/upgrade checks, CI, known limitations documented |
+| 0.2.0-alpha.6 | Czech/English localization | Both languages complete; settings, timing, data, displays and CSV regression checks |
+| 0.2.0-beta.1 | Feature freeze and field validation | Critical hardware, result integrity, recovery and desktop acceptance; fix defects |
+| 0.2.0-rc.1 | Release candidate | No release blockers, final distribution and documentation acceptance, CI |
+| 0.2.0 | Stable release | Approved RC evidence, supported scope and limitations documented, verified release assets |
 
-### Remaining acceptance of existing features
-- Physical monitor placement, scaling and mixed-DPI displays (issue #2).
-- Remaining interactive installation/removal acceptance, including real Debian/Ubuntu desktops (issue #3).
-- Serial removal and manual reconnect, countdown and first-target order retests (issues #4, #8, #9).
-- Test physical external LED settings, persistence and unintended FF/F2/F4 values with the external display attached (issues #11, #16).
-- Complete the [desktop and hardware checklist](desktop-validation.md), including archive safeguards and copy/export behavior.
+### Alpha.5 — multi-mode timing (implemented; release pending)
 
-## 0.3 — results and displays (planned)
-- Complete hardware acceptance for the two-attack and relay-mode application views (issue #5).
-- Integration design and local event API only after explicit security decisions.
+- All six LV 4.70 modes: one attack, two simultaneous attacks, and one to four independent relay lanes. Hardware result formats captured; mode-aware session, overview, displays, results, history and CSV implemented ([#5](https://github.com/pataho/FireTime/issues/5)).
+- Device-neutral timing domain, profile capabilities and version-specific decoder/serial settings, with a test-only synthetic profile. LV 4.70 is the only supported real profile ([#28](https://github.com/pataho/FireTime/issues/28)).
+- Six-mode simulation, optional labels captured at start, editable completed labels including archives, compact pencil action, recorded device profile/model, time followed by date, settings scroll preservation and schema-3 migrations.
+- Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime/actions/runs/52719376604) passed; follow-up documentation CI must pass before integration/release.
+- Before publishing: smoke-test six modes in simulation and with LV 4.70 (including reset/recall, exact lane/target values and displays), verify result edit/copy/export, settings and history after restart, and upgrade from alpha.4 without losing saved data. Record failures or blocked checks; do not approve known data-integrity or result-mapping defects. Do not mark comprehensive physical acceptance as complete without evidence.
 
-## 0.4 — distribution (planned)
-- Release signing to be decided.
+### Alpha.6 — localization (last planned feature alpha)
 
-The order may change with new hardware evidence. No stable release promised until validated. See [Releases](https://github.com/pataho/FireTime/releases) for published builds.
+- Implement [#31](https://github.com/pataho/FireTime/issues/31): centralized Czech and English resources, persistent language choice (Czech default), fallback for missing strings.
+- Translate navigation, settings, dashboard, results, diagnostics, dialogs, status/errors and virtual displays. Keep user-entered labels, raw HEX, authoritative integer milliseconds, persisted data and established CSV format unchanged.
+- Verify language changes, preference migration, serial continuity, both themes, responsive/high-DPI layouts and open displays; document restart requirements and adding languages.
+- Release only after localization and existing regression checks pass. No unrelated feature expansion; extend the alpha phase only if needed for correctness.
 
+### Beta.1 — feature freeze and acceptance
+
+- Complete remaining scenarios in [#20](https://github.com/pataho/FireTime/issues/20): exact millisecond comparison, lane and target assignment, both first-target orders, simultaneous/interleaved attacks, combined masks, reset/recall and interrupted attempts ([#5](https://github.com/pataho/FireTime/issues/5)). Run consecutive attempts with diagnostics and displays active; no lost or duplicate completed results.
+- Verify serial connection/recovery, busy/unavailable port, unplug during measurement and preservation of history ([#4](https://github.com/pataho/FireTime/issues/4)); finish profile acceptance ([#28](https://github.com/pataho/FireTime/issues/28)).
+- Exercise history migration, restart, atomic persistence failures, edits, archive safeguards and CSV; simulation must remain isolated.
+- Verify display placement, independent preferences, mixed DPI/4K, fullscreen and monitor disconnect ([#2](https://github.com/pataho/FireTime/issues/2)), plus real Windows and supported Debian/Ubuntu installation/launch/removal ([#3](https://github.com/pataho/FireTime/issues/3)).
+- Check physical external LED settings and investigate FF/F2/F4 where hardware is available ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)); never invent unsupported semantics. Document unresolved peripheral limitations and their impact.
+- Fix defects, add regression fixtures and repeat beta releases only if needed. No new features after the freeze.
+
+### RC.1 — release candidate
+
+- Regression fixes only. Re-run the full automated suite and critical physical scenarios on exact candidate builds.
+- Verify version metadata, update channels, supported platforms/device matrix, clean install, upgrade, uninstall and retained archives/exports. Check portable ZIPs, Windows installer, universal Debian/Ubuntu package, checksums and dependency/license notices.
+- Decide whether to sign Windows packages; if unsigned, explicitly document SmartScreen behavior. Signing is not yet implemented and not a mandatory release feature.
+- Review release notes, README, installation/upgrade documentation, known limitations and support/reporting instructions. Repeat RC only if a release blocker is discovered.
+
+### 0.2.0 — stable
+
+- Required gate: no known defects that create incorrect official results, lose/duplicate history, corrupt archives or allow unsafe synchronization. Complete measurement-critical physical acceptance; verify supported Windows/Linux desktop environments and distribution.
+- Peripheral limitations may remain only if documented and explicitly accepted by the maintainer; unverified behavior must not be advertised as supported. The physical timer remains authoritative; no timing certification is claimed.
+- Publish only after explicit maintainer approval, passing CI and review of the final development-to-main release PR. Verify stable tag, version/channel selection, release notes, checksums and downloadable assets.
+
+## Release mechanics
+
+Create `development/<release>` from the last approved release. Feature/fix/docs PRs target that branch. Keep `main` at the last approved release; only the final release PR may merge into it, following [development guidelines](../AGENTS.md). Prefer additional beta/RC versions to waiving release gates.
+
+## Out of scope for 0.2.0
+
+- Additional real timing devices are evidence-driven, not a prerequisite. Add modes only when a newly supported real device requires them; do not speculate. LV 4.57 is not currently supported.
+- TCP/UDP, saved serial communication playback, filtering by team label, device writes, new competition-management functionality and integration APIs are not planned for this release. Future integrations require a separate scope/security decision.
+- No automatic reconnect/heartbeat assumptions, official timing certification or guaranteed parity with undocumented external LED behaviors.
+
+See [Releases](https://github.com/pataho/FireTime/releases) for published versions and [desktop validation](desktop-validation.md) for executable manual checks.
