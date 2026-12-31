@@ -334,6 +334,7 @@ internal sealed partial class MainWindow : Window
         resultRefreshActions = null;
         lastReceivedLabel = null;
         exportStatusLabel = null;
+        historyActionLabel = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
