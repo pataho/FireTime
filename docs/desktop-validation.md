@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alpha, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-beta.1 (development); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware beta, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -25,7 +25,7 @@ Target version: 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware alph
 - Create a named competition or training in Results; cancel first, then confirm. Verify the previously active results can be selected in the archive and exported, new attempts start at 1, switching sessions survives restart, and clearing current history does not remove earlier archives. Simulate a failed write and a timer start during the dialog; neither should discard previous results. Simulation does not create durable sessions.
 - Select an archived session, cancel the deletion dialog and verify it remains. Confirm deletion and verify only the selected archive disappears (including duplicate names), active results and numbering are unchanged, and deletion survives restart. Test a failed archive write and disabled deletion during preparation/measurement/error.
 - Change each of the four external-display settings on LV 4.70 and confirm Settings updates without losing sync. Run an attempt with A7, verify captured results and CSV stay intact. With timer-controlled labels enabled, check virtual display L/P and final C in A6, L/P in A7, and hidden labels remain hidden; actual external display behavior and bottom-row layout remain pending (issue #11).
-- Reset during preparation or measurement: no incomplete result in history. Try repeated attempts.
+- Reset during preparation or before any lane finishes: no result. Reset after at least one independent lane finishes: retain only completed lanes, mark missing lanes unfinished, never recall the partial attempt. Repeat reset and start to check duplicates. One-attack mode with only one target must never create a result.
 - Show target errors on both lanes and restore all four targets; check labels. Verify configuration displays 3:00, one attack, switching targets No, target time Yes.
 - Enable diagnostics, verify HEX including 5A3A and BA frames; export TXT, compare chronological HEX and full timestamps, verify OS exception paths are excluded, then disable diagnostics and verify navigation is hidden.
 - Resize at 720, 1040, and 1920 logical pixels; test 100%, 150%, 200% DPI, 4K native resolution. Check keyboard navigation and Czech text.
@@ -66,7 +66,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - Exercise all six modes on LV 4.70, including independent running lane times, both simultaneous attacks, reset and A5 recall; compare captured results with the physical timer. Verify remaining combined readiness masks and external displays.
 - Before configuration arrives, verify the dashboard does not assume a measurement mode. Verify result timestamps show time followed by date, and optional team/attempt labels persist in history and CSV when enabled. New results show the recorded device model even after switching profiles; legacy results display unknown model and export an empty model field.
 - Scroll to application preferences and toggle theme, diagnostics and team/attempt labels using mouse and keyboard; verify scroll remains stable, focus is usable and settings survive restart. Repeat for virtual display preferences and narrow layouts.
-- Verify schema-1/2 migration to schema 3 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
+- Verify schema-1/2/3 migration to schema 4 and CSV mode/rank fields, including blank LP/PP cells for relay results. Back up archives before downgrade.
 
 ## Alpha.6 and beta/RC acceptance
 
@@ -75,7 +75,7 @@ Integrated Windows/Linux [CI run 52719376604](https://github.com/pataho/FireTime
 - RC.1: repeat critical hardware/desktop tests and automated checks against exact candidate; verify clean install, upgrade/uninstall, version/channel, checksums, license notices, supported-device matrix, and documented signing decision. No stable release with unresolved data-integrity or measurement-correctness defects; explicit owner approval required.
 
 ## Hardware acceptance — pending
-- Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 are unintended per Libor Valeš; verify the yellow current-value warning, diagnostic capture, preserved synchronization and completed results, and recovery after AC/AE. The involvement of the external display is unconfirmed.
+- Compare switching-target toggles with and without the external display attached, recording exact configuration bytes. FF/F2/F4 were unintended per Libor Valeš. Verify exact A1/F4 and A2/FF as enabled and A1/D4 and A2/DF as disabled, including initial synchronization. Verify the yellow current-value warning for unclassified F2, preserved synchronization and recovery after AC/AE. The involvement of the external display is unconfirmed.
 - Start with timer powered off, close original software/sniffer, select COM10 and LV 4.70, start listening. Verify waiting state before power-on, then check settings and connected state after observed configuration burst. If not recognized, enable Diagnostics and capture all received frames.
 - Owner observed countdown display starts at configured duration minus one second, and the L1-first capture BA 00 00 40 73 (4.073 s) previously invalidated synchronization. Both first-side orders on lanes 1 and 2 have now been captured; final messages are BA 02/05 respectively, not side IDs. Retest updated lane-aware decoding on hardware; check the selected lane, both displayed times, highlight and history. Trigger a target on the other lane after the first to verify the hardware selects one lane. Retest countdown alignment.
 - Verify live AA and D0–DF target masks (D4, D8, DC, DF now owner-observed), 55 countdown, AB, both BA results and reset; verify 5-minute expiration sends AA without generating an attempt; compare paired results directly with physical timer.
@@ -103,3 +103,106 @@ Run `dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.
 The checks open the actual main window and virtual displays in a headless environment, use isolated temporary preferences/results paths, disable port enumeration and periodic background work, and advance a deterministic simulation clock. They exercise Czech and English, light and dark themes, normal and compact window sizes, all six modes, target errors, preparation, partial captures, per-lane running and finished values, result highlighting labels, history/navigation, diagnostics, and selecting a new language during an active attempt without restarting or storing simulated results.
 
 These are control-tree checks, not pixel/image comparisons, real monitor or DPI validation, native dialog interaction, installation acceptance, or physical timing verification. Those remain manual.
+
+## Beta.1 focused reliability test plan
+
+- With LV 4.70 listening, finish an attempt and immediately click Disconnect; repeat by closing FireTime. Reopen and verify the exact completed result once. Repeat a disconnect or close while only a partial capture exists: no new result unless an explicit AA reset first commits fully captured independent lanes. Reconnect and verify fresh configuration and earlier saved results. See #50 and #4.
+- In a disposable local profile, back up settings/results, exercise corrupt/inaccessible files and an export targeting protected paths. Expect a warning, no overwrite and no result loss. Test valid CSV/TXT export, restart, and upgrade from Alpha.6. See #49.
+- Simulate each mode repeatedly with diagnostic view and multiple virtual displays open; run real competitive attempts and compare every result to the device. CI runs a deterministic 360-capture/360-simulation domain regression with 12 durable reloads; it is not a real-time soak, memory profile or physical timer test. See #48/#20.
+
+Beta package CI additionally upgrades the checksum-pinned published Alpha.6 Windows installer and Linux DEB, confirming unchanged local settings/result bytes and retained results after removal. Desktop launch and actual hardware upgrades remain manual.
+
+## Beta.1 follow-up to 2026-12-30 physical alpha.6 testing
+
+The owner verified one attack, two attacks, and one to four relay lanes on LV
+4.70, including varying finish order; L2/D3 and P2/D4 were confirmed in relay
+mapping. Only active relay channels report target errors. Complete attempts
+and settings survived application restart. A serial connection opened while
+the timer is already on required a new configuration burst; entering and
+leaving the timer menu provided one, whereas AA alone did not. No transmit
+command is needed. The external LED display was not validated.
+
+Retest after beta.1 fixes (#54–60):
+- Two attacks: confirm both C values are green in result cards and selectable.
+- Label edit: success notice expires after five seconds, errors remain readable.
+- Two attacks and two/three/four relay lanes: reset after at least one completed
+  lane; verify one partial record, correct official values, unfinished lane
+  markers, no A5 recall, no duplicate on repeated AA, persistence and CSV.
+- Delete a grouped attempt in active and archived results: cancel, confirm,
+  restart, export and simulate failed storage. Other records and attempt
+  numbering must remain intact.
+- Check settings selectors and window titles for all six modes, Czech/English,
+  including existing windows across mode changes. Check narrow layouts.
+- Open serial listening after timer power-on; expect waiting until new
+  configuration, and follow the menu exit guidance.
+- Toggle switching targets with target time enabled and disabled. Verify exact
+  transitional pairs and unchanged menu exit; keep unknown F2 diagnostic.
+
+This is a retest checklist, not evidence that the beta.1 fixes have passed on
+hardware.
+
+## Beta.1 release preparation
+
+PRs #51, #52 and #61 are integrated. The combined PR #61 CI run [52860792801](https://github.com/pataho/FireTime/actions/runs/52860792801) passed protocol, core, headless desktop, dependency audit and package lifecycle checks on Windows and Linux. This does not replace the exact-build manual retest.
+
+For #53, use a disposable profile and back up any real archive. At 100, 500 and 1000 active/archived records, record UI latency (Results open, scroll, label editing, return to dashboard), process working set and GC observations, and elapsed time from captured completion to a durable archive update. Repeat with diagnostics and at least two displays; check close/reopen and exact record count. Record OS, app commit, scenario and measurements in #53. Do not equate synthetic endurance or headless tests with real desktop measurements.
+
+Automated performance baseline (headless, not native desktop acceptance): run `dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release -- --performance`. CI executes this separately on Windows and Ubuntu runners. Each isolated profile seeds 100, 500 or 1000 active records plus the same number of archived records, enables diagnostics (500-event cap), opens two scoreboards, measures five durable snapshot writes and five final-frame-to-durable-save-and-UI-pump samples per page, measures page switches, archive selection and scrolling, reports process working set, managed memory, allocation and GC counts, and verifies exact persisted results after reconnect and reopen. Timings are observational (median/max in milliseconds), not universal latency thresholds. These measurements do not establish native rendering, actual disk hardware, competition-length real-time operation or physical timer compatibility.
+
+Large-history rendering is bounded to 25 newest-first attempt cards per page. Check that the first, middle and last pages (including a partial last page) show exact attempt numbers, times and edit/delete actions, that the range and page navigation update, that both toolbars show compact numbered buttons (with a highlighted current page, disabled boundary arrows, and ellipses plus direct jump above seven pages), that switching sessions or returning from another screen starts at page one, and that deleting a final page's last attempt clamps to the last available page. Check copying an older card while incoming results wait for refresh. Export the entire selected session from a non-first page, and verify all rows, not just the visible cards. The performance run still seeds the entire history and times the same navigation and persistence workload; scrolling now measures one bounded page rather than the whole history. Storage and flush semantics are unchanged. Baseline measurements and follow-up evidence are recorded in #53.
+
+Before approval, record the critical LV 4.70 retest (#20/#4/#5/#50/#56), confirm data protection and retention (#49/#57), and document blocked peripheral checks (#2/#3/#11/#16/#28/#53). Use the exact candidate CI artifacts; maintain backup copies before schema-4 migration. The release-assets job prepares all four downloads and SHA256SUMS.txt without publishing. Publication requires an approved main merge titled exactly `release: v0.2.0-beta.1`.
+
+## Beta.1 owner retest — 2026-12-31
+
+Owner-reported Windows/LV 4.70 acceptance: 31 planned checklist items were reported as passing in conversation, but this is not 31 independently verified artifacts. Exact tested build identifier was not recorded; verify against the final candidate.
+
+- #50: completed result retained after immediate USB unplug and after close/reopen; incomplete-run recovery succeeded after restarting the timer. The physical timer froze during USB disconnect/reconnect with one target captured, also reproduced with FireTime closed (#4). Exact cause unknown. Restart the timer, reconnect manually and require fresh configuration.
+- #56: both two-attack lane orders, no completed lanes, four relay lanes finishing 3 then 1, repeated reset and restart passed. Physical last-time memory was unchanged; no actual partial A5 message was emitted. The CSV was inspected in the test session: attempts 38/39 retained only the completed attack lane (10.113 s and 14.733 s); attempt 41 retained lanes 3 and 1 (6.836 s and 9.191 s) with correct finish order. Missing lanes were omitted.
+- #49: native CSV dialog rejected results.json and settings.json; restart integrity and normal export confirmed. Real permission/corrupt-file and upgrade checks remain pending; extension rejection alone does not isolate the protected-path guard.
+- #54/#55/#58: owner confirmed green final times, edit notification expiry, mode-specific display labels, both languages and themes. Alpha.6 4K acceptance remains recorded separately.
+- #57: owner confirmed deletion checklist (cancel, confirm, grouped attempt, restart, recall, CSV). Failed storage remains automated coverage.
+- #59/#60: owner confirmed synchronization checklist and all four switching-target/target-time combinations. No new raw configuration traces supplied; F2 remains unknown.
+
+Open corrective work before Beta.1: export success notice expiry (#55) and retain the last completed dashboard result with explicit disconnected indication (#64). Retest both after implementation. Actual desktop performance (#53), physical installation/upgrade (#3), mixed DPI (#2), external LED (#11), and remaining hardware edge cases are not established by this session. Final CI and explicit owner approval remain required; release PR #63 must not be merged yet.
+
+
+## Beta.1 follow-up fixes (#55 and #64)
+
+The export success message now uses a five-second revision-guarded expiry on
+Results and Diagnostics, clears on page changes, and retains actionable errors.
+Empty export and history-action status rows collapse completely, leaving normal
+section spacing. Their controls update in place rather than rebuilding the page.
+
+On disconnect, a completed capture from the current connection remains visible
+on Dashboard and compatible scoreboards with an explicit disconnected label.
+This is a display-only snapshot; live configuration, estimates and recall
+remain invalidated. An interrupted attempt is not shown as a completed result.
+A new connection clears the snapshot; history/CSV are unaffected.
+
+Manual retest on the exact candidate (pending):
+- Export CSV and TXT, repeat quickly, navigate away/back, cancel, and try a
+  protected or unwritable destination. Success expires; errors stay readable.
+- Complete and unplug in all six modes with existing scoreboards open; check
+  exact values, lane mapping, visible disconnected marker, reconnect controls
+  and no additional history rows. Repeat after an incomplete attempt and after
+  reconnect; no stale results should be shown as live.
+- Check Czech/English and both themes; verify normal spacing in Results and
+  Diagnostics before and after a notice, and that selection survives expiry
+  even when the status row collapses. Headless checks cover the status lifecycle,
+  empty status row visibility and synthetic
+  serial streams; actual device and native dialogs still require retest.
+
+## Beta.1 pagination owner acceptance — 2026-12-31
+
+Owner verified the corrected numbered pagination and compact scrollable page selector with a 1,000-result history on 2026-12-31 (PR #68). This is focused visual acceptance, not a measured native desktop endurance or latency test. The selector has a 200 logical pixel maximum dropdown height and wider selected-number field; individual pagination controls wrap. Verify both toolbars at narrow widths and in both themes during remaining desktop acceptance. Full-session exports and durable storage are unchanged.
+
+## Beta.1 final focused acceptance — 2026-12-31
+
+Maintainer acceptance (2026-12-31): #49/#50/#55/#56/#57/#64 explicitly reported tested successfully; #53 reported tested with behavior consistent with CI. Earlier focused owner acceptance covers #54/#58/#59/#60 and the 1,000-result pagination fix. #48 is covered by automated endurance and dependency checks. No independent native latency samples or exhaustive OS/DPI matrix were supplied. Remaining peripheral and broader acceptance (#2/#3/#4/#11/#16/#20/#28) stays open; #39 tracks release through stable.
+
+Release PR #63 is prepared to close #48, #49, #50, #53–#60 and #64 on merge into main, subject to final CI and explicit maintainer release approval.
+
+## Accepted Beta.1 limitations — 2026-12-31
+
+Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. Defer mixed-DPI/multi-monitor (#2), native Linux installation (#3), external LED (#11), remaining protocol edge cases (#16) and peripheral acceptance (#28) to RC; continue broader field acceptance (#20) during beta. Document the physical timer freeze on USB disconnect (#4), reproduced with FireTime closed; restart the timer and reconnect manually with fresh configuration. These issues remain open and are not represented as passed. This acceptance does not authorize release merge.

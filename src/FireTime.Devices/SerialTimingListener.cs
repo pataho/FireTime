@@ -70,7 +70,8 @@ public static class SerialTimingListener
                 try
                 {
                     int count = port.Read(buffer, 0, buffer.Length);
-                    cancellationToken.ThrowIfCancellationRequested();
+                    // Complete the read already in flight even when stop was requested.
+                    // The loop will not issue another read after cancellation.
                     if (count == 0) throw new IOException("Serial port returned no data.");
                     FlushIfQuiet();
                     var frames = parser.Feed(buffer.AsSpan(0, count));

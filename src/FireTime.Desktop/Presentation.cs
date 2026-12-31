@@ -35,6 +35,9 @@ internal sealed class Palette(bool light)
 
 internal static class Presentation
 {
+    public static IReadOnlyList<LaneMeasurement> CapturedLanes(CompletedAttempt result) =>
+        result.LaneResults ?? [new LaneMeasurement(result.Lane, result.LeftMilliseconds, result.RightMilliseconds, null)];
+
     public static string Time(int? milliseconds) => milliseconds is int ms
         ? (ms / 1000m).ToString("0.000", L.Current.Culture)
         : "—";
@@ -75,7 +78,9 @@ internal static class Presentation
     public static string ConnectionHint(TimingSession session) => session.Connection switch
     {
         DeviceConnection.Opening => L.T("Otevírám sériový port."),
-        DeviceConnection.WaitingForConfiguration => L.T("Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu."),
+        DeviceConnection.WaitingForConfiguration => session.DeviceProfile.Id == TimingDeviceProfiles.Lv470Id
+            ? L.T("Port je otevřený. V klidu otevři a opusť nastavení časomíry, není nutné nic měnit.")
+            : L.T("Port je otevřený. Zapni časomíru; pokud už běží, vypni ji a znovu zapni v klidu."),
         DeviceConnection.Connected => L.T("Konfigurace byla přijata. Aplikace pouze poslouchá; samotné ticho neznamená odpojení."),
         DeviceConnection.Faulted => L.T("Zkontroluj kabel, oprávnění a jestli port nepoužívá jiný program."),
         _ => L.T("Nejdřív vyber port a začni poslouchat. Potom zapni časomíru.")

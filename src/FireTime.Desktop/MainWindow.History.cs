@@ -16,11 +16,47 @@ internal sealed partial class MainWindow
     private readonly FireTime.Core.AttemptHistoryStore historyStore;
     private HistoryArchive archive;
     private Guid? viewedArchiveId;
+    internal const int HistoryPageSize = 25;
+    private int historyPage;
+    private Button? resultCurrentPageButton;
+
+    // At most seven numbered/ellipsis slots, independent of history size.
+    internal static IEnumerable<int?> HistoryPageItems(int totalPages, int current)
+    {
+        if (totalPages <= 7)
+        {
+            for (int i = 0; i < totalPages; i++) yield return i;
+        }
+        else if (current < 4)
+        {
+            for (int i = 0; i < 5; i++) yield return i;
+            yield return null;
+            yield return totalPages - 1;
+        }
+        else if (current >= totalPages - 4)
+        {
+            yield return 0;
+            yield return null;
+            for (int i = totalPages - 5; i < totalPages; i++) yield return i;
+        }
+        else
+        {
+            yield return 0;
+            yield return null;
+            yield return current - 1;
+            yield return current;
+            yield return current + 1;
+            yield return null;
+            yield return totalPages - 1;
+        }
+    }
     private int savedCount;
     private string? historyError;
     private bool allowUnsavedClose, confirmingClose;
     private bool historyDialogOpen, historyActionFailed;
     private string? historyActionMessage;
+    private TextBlock? historyActionLabel;
+    private long historyActionRevision;
     private bool UnsavedResults => liveSession.History.Count != savedCount;
 
     private void PersistHistory()
@@ -36,15 +72,34 @@ internal sealed partial class MainWindow
 
     private void HistoryActionStatus(StackPanel stack)
     {
-        if (historyActionMessage is not null)
-            stack.Children.Add(Text(historyActionMessage, historyActionFailed ? palette.Error : palette.Good));
+        // Empty feedback must not reserve space above the result cards.
+        historyActionLabel = Text(historyActionMessage ?? "", historyActionFailed ? palette.Error : palette.Good);
+        historyActionLabel.IsVisible = !string.IsNullOrEmpty(historyActionMessage);
+        if (!historyActionFailed)
+        {
+            historyActionLabel.TextWrapping = TextWrapping.NoWrap;
+            historyActionLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+        stack.Children.Add(historyActionLabel);
     }
 
     private void HistoryActionResult(string message, bool failed = false)
     {
         historyActionMessage = message;
         historyActionFailed = failed;
+        long revision = ++historyActionRevision;
         if (!closing) Refresh();
+        if (!failed)
+            Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+            {
+                if (closing || revision != historyActionRevision) return;
+                historyActionMessage = null;
+                if (historyActionLabel is not null)
+                {
+                    historyActionLabel.Text = "";
+                    historyActionLabel.IsVisible = false;
+                }
+            }, TimeSpan.FromSeconds(5));
     }
 
     private Control DialogHeading(string message, UiIcon icon, IBrush color)
@@ -98,7 +153,7 @@ internal sealed partial class MainWindow
             // The archive is replaced first. A failed write must never remove in-memory results.
             if (!target.IsSimulation)
             {
-                var next = archive.WithAttempts([]);
+                var next = archive.ClearActiveAttempts();
                 if (!historyStore.TrySave(next, out historyError))
                 {
                     HistoryActionResult(L.T("Historii nelze vymazat – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
@@ -197,6 +252,52 @@ internal sealed partial class MainWindow
         finally { historyDialogOpen = false; }
     }
 
+    private async Task DeleteAttemptAsync(CompletedAttempt expected, Guid? archivedId)
+    {
+        if (historyDialogOpen || closing || !session.CanManageHistory ||
+            archivedId != viewedArchiveId || (session.IsSimulation && archivedId is not null)) return;
+        var target = session;
+        Guid activeId = archive.Active.Id;
+        int number = target.AttemptNumber;
+        int count = target.History.Count;
+        historyDialogOpen = true;
+        try
+        {
+            var dialog = new Window
+            {
+                Title = L.T("Smazat výsledek"), Width = 480, SizeToContent = SizeToContent.Height,
+                CanResize = false, Background = palette.Background, WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+            var content = Stack(16);
+            content.Margin = new Thickness(24);
+            content.Children.Add(DialogHeading(L.T("Opravdu chceš smazat tento pokus?"), UiIcon.Warning, palette.Warning));
+            content.Children.Add(Text(L.F($"Pokus {expected.Number} · {expected.FinishedAt:HH:mm:ss} · {expected.FinishedAt:dd.MM.yyyy}"), palette.Text, 16, true));
+            if (!string.IsNullOrWhiteSpace(expected.Label)) content.Children.Add(Text(expected.Label, palette.Text));
+            content.Children.Add(Text(L.T("Trvale se smaže celý pokus včetně všech jeho drah. Tuto akci nelze vrátit."), palette.Muted));
+            var buttons = Wrap();
+            var cancel = Button(L.T("Zrušit"), () => dialog.Close(false), true);
+            cancel.IsCancel = cancel.IsDefault = true;
+            AddWrapped(buttons, cancel);
+            AddWrapped(buttons, Button(L.T("Ano, trvale smazat"), () => dialog.Close(true), icon: UiIcon.Trash, style: ActionStyle.Danger));
+            content.Children.Add(buttons);
+            dialog.Content = content;
+            if (!await dialog.ShowDialog<bool>(this)) return;
+            if (closing || session != target || !target.CanManageHistory || archive.Active.Id != activeId ||
+                viewedArchiveId != archivedId || target.AttemptNumber != number || target.History.Count != count)
+            {
+                HistoryActionResult(L.T("Mezitím se změnil stav měření nebo historie. Zkus akci znovu po skončení pokusu."), true);
+                return;
+            }
+            bool saved = archivedId is Guid id
+                ? archive.TryDeleteArchivedAttempt(id, expected, out var updated) &&
+                    SaveLabelArchive(updated.WithAttempts(liveSession.History))
+                : target.TryDeleteAttempt(expected, attempts => SaveLabelArchive(archive.WithDeletedAttempt(attempts, expected.Number)));
+            HistoryActionResult(saved ? L.T("Výsledek byl smazán.") :
+                L.T("Výsledek nelze smazat nebo uložit. Původní výsledek zůstal zachovaný."), !saved);
+        }
+        finally { historyDialogOpen = false; }
+    }
+
     /// <summary>Commit first; callers only replace an in-memory result after successful storage.</summary>
     private bool SaveLabelArchive(HistoryArchive next)
     {
@@ -254,6 +355,7 @@ internal sealed partial class MainWindow
             archive = next;
             savedCount = liveSession.History.Count;
             viewedArchiveId = null;
+            historyPage = 0;
             HistoryActionResult(L.F($"Archiv byl smazán: {entry.Name}."));
         }
         finally { historyDialogOpen = false; }
@@ -319,6 +421,7 @@ internal sealed partial class MainWindow
             archive = next;
             savedCount = 0;
             viewedArchiveId = null;
+            historyPage = 0;
             target.TryClearHistory();
             HistoryActionResult(L.F($"Založeno: {request.Name}. Další pokus začne číslem 1."));
         }

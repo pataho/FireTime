@@ -3,7 +3,11 @@
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
 using System.Text;
+using FireTime.Core;
 using Avalonia.Platform.Storage;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Threading;
 
 namespace FireTime.Desktop;
 
@@ -12,14 +16,48 @@ internal sealed partial class MainWindow
     private bool exporting;
     private string? exportMessage, exportPage;
     private bool exportFailed;
+    private TextBlock? exportStatusLabel;
+    private long exportRevision;
+
+    internal long SetExportStatus(string origin, string? message, bool failed = false)
+    {
+        exportPage = origin;
+        exportMessage = message;
+        exportFailed = failed;
+        long revision = ++exportRevision;
+        if (exportStatusLabel is not null && page == origin)
+        {
+            exportStatusLabel.Text = message ?? "";
+            exportStatusLabel.IsVisible = !string.IsNullOrEmpty(message);
+            exportStatusLabel.Foreground = failed ? palette.Error : palette.Good;
+            exportStatusLabel.TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        }
+        if (message is not null && !failed)
+            DispatcherTimer.RunOnce(() => ExpireExportStatus(revision), TimeSpan.FromSeconds(5));
+        return revision;
+    }
+
+    internal void ExpireExportStatus(long revision)
+    {
+        if (closing || revision != exportRevision || exportFailed) return;
+        exportMessage = null;
+        if (exportStatusLabel is not null)
+        {
+            exportStatusLabel.Text = "";
+            exportStatusLabel.IsVisible = false;
+        }
+    }
+
+    private void ClearExportSuccessOnNavigation(string nextPage)
+    {
+        if (nextPage != exportPage && !exportFailed) ExpireExportStatus(exportRevision);
+    }
 
     private async Task SaveExportAsync(string content, string extension, string name, string title, string origin)
     {
         if (exporting || closing) return;
         exporting = true;
-        exportPage = origin;
-        exportMessage = null;
-        exportFailed = false;
+        SetExportStatus(origin, null);
         Refresh();
         try
         {
@@ -32,17 +70,22 @@ internal sealed partial class MainWindow
                 FileTypeChoices = [new FilePickerFileType(title) { Patterns = [$"*.{extension}"] }]
             });
             if (file is null) return;
+            if (!ExportDestination.IsAllowed(file.TryGetLocalPath(), extension, preferenceStore.FilePath, historyStore.FilePath))
+            {
+                SetExportStatus(origin, L.T("Vyber místní soubor se správnou příponou mimo soubory nastavení a výsledků aplikace."), true);
+                return;
+            }
             await using var stream = await file.OpenWriteAsync();
             if (stream.CanSeek) stream.SetLength(0);
             await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             await writer.WriteAsync(content);
             await writer.FlushAsync();
-            exportMessage = L.T("Export uložen.");
+            SetExportStatus(origin, L.T("Export uložen."));
+            ClearExportSuccessOnNavigation(page);
         }
         catch (Exception)
         {
-            exportFailed = true;
-            exportMessage = L.T("Export se nepodařilo uložit. Zkontroluj oprávnění a volné místo.");
+            SetExportStatus(origin, L.T("Export se nepodařilo uložit. Zkontroluj oprávnění a volné místo."), true);
         }
         finally
         {
@@ -53,7 +96,16 @@ internal sealed partial class MainWindow
 
     private void ExportStatus(Avalonia.Controls.StackPanel stack, string origin)
     {
-        if (exportPage == origin && exportMessage is not null)
-            stack.Children.Add(Presentation.Text(exportMessage, exportFailed ? palette.Error : palette.Good));
+        // Collapse an empty notice, including its StackPanel spacing. Update
+        // the existing control so dismissing it does not rebuild selectable content.
+        bool failed = exportPage == origin && exportFailed;
+        exportStatusLabel = Presentation.Text(exportPage == origin ? exportMessage ?? "" : "", failed ? palette.Error : palette.Good);
+        exportStatusLabel.IsVisible = !string.IsNullOrEmpty(exportStatusLabel.Text);
+        if (!failed)
+        {
+            exportStatusLabel.TextWrapping = TextWrapping.NoWrap;
+            exportStatusLabel.TextTrimming = TextTrimming.CharacterEllipsis;
+        }
+        stack.Children.Add(exportStatusLabel);
     }
 }

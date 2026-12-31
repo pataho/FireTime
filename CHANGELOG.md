@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.0-beta.1 — Reliability and field validation (pre-release)
+
+- Feature freeze: correct data-integrity and reliability defects without adding timing modes or devices.
+- Drain accepted serial events before disconnect or shutdown to preserve complete captures.
+- Protect unreadable settings/results and prevent accidental CSV/TXT export over application data.
+- Add mixed-mode endurance regression and direct/transitive dependency audit; hardware and desktop acceptance remain pending.
+- Preserve completed independent lanes on an explicit reset as a partial attempt; unfinished lanes are not exported or recalled. Migrate results to schema 4.
+- Confirm deletion of individual grouped attempts in active and archived history without reusing deleted attempt numbers.
+- Improve result colors, temporary status messages, mode-aware virtual display names/settings and LV 4.70 synchronization guidance.
+- Expire successful CSV/TXT export notices without rebuilding the result list; retain errors. Collapse empty export and history-action notices to remove excess spacing in Results and Diagnostics.
+- Bound result history rendering to 25 attempts per page, with compact numbered navigation, direct jumps for long histories (scrollable selector capped at 200 logical pixels), wrapping controls and full-session exports; retain synchronous durable saves.
+- Keep the last completed capture visible on the dashboard and compatible virtual displays after disconnect, explicitly marked as disconnected. Clear the display-only snapshot on a new connection.
+- Decode four observed transient switching-target configuration pairs without inventing meanings for unclassified bytes.
+- Assemble and checksum all five release assets in candidate CI; publish only from an explicitly titled approved merge to main. Physical post-fix retest remains pending.
+
 ## 0.2.0-alpha.6 — Localization and desktop regression checks
 
 - Add headless desktop regression checks for all six simulation modes, Czech/English, light/dark themes, dashboard, scoreboards, results, diagnostics, and language persistence during a running attempt.
@@ -86,4 +101,5 @@
 - Windows x64 and Linux x64 portable self-contained archives built after regression checks.
 
 This release contains no serial I/O and cannot measure real competitions. Actual hardware, Debian and mixed-DPI verification, installation packages, persistence, additional lane-mode mappings, and integrations remain future work.
+
 

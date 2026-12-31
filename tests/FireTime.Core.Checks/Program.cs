@@ -186,7 +186,7 @@ Check(sync.Connection == DeviceConnection.WaitingForConfiguration, "Partial conf
 sync.Receive(decoder.Feed([0xAE, 0xAD, 0xA3, 0xA6, 0xA9]));
 Check(sync.Connection == DeviceConnection.Connected && sync.Configuration?.PreparationSeconds == 150 && sync.Phase == AttemptPhase.Unknown, "AA inside configuration is not reset");
 sync.Receive(decoder.Feed([0x5A, 0xBA, 0xA2, 0xFF, 0xAD, 0xA3, 0xA6, 0xA9]));
-Check(sync.Configuration?.PreparationSeconds == 210 && sync.SwitchingTargets == true && sync.TargetTime is null, "BA config payload; unknown FF setting remains unknown");
+Check(sync.Configuration?.PreparationSeconds == 210 && sync.SwitchingTargets == true && sync.TargetTime == true, "BA config payload; observed A2/FF target time enabled");
 sync.Receive(decoder.Feed([0x5A, 0x5A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xD0, 0x55]));
 Check(sync.Configuration?.PreparationSeconds == 300 && sync.GetTimingSnapshot().PreparationRemainingSeconds == 299, "5A configuration payload; five-minute preparation starts at 4:59");
 liveClock.Advance(298999);
@@ -228,9 +228,9 @@ anomalySession.PortOpened();
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAE,0xAD,0xA3,0xA7,0xA9]));
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0xA9]));
 Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == true &&
-    anomalySession.TargetTime is null && anomalySession.TargetTimeAnomaly == 0xFF &&
-    anomalySession.UnknownCommunicationHex is null && anomalySession.Events.Last().Description.Contains("0xFF"),
-    "Observed FF is reported without losing synchronization or raising an unknown-communication error");
+    anomalySession.TargetTime == true && anomalySession.TargetTimeAnomaly is null &&
+    anomalySession.UnknownCommunicationHex is null,
+    "Observed A2/FF is decoded without a warning");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF2,0xAD,0xA3,0xA7,0xA9]));
 Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.SwitchingTargets == false &&
     anomalySession.TargetTime is null && anomalySession.TargetTimeAnomaly == 0xF2 &&
@@ -238,13 +238,14 @@ Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.
     anomalySession.TargetLedCount == 2 && anomalySession.FinalTimeFlashes == false && anomalySession.BottomRowTime == true,
     "Observed F2 does not invalidate other configuration and its meaning remains unknown");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF4,0xAD,0xA3,0xA7,0xA9]));
-Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime is null &&
-    anomalySession.TargetTimeAnomaly == 0xF4 && anomalySession.Events.Last().Description.Contains("0xF4"),
-    "Observed F4 replaces the previous anomaly and is logged");
+Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == true &&
+    anomalySession.TargetTimeAnomaly is null,
+    "Observed A1/F4 clears the previous anomaly");
 // A valid measured attempt can still be completed and reset with an anomalous setting.
+anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xF2,0xAD,0xA3,0xA7,0xA9]));
 anomalySession.Receive(anomalyParser.Feed([0xAB,0xBA,0x01,0x00,0x68,0x08,0xBA,0x02,0x01,0x28,0x14,0xAA]));
 Check(anomalySession.History.Count == 1 && anomalySession.History[0].ResultMilliseconds == 12814 &&
-    anomalySession.Phase == AttemptPhase.Ready && anomalySession.TargetTimeAnomaly == 0xF4,
+    anomalySession.Phase == AttemptPhase.Ready && anomalySession.TargetTimeAnomaly == 0xF2,
     "Anomalous target-time setting does not block measured results and persists through reset");
 anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA1,0xAC,0xAD,0xA3,0xA7,0xA9]));
 Check(anomalySession.Connection == DeviceConnection.Connected && anomalySession.TargetTime == false && anomalySession.TargetTimeAnomaly is null,
@@ -256,6 +257,27 @@ anomalySession.Receive(anomalyParser.Feed([0x5A,0x2A,0xA2,0xFF,0xAD,0xA3,0xA7,0x
 anomalySession.Disconnect();
 Check(anomalySession.TargetTimeAnomaly is null && anomalySession.TargetTime is null && anomalySession.History.Count == 1,
     "Disconnect clears anomaly without losing results");
+// Exact observed menu-transition pairs, including disabled target time.
+foreach (var (hex, enabled) in new (string, bool)[]
+{
+    ("5A5AA1F4ADA3A6A9", true), ("5A5AA2FFADA3A6A9", true),
+    ("5A5AA1D4ADA3A6A9", false), ("5A5AA2DFADA3A6A9", false)
+})
+{
+    var bytes = Convert.FromHexString(hex);
+    for (int split = 0; split <= bytes.Length; split++)
+    {
+        var parser = new Lv470ProtocolDecoder();
+        var live = new TimingSession(false);
+        live.BeginConnection();
+        live.PortOpened();
+        live.Receive(parser.Feed(bytes.AsSpan(0, split)));
+        live.Receive(parser.Feed(bytes.AsSpan(split)));
+        Check(live.Connection == DeviceConnection.Connected && live.TargetTime == enabled &&
+            live.TargetTimeAnomaly is null && live.UnknownCommunicationHex is null,
+            "Observed configuration transition " + hex);
+    }
+}
 // Observed menu toggles from LV 4.70 with the external display disconnected.
 var settingsParser = new Lv470ProtocolDecoder();
 var settingsSession = new TimingSession(false);
@@ -430,12 +452,16 @@ demoClock.Advance(5000);
 allModesDemo.AdvanceReplay();
 demoClock.Advance(6000);
 allModesDemo.AdvanceReplay();
+Check(allModesDemo.LaneMeasurements.SequenceEqual([new LaneMeasurement(4, null, null, 6000)]),
+    "Interrupted four-lane simulation has one official lane capture");
 allModesDemo.ResetReplay();
 demoClock.Advance(20_000);
 allModesDemo.AdvanceReplay();
 Check(!allModesDemo.ReplayActive && allModesDemo.Phase == AttemptPhase.Ready &&
-    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos,
-    "Reset cancels pending simulation events and preserves completed history");
+    allModesDemo.LaneMeasurements.Count == 0 && allModesDemo.History.Count == completedDemos + 1 &&
+    allModesDemo.History[^1].IsPartial &&
+    allModesDemo.History[^1].LaneResults!.SequenceEqual([new LaneMeasurement(4, null, null, 6000)]),
+    "Reset cancels pending simulation events and preserves only the captured lane as a partial attempt");
 // Labels belong to one physical start, not to the following attempt.
 var labeled = new DemoSession();
 labeled.SetNextAttemptLabel("  SDH Nová Ves  ");
@@ -548,8 +574,16 @@ foreach (var (config, packets, expected) in new (string, string, LaneMeasurement
         live.Receive(parser.Feed(sequence.AsSpan(0, sequence.Length - 5)));
         Check(live.Phase == AttemptPhase.Running && live.History.Count == 0 &&
             live.GetTimingSnapshot().ElapsedMilliseconds.HasValue, "Missing final lane keeps measurement running");
+        var captured = live.LaneMeasurements.Where(lane => lane.ResultMilliseconds.HasValue).ToArray();
         live.Receive(parser.Feed([0xAA, 0xA5]));
-        Check(live.History.Count == 0 && live.LaneMeasurements.Count == 0, "Incomplete multi-mode reset cannot create recall or history");
+        Check(live.History.Count == 1 && live.History[0].IsPartial &&
+            live.History[0].LaneResults!.SequenceEqual(captured) && captured.Length == expected.Length - 1 &&
+            live.LaneMeasurements.Count == 0 && live.Phase == AttemptPhase.Recall,
+            "Reset retains completed lanes; synthetic A5 has no cached times");
+        live.Receive(parser.Feed([0xAA]));
+        Check(live.History.Count == 1, "Repeated reset cannot duplicate partial history");
+        live.Receive(parser.Feed([0xAB, 0xAA]));
+        Check(live.History.Count == 1, "Reset without a completed lane adds no history");
     }
 }
 // Typed results and readiness use the active mode on the live path.
@@ -651,6 +685,25 @@ try
         mixedArchive.Active.Attempts[1].LaneResults!.SequenceEqual(multiArchiveAttempt.LaneResults!) &&
         mixedArchive.Active.Attempts[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && mixedArchive.Active.Attempts[1].DeviceModel == "LV 4.70",
         "Mixed-mode archive round trip");
+    var partial = multiArchiveAttempt with { LaneResults = [multiArchiveAttempt.LaneResults![0]], IsPartial = true };
+    Check(store.TrySave(initialArchive.WithAttempts([partial]), out _) &&
+        store.Load(out archiveError).Active.Attempts.Single().IsPartial && archiveError is null,
+        "Partial attempt survives restart");
+    Check(!store.TrySave(initialArchive.WithAttempts([partial with { IsPartial = false }]), out _),
+        "Incomplete result must be explicitly marked partial");
+    var deletionArchive = store.Load(out _);
+    var deletionSession = new TimingSession(false, restoredHistory: deletionArchive.Active.Attempts);
+    var selected = deletionSession.History.Single();
+    Check(!deletionSession.TryDeleteAttempt(selected, _ => false) && deletionSession.History.Count == 1,
+        "Failed deletion preserves history");
+    Check(deletionSession.TryDeleteAttempt(selected, proposed =>
+        store.TrySave(deletionArchive.WithDeletedAttempt(proposed, selected.Number), out _)),
+        "Delete selected grouped attempt durably");
+    var afterRemoval = store.Load(out _);
+    Check(afterRemoval.Active.Attempts.Length == 0 && afterRemoval.Active.LastDeletedAttemptNumber == selected.Number &&
+        new TimingSession(false, restoredHistory: afterRemoval.Active.Attempts,
+            restoredSequence: afterRemoval.Active.LastDeletedAttemptNumber).AttemptNumber == selected.Number,
+        "Deleted attempt number remains reserved after restart");
     // A prior alpha's archive is imported before any replacement.
     File.WriteAllText(historyPath, System.Text.Json.JsonSerializer.Serialize(new { SchemaVersion = 1, Attempts = new[] { exported } }));
     var migrated = store.Load(out archiveError);
@@ -687,6 +740,11 @@ try
     Check(store.TrySave(relabeledArchive, out _) &&
         new AttemptHistoryStore(historyPath).Load(out _).Archived[1].Attempts[0].Label == "Archivovaný tým",
         "Archived label edit survives reopening");
+    Check(relabeledArchive.TryDeleteArchivedAttempt(archivedId, relabeledArchive.Archived[1].Attempts[0], out var deletedAttempt) &&
+        deletedAttempt.Archived[1].Attempts.Length == 0 &&
+        ReferenceEquals(deletedAttempt.Archived[0], relabeledArchive.Archived[0]) &&
+        ReferenceEquals(deletedAttempt.Active, relabeledArchive.Active),
+        "Delete only selected archived attempt");
     var duplicateNames = competition with
     {
         Archived = [competition.Archived[0], competition.Archived[1] with { Name = competition.Archived[0].Name }]
@@ -802,6 +860,7 @@ var englishLog = SessionExports.DiagnosticsText(localizedEvents, false, englishU
 Check(englishLog.Contains("AB  Measurement start") && !englishLog.Contains("/private/test") &&
     localizedEvents[0].Description == "Start měření", "Localized diagnostics keep raw data and omit private details");
 Check(SessionExports.ResultsCsv([exported], false) == resultCsv, "Localization preserves CSV");
+BetaRegressionChecks.Run();
 await UpdateChecks.RunAsync();
 Console.WriteLine("All FireTime session, serial framing, preference and update checks passed.");
 

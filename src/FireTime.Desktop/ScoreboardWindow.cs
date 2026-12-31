@@ -26,7 +26,9 @@ internal sealed class ScoreboardWindow : Window
     private readonly (TextBlock Caption, TextBlock Digits, Border Card)[] multiRows;
     private readonly int? fixedLane;
     private ScoreboardPreferences options;
+    private bool optionsApplied;
     public DisplayKind Kind { get; }
+    internal int? FixedLane => fixedLane;
     private static readonly IBrush FinishedBrush = new SolidColorBrush(Color.Parse("#68F2A7"));
     private static readonly IBrush EstimateBrush = new SolidColorBrush(Color.Parse("#9BC7FF"));
     private static readonly IBrush StartBrush = new SolidColorBrush(Color.Parse("#FFCE45"));
@@ -126,6 +128,8 @@ internal sealed class ScoreboardWindow : Window
 
     internal void ApplyOptions(ScoreboardPreferences next)
     {
+        if (optionsApplied && options == next) return;
+        optionsApplied = true;
         options = next;
         bool horizontal = Kind == DisplayKind.Both && options.SideBySide;
         canvas.Width = horizontal ? 1700 : 1000;
@@ -158,12 +162,35 @@ internal sealed class ScoreboardWindow : Window
         sourceLabel.IsVisible = session.IsSimulation || options.ShowBrand;
         controls.IsVisible = !options.HideFullscreenControls || WindowState != WindowState.FullScreen;
         bool available = session.IsSimulation || session.Connection == DeviceConnection.Connected;
-        var mode = session.MeasurementMode;
+        var retained = session.DisconnectedResult;
+        var mode = retained is null ? session.MeasurementMode : TimingModes.Find(retained.Mode);
+        Title = fixedLane is int laneTitle ? L.F($"FireTime — Dráha {laneTitle}") :
+            mode is { SelectLaneOnFirstResult: false } && Kind == DisplayKind.Both ? L.T("FireTime — Všechny dráhy") :
+            Kind switch { DisplayKind.Left => L.T("FireTime — LP"), DisplayKind.Right => L.T("FireTime — PP"), _ => L.T("FireTime — LP + PP") };
         int relayCount = mode?.RelayLaneCount ?? 0;
         bool multi = mode is { SelectLaneOnFirstResult: false };
         bool oneAttack = mode?.SelectLaneOnFirstResult == true && fixedLane is null;
         bool supported = oneAttack || (multi && Kind == DisplayKind.Both &&
             (fixedLane is null || mode!.ContainsLane(fixedLane.Value)));
+        if (retained is not null && supported)
+        {
+            SetDisplayText(phase, L.T("Poslední dokončený výsledek – časomíra odpojena"));
+            phase.IsVisible = true;
+            phase.Foreground = StartBrush;
+            preparationPanel.IsVisible = false;
+            resultPanel.IsVisible = oneAttack;
+            multiPanel.IsVisible = multi;
+            if (oneAttack)
+            {
+                if (leftCaption is not null) SetDisplayText(leftCaption, L.T("LEVÝ PROUD"));
+                if (rightCaption is not null) SetDisplayText(rightCaption, L.T("PRAVÝ PROUD"));
+                UpdateDigits(leftCard, left, retained.LeftMilliseconds, default, retained.LeftMilliseconds == retained.ResultMilliseconds);
+                UpdateDigits(rightCard, right, retained.RightMilliseconds, default, retained.RightMilliseconds == retained.ResultMilliseconds);
+            }
+            else
+                RefreshRetainedMulti(retained);
+            return;
+        }
         SetDisplayText(phase, !available ? ConnectionLabel(session) : !supported && session.Phase != AttemptPhase.Preparation
             ? L.T("Displej není určen pro tento režim") : LivePhase(session.Phase, timing));
         phase.IsVisible = options.ShowPhase || !available || !supported || timing.StartHighlight ||
@@ -181,6 +208,33 @@ internal sealed class ScoreboardWindow : Window
             SetDisplayText(rightCaption, (options.FollowTimerLabels ? session.ExternalDisplayLabel(AttackSide.Right) : null) ?? L.T("PRAVÝ PROUD"));
         UpdateDigits(leftCard, left, session.LeftMilliseconds, timing, session.IsResultSide(AttackSide.Left));
         UpdateDigits(rightCard, right, session.RightMilliseconds, timing, session.IsResultSide(AttackSide.Right));
+    }
+
+    private void RefreshRetainedMulti(CompletedAttempt retained)
+    {
+        var rows = new List<(string Caption, int? Time, bool Highlight)>();
+        foreach (var lane in CapturedLanes(retained)
+            .Where(lane => fixedLane is null || lane.Lane == fixedLane)
+            .OrderBy(lane => lane.RelayMilliseconds ?? lane.Lane).ThenBy(lane => lane.Lane))
+        {
+            if (lane.RelayMilliseconds is int captured)
+                rows.Add((L.F($"DRÁHA {lane.Lane}"), captured, true));
+            else
+            {
+                rows.Add((L.F($"DRÁHA {lane.Lane} – LP"), lane.LeftMilliseconds, lane.LeftMilliseconds == lane.ResultMilliseconds));
+                rows.Add((L.F($"DRÁHA {lane.Lane} – PP"), lane.RightMilliseconds, lane.RightMilliseconds == lane.ResultMilliseconds));
+            }
+        }
+        for (int i = 0; i < multiRows.Length; i++)
+        {
+            var row = multiRows[i];
+            row.Card.IsVisible = i < rows.Count;
+            if (i >= rows.Count) continue;
+            var value = rows[i];
+            row.Caption.IsVisible = options.ShowLabels || fixedLane is null;
+            SetDisplayText(row.Caption, value.Caption);
+            UpdateDigits(row.Card, row.Digits, value.Time, default, value.Highlight);
+        }
     }
 
     private void RefreshMulti(TimingSnapshot timing, int relayCount)
@@ -238,4 +292,5 @@ internal sealed class ScoreboardWindow : Window
         else { previous = WindowState; WindowState = WindowState.FullScreen; }
     }
 }
+
 
