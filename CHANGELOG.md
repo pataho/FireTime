@@ -9,7 +9,7 @@
 - Preserve completed independent lanes on an explicit reset as a partial attempt; unfinished lanes are not exported or recalled. Migrate results to schema 4.
 - Confirm deletion of individual grouped attempts in active and archived history without reusing deleted attempt numbers.
 - Improve result colors, temporary status messages, mode-aware virtual display names/settings and LV 4.70 synchronization guidance.
-- Expire successful CSV/TXT export notices without rebuilding the result list; retain errors.
+- Expire successful CSV/TXT export notices without rebuilding the result list; retain errors. Collapse empty export and history-action notices to remove excess spacing in Results and Diagnostics.
 - Keep the last completed capture visible on the dashboard and compatible virtual displays after disconnect, explicitly marked as disconnected. Clear the display-only snapshot on a new connection.
 - Decode four observed transient switching-target configuration pairs without inventing meanings for unclassified bytes.
 - Assemble and checksum all five release assets in candidate CI; publish only from an explicitly titled approved merge to main. Physical post-fix retest remains pending.
