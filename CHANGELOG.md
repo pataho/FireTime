@@ -10,7 +10,7 @@
 - Confirm deletion of individual grouped attempts in active and archived history without reusing deleted attempt numbers.
 - Improve result colors, temporary status messages, mode-aware virtual display names/settings and LV 4.70 synchronization guidance.
 - Expire successful CSV/TXT export notices without rebuilding the result list; retain errors. Collapse empty export and history-action notices to remove excess spacing in Results and Diagnostics.
-- Bound result history rendering to 25 attempts per page, with compact numbered navigation, direct jumps for long histories and full-session exports; retain synchronous durable saves.
+- Bound result history rendering to 25 attempts per page, with compact numbered navigation, direct jumps for long histories (scrollable selector capped at 200 logical pixels), wrapping controls and full-session exports; retain synchronous durable saves.
 - Keep the last completed capture visible on the dashboard and compatible virtual displays after disconnect, explicitly marked as disconnected. Clear the display-only snapshot on a new connection.
 - Decode four observed transient switching-target configuration pairs without inventing meanings for unclassified bytes.
 - Assemble and checksum all five release assets in candidate CI; publish only from an explicitly titled approved merge to main. Physical post-fix retest remains pending.
