@@ -467,7 +467,11 @@ internal static class Program
             .Select(i => new CompletedAttempt(i, 1, 12814, 6808, now, Label: $"{label}-{i:D3}")).ToArray();
         int pageSize = MainWindow.HistoryPageSize;
         var active = Seed(2 * pageSize + 1, "Paging-active");
-        var archived = Seed(pageSize + 2, "Paging-archived");
+        var archived = Seed(40 * pageSize - 3, "Paging-archived");
+        Check(MainWindow.HistoryPageItems(2, 1).SequenceEqual(new int?[] { 0, 1 }), "Short pager");
+        Check(MainWindow.HistoryPageItems(40, 0).SequenceEqual(new int?[] { 0, 1, 2, 3, 4, null, 39 }), "Start pager");
+        Check(MainWindow.HistoryPageItems(40, 19).SequenceEqual(new int?[] { 0, null, 18, 19, 20, null, 39 }), "Middle pager");
+        Check(MainWindow.HistoryPageItems(40, 39).SequenceEqual(new int?[] { 0, null, 35, 36, 37, 38, 39 }), "End pager");
         var seed = new HistoryArchive(4,
             new(Guid.NewGuid(), "Paging active", ResultSessionKind.Competition, now, null, active),
             [new(Guid.NewGuid(), "Paging archive", ResultSessionKind.Training, now, now, archived)]);
@@ -499,14 +503,27 @@ internal static class Program
                 Has(window, L.F($"Zobrazeno {pageIndex * pageSize + 1}–{pageIndex * pageSize + count} z {total}"), "Paging range");
                 Check(ControlNamed<Button>(window, L.T("Předchozí stránka")).IsEnabled == (pageIndex > 0), "Previous page boundary");
                 Check(ControlNamed<Button>(window, L.T("Další stránka")).IsEnabled == (start > pageSize), "Next page boundary");
+                int pageCount = (total - 1) / pageSize + 1;
+                var allPageNames = Enumerable.Range(1, pageCount).Select(n => L.F($"Stránka {n} z {pageCount}")).ToHashSet();
+                var expectedPageNames = MainWindow.HistoryPageItems(pageCount, pageIndex).OfType<int>()
+                    .Select(n => L.F($"Stránka {n + 1} z {pageCount}")).ToArray();
+                var visiblePageNames = actual.Where(n => n is not null && allPageNames.Contains(n)).ToArray();
+                Check(visiblePageNames.Length == expectedPageNames.Length * 2 &&
+                    expectedPageNames.All(n => visiblePageNames.Count(name => name == n) == 2),
+                    "Both toolbars show the same bounded numbered window");
+                string currentName = L.F($"Stránka {pageIndex + 1} z {pageCount}");
+                Check(window.GetVisualDescendants().OfType<Button>().Where(Visible)
+                    .Count(b => AutomationProperties.GetName(b) == currentName &&
+                        AutomationProperties.GetHelpText(b) == L.T("Aktuální stránka")) == 2, "Current page is identified in both toolbars");
+                Check(window.GetVisualDescendants().OfType<ComboBox>().Where(Visible)
+                    .Count(c => AutomationProperties.GetName(c) == L.T("Stránka výsledků")) == (pageCount > 7 ? 2 : 0),
+                    "Direct jump is available on both toolbars only for long histories");
             }
 
             CheckPage(active.Length, 0, "Paging-active");
             Click(window, L.T("Další stránka"));
             CheckPage(active.Length, 1, "Paging-active");
-            var pager = ControlNamed<ComboBox>(window, L.T("Stránka výsledků"));
-            pager.SelectedIndex = 2;
-            Pump();
+            Click(window, L.F($"Stránka {3} z {3}"));
             CheckPage(active.Length, 2, "Paging-active");
             Click(window, L.T("Předchozí stránka"));
             CheckPage(active.Length, 1, "Paging-active");
@@ -516,8 +533,14 @@ internal static class Program
             SessionPicker().SelectedIndex = 1;
             Pump();
             CheckPage(archived.Length, 0, "Paging-archived");
-            Click(window, L.T("Další stránka"));
-            CheckPage(archived.Length, 1, "Paging-archived");
+            Click(window, L.F($"Stránka {40} z {40}"));
+            CheckPage(archived.Length, 39, "Paging-archived");
+            var pager = ControlNamed<ComboBox>(window, L.T("Stránka výsledků"));
+            pager.SelectedIndex = 19;
+            Pump();
+            CheckPage(archived.Length, 19, "Paging-archived");
+            Click(window, L.F($"Stránka {21} z {40}"));
+            CheckPage(archived.Length, 20, "Paging-archived");
             SessionPicker().SelectedIndex = 0;
             Pump();
             CheckPage(active.Length, 0, "Paging-active");
