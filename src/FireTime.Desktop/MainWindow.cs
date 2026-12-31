@@ -175,6 +175,7 @@ internal sealed partial class MainWindow : Window
             var button = ControlDesign.CreateButton(PageTitle(name), () =>
             {
                 if (page == name) return;
+                ClearExportSuccessOnNavigation(name);
                 page = name;
                 BuildShell(name);
             }, page == name ? ActionStyle.SelectedNavigation : ActionStyle.Navigation, icon, light);
@@ -218,7 +219,7 @@ internal sealed partial class MainWindow : Window
     private object? SessionViewState() => page switch
     {
         "Dashboard" => (session.Connection, session.Configuration, session.Targets,
-            session.AttemptNumber, session.ActiveLane, demoSession.ReplayActive, historyError),
+            session.AttemptNumber, session.ActiveLane, demoSession.ReplayActive, historyError, session.DisconnectedResult),
         "Settings" => (session.Connection, session.Configuration, session.SwitchingTargets,
             session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
@@ -332,6 +333,8 @@ internal sealed partial class MainWindow : Window
         copyRefreshNotice = null;
         resultRefreshActions = null;
         lastReceivedLabel = null;
+        exportStatusLabel = null;
+        historyActionLabel = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
@@ -439,6 +442,27 @@ internal sealed partial class MainWindow : Window
         // Do not assume a measurement mode before receiving a valid configuration.
         if (session.Configuration is null)
         {
+            if (session.DisconnectedResult is { } result)
+            {
+                var retained = Stack(8);
+                retained.Children.Add(Text(L.T("Poslední dokončený výsledek – časomíra odpojena"), palette.Warning, 18, true));
+                retained.Children.Add(CopyText(L.F($"Pokus {result.Number} · {result.FinishedAt:HH:mm:ss} · {result.FinishedAt:dd.MM.yyyy}") +
+                    "  ·  " + Mode(result.Mode), palette.Muted));
+                if (!string.IsNullOrWhiteSpace(result.Label))
+                    retained.Children.Add(CopyText(result.Label, palette.Text));
+                foreach (var lane in CapturedLanes(result))
+                {
+                    var values = Stack(5);
+                    values.Children.Add(Text(L.F($"Dráha {lane.Lane}"), palette.Muted, 16, true));
+                    if (!lane.RelayMilliseconds.HasValue)
+                        values.Children.Add(CopyText($"LP  {Time(lane.LeftMilliseconds)} s     PP  {Time(lane.RightMilliseconds)} s", palette.Text, 20, true));
+                    values.Children.Add(CopyText(L.F($"Výsledný čas: {Time(lane.ResultMilliseconds)} s"), palette.Good, 30, true));
+                    retained.Children.Add(Card(palette, values));
+                }
+                var retainedCard = Card(palette, retained);
+                retainedCard.BorderBrush = palette.WarningBorder;
+                stack.Children.Add(retainedCard);
+            }
             RefreshTiming(session.GetTimingSnapshot());
             return;
         }
@@ -881,12 +905,12 @@ internal sealed partial class MainWindow : Window
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
         options.Children.Add(monitor);
         var buttons = Wrap();
-        int relayCount = session.MeasurementMode?.RelayLaneCount ?? 0;
-        if (relayCount > 0 || session.MeasurementMode is { Kind: MeasurementKind.Attack, SelectLaneOnFirstResult: false })
+        int relayCount = DisplayMeasurementMode?.RelayLaneCount ?? 0;
+        if (relayCount > 0 || DisplayMeasurementMode is { Kind: MeasurementKind.Attack, SelectLaneOnFirstResult: false })
         {
-            if (session.MeasurementMode!.LaneCount > 1)
+            if (DisplayMeasurementMode!.LaneCount > 1)
                 AddWrapped(buttons, Button(L.T("Všechny dráhy"), () => OpenDisplay(DisplayKind.Both), true, UiIcon.Monitor));
-            for (int lane = 1; lane <= session.MeasurementMode!.LaneCount; lane++)
+            for (int lane = 1; lane <= DisplayMeasurementMode!.LaneCount; lane++)
             {
                 int selected = lane;
                 AddWrapped(buttons, Button(L.F($"Dráha {lane}"), () => OpenDisplay(DisplayKind.Both, selected), icon: UiIcon.Monitor));
@@ -911,9 +935,12 @@ internal sealed partial class MainWindow : Window
         }
     }
 
+    private TimingModeDefinition? DisplayMeasurementMode => session.MeasurementMode ??
+        TimingModes.Find(session.DisconnectedResult?.Mode);
+
     private string DisplayKey(DisplayKind kind, int? lane = null) =>
         lane is int selected ? $"Lane{selected}" :
-        kind == DisplayKind.Both && session.MeasurementMode is { SelectLaneOnFirstResult: false } ? "AllLanes" : kind.ToString();
+        kind == DisplayKind.Both && DisplayMeasurementMode is { SelectLaneOnFirstResult: false } ? "AllLanes" : kind.ToString();
 
     private ScoreboardPreferences DisplayOptions(string key) =>
         preferences.DisplayOptions.TryGetValue(key, out var option) ? option :
@@ -925,7 +952,7 @@ internal sealed partial class MainWindow : Window
         var config = Stack(10);
         config.Children.Add(Text(L.T("Nastavení virtuálních displejů"), palette.Text, 19, true));
         var kinds = new List<(string Key, string Label)>();
-        if (session.MeasurementMode is { SelectLaneOnFirstResult: false } mode)
+        if (DisplayMeasurementMode is { SelectLaneOnFirstResult: false } mode)
         {
             if (mode.LaneCount > 1) kinds.Add(("AllLanes", L.T("Všechny dráhy")));
             for (int lane = 1; lane <= mode.LaneCount; lane++)
@@ -1284,6 +1311,7 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation) ResetDemo();
         session.Changed -= RefreshOnSessionChanged;
         session = next;
+        if (!exportFailed) ExpireExportStatus(exportRevision);
         viewedArchiveId = null;
         historyActionMessage = null;
         session.Changed += RefreshOnSessionChanged;
@@ -1439,4 +1467,5 @@ internal sealed partial class MainWindow : Window
         }
     }
 }
+
 

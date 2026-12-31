@@ -38,9 +38,9 @@ internal sealed partial class MainWindow
 
     private void HistoryActionStatus(StackPanel stack)
     {
-        // Reserve a single status line to avoid moving selectable result cards on expiry.
+        // Empty feedback must not reserve space above the result cards.
         historyActionLabel = Text(historyActionMessage ?? "", historyActionFailed ? palette.Error : palette.Good);
-        historyActionLabel.MinHeight = 24;
+        historyActionLabel.IsVisible = !string.IsNullOrEmpty(historyActionMessage);
         if (!historyActionFailed)
         {
             historyActionLabel.TextWrapping = TextWrapping.NoWrap;
@@ -60,7 +60,11 @@ internal sealed partial class MainWindow
             {
                 if (closing || revision != historyActionRevision) return;
                 historyActionMessage = null;
-                if (historyActionLabel is not null) historyActionLabel.Text = "";
+                if (historyActionLabel is not null)
+                {
+                    historyActionLabel.Text = "";
+                    historyActionLabel.IsVisible = false;
+                }
             }, TimeSpan.FromSeconds(5));
     }
 

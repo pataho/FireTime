@@ -154,10 +154,37 @@ Before approval, record the critical LV 4.70 retest (#20/#4/#5/#50/#56), confirm
 Owner-reported Windows/LV 4.70 acceptance: 31 planned checklist items were reported as passing in conversation, but this is not 31 independently verified artifacts. Exact tested build identifier was not recorded; verify against the final candidate.
 
 - #50: completed result retained after immediate USB unplug and after close/reopen; incomplete-run recovery succeeded after restarting the timer. The physical timer froze during USB disconnect/reconnect with one target captured, also reproduced with FireTime closed (#4). Exact cause unknown. Restart the timer, reconnect manually and require fresh configuration.
-- #56: both two-attack lane orders, no completed lanes, four relay lanes finishing 3 then 1, repeated reset and restart passed. Physical last-time memory was unchanged; no actual partial A5 message was emitted. CSV contents were not independently inspected.
+- #56: both two-attack lane orders, no completed lanes, four relay lanes finishing 3 then 1, repeated reset and restart passed. Physical last-time memory was unchanged; no actual partial A5 message was emitted. The CSV was inspected in the test session: attempts 38/39 retained only the completed attack lane (10.113 s and 14.733 s); attempt 41 retained lanes 3 and 1 (6.836 s and 9.191 s) with correct finish order. Missing lanes were omitted.
 - #49: native CSV dialog rejected results.json and settings.json; restart integrity and normal export confirmed. Real permission/corrupt-file and upgrade checks remain pending; extension rejection alone does not isolate the protected-path guard.
 - #54/#55/#58: owner confirmed green final times, edit notification expiry, mode-specific display labels, both languages and themes. Alpha.6 4K acceptance remains recorded separately.
 - #57: owner confirmed deletion checklist (cancel, confirm, grouped attempt, restart, recall, CSV). Failed storage remains automated coverage.
 - #59/#60: owner confirmed synchronization checklist and all four switching-target/target-time combinations. No new raw configuration traces supplied; F2 remains unknown.
 
 Open corrective work before Beta.1: export success notice expiry (#55) and retain the last completed dashboard result with explicit disconnected indication (#64). Retest both after implementation. Actual desktop performance (#53), physical installation/upgrade (#3), mixed DPI (#2), external LED (#11), and remaining hardware edge cases are not established by this session. Final CI and explicit owner approval remain required; release PR #63 must not be merged yet.
+
+
+## Beta.1 follow-up fixes (#55 and #64)
+
+The export success message now uses a five-second revision-guarded expiry on
+Results and Diagnostics, clears on page changes, and retains actionable errors.
+Empty export and history-action status rows collapse completely, leaving normal
+section spacing. Their controls update in place rather than rebuilding the page.
+
+On disconnect, a completed capture from the current connection remains visible
+on Dashboard and compatible scoreboards with an explicit disconnected label.
+This is a display-only snapshot; live configuration, estimates and recall
+remain invalidated. An interrupted attempt is not shown as a completed result.
+A new connection clears the snapshot; history/CSV are unaffected.
+
+Manual retest on the exact candidate (pending):
+- Export CSV and TXT, repeat quickly, navigate away/back, cancel, and try a
+  protected or unwritable destination. Success expires; errors stay readable.
+- Complete and unplug in all six modes with existing scoreboards open; check
+  exact values, lane mapping, visible disconnected marker, reconnect controls
+  and no additional history rows. Repeat after an incomplete attempt and after
+  reconnect; no stale results should be shown as live.
+- Check Czech/English and both themes; verify normal spacing in Results and
+  Diagnostics before and after a notice, and that selection survives expiry
+  even when the status row collapses. Headless checks cover the status lifecycle,
+  empty status row visibility and synthetic
+  serial streams; actual device and native dialogs still require retest.

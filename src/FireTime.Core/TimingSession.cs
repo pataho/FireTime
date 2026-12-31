@@ -60,6 +60,8 @@ public class TimingSession
     public bool IsSimulation { get; }
     public DeviceConnection Connection { get; private set; }
     public string? ConnectionError { get; private set; }
+    /// <summary>Display-only snapshot, never a live measurement or hardware recall.</summary>
+    public CompletedAttempt? DisconnectedResult { get; private set; }
     public string? UnknownCommunicationHex { get; private set; }
     public DateTimeOffset? LastReceivedAt { get; private set; }
     public int? LeftMilliseconds { get; private set; }
@@ -213,6 +215,7 @@ public class TimingSession
     {
         if (IsSimulation) throw new InvalidOperationException("Simulation cannot open a port.");
         profile = selectedProfile ?? TimingDeviceProfiles.Default;
+        DisconnectedResult = null;
         InvalidateCurrent();
         LastReceivedAt = null;
         ConnectionError = null;
@@ -231,6 +234,12 @@ public class TimingSession
     public void Disconnect(string? error = null)
     {
         if (IsSimulation) return;
+        // A completed capture can remain readable after transport loss, without
+        // retaining configuration, running estimates or the hardware recall cache.
+        if (Connection == DeviceConnection.Connected)
+            DisconnectedResult = lastCapturedAttempt is { IsPartial: false } completed &&
+                Phase is (AttemptPhase.Complete or AttemptPhase.Ready or AttemptPhase.Recall)
+                ? completed : null;
         InvalidateCurrent();
         ConnectionError = error;
         Connection = error is null ? DeviceConnection.Disconnected : DeviceConnection.Faulted;
@@ -253,6 +262,7 @@ public class TimingSession
             if (message.Kind == TimingMessageKind.Configuration && message.Settings is { } settings &&
                 AcceptsConfiguration(settings.Configuration))
             {
+                DisconnectedResult = null;
                 ApplyConfiguration(settings);
                 Connection = DeviceConnection.Connected;
                 Log(message.Bytes, TargetTimeAnomaly is byte unexpected
@@ -639,4 +649,5 @@ public class TimingSession
         RightMilliseconds = null;
     }
 }
+
 

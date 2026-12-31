@@ -26,6 +26,7 @@ internal static class Program
         {
             RunSerialQueue();
             RunSerialShutdown();
+            RunDisconnectedResults();
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
@@ -62,6 +63,23 @@ internal static class Program
         root.GetVisualDescendants().OfType<T>().FirstOrDefault(c =>
             Visible(c) && AutomationProperties.GetName(c) == label) ??
         throw new InvalidOperationException($"Missing {typeof(T).Name}: {label}");
+
+    private static void CheckAdjacentRows(Window root, string firstAction, string nextText, string context)
+    {
+        var action = ControlNamed<Button>(root, firstAction);
+        var text = root.GetVisualDescendants().OfType<TextBlock>()
+            .First(t => Visible(t) && t.Text == nextText);
+        var stack = action.GetVisualAncestors().OfType<StackPanel>()
+            .First(p => text.GetVisualAncestors().Contains(p));
+        var first = action.GetVisualAncestors().OfType<Control>()
+            .Prepend(action).First(c => stack.Children.Contains(c));
+        var next = text.GetVisualAncestors().OfType<Control>()
+            .Prepend(text).First(c => stack.Children.Contains(c));
+        int start = stack.Children.IndexOf(first);
+        int end = stack.Children.IndexOf(next);
+        Check(end > start && !stack.Children.Skip(start + 1).Take(end - start - 1).Any(c => c.IsVisible),
+            context + ": no visible blank status rows");
+    }
 
     private static void Click(Window root, string label)
     {
@@ -102,6 +120,43 @@ internal static class Program
             Has(window, T("Režim měření se zobrazí po načtení konfigurace časomíry.",
                 "The timing mode will appear after the timer configuration is received."), context);
             Count(window, "—", 0, context + "/unsynchronized");
+            Click(window, T("Výsledky", "Results"));
+            string emptyResult = T("Zatím žádný dokončený pokus.", "No completed attempts yet.");
+            string csvExport = L.T("Exportovat CSV");
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/compact results");
+            long oldExport = window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
+            Has(window, T("Export uložen.", "Export saved."), context);
+            long newExport = window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
+            window.ExpireExportStatus(oldExport);
+            Has(window, T("Export uložen.", "Export saved."), context + "/newer export retained");
+            window.ExpireExportStatus(newExport);
+            Count(window, T("Export uložen.", "Export saved."), 0, context + "/export expired");
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/results after expiry");
+            window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
+            Click(window, T("Přehled", "Dashboard"));
+            Click(window, T("Výsledky", "Results"));
+            Count(window, T("Export uložen.", "Export saved."), 0, context + "/navigation clears success");
+            long failedExport = window.SetExportStatus("Results", "test export error", true);
+            window.ExpireExportStatus(failedExport);
+            Has(window, "test export error", context + "/error retained");
+            window.SetExportStatus("Results", null);
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/results after error cleared");
+            Click(window, T("Diagnostika", "Diagnostics"));
+            string copyHint = L.T("Označ text myší a použij Ctrl+C.");
+            // The diagnostic privacy hint is intentional; the gap after it is not.
+            var privacyHint = window.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => Visible(t) && t.Text == L.T("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj."));
+            var diagnosticPage = privacyHint.GetVisualAncestors().OfType<StackPanel>()
+                .First(p => p.Children.Contains(privacyHint));
+            int privacyIndex = diagnosticPage.Children.IndexOf(privacyHint);
+            Check(diagnosticPage.Children.Skip(privacyIndex + 1).First(c => c.IsVisible) is Grid,
+                context + "/compact diagnostics");
+            long diagnosticStatus = window.SetExportStatus("Diagnostics", L.T("Export uložen."));
+            Has(window, L.T("Export uložen."), context + "/diagnostics export");
+            window.ExpireExportStatus(diagnosticStatus);
+            Check(diagnosticPage.Children.Skip(privacyIndex + 1).First(c => c.IsVisible) is Grid,
+                context + "/diagnostics after expiry");
+            Has(window, copyHint, context + "/copy hint retained");
             Click(window, T("Nastavení", "Settings"));
             Has(window, T("Jazyk aplikace", "Application language"), context);
             Click(window, T("Simulace", "Simulation"));
@@ -316,11 +371,14 @@ internal static class Program
                 stored.Active.Attempts[0].ResultMilliseconds == 12814,
                 "Stop drains completed serial capture before disconnect");
             Pump(); // the previously posted drain must be harmless
+            Has(window, L.T("Poslední dokončený výsledek – časomíra odpojena"), "dashboard retains capture");
+            Has(window, Presentation.Time(12814), "dashboard shows exact capture");
             Begin(false);
             window.StopListeningAsync().GetAwaiter().GetResult();
             Check(new AttemptHistoryStore(Path.Combine(path, "results.json")).Load(out _).Active.Attempts.Length == 1,
                 "Stop does not persist a partial capture");
             Pump();
+            Count(window, L.T("Poslední dokončený výsledek – časomíra odpojena"), 0, "incomplete disconnect is not a completed result");
             Begin(true, fault: true);
             window.Close();
             Pump();
@@ -335,6 +393,58 @@ internal static class Program
             if (window.IsVisible) window.Close();
             Pump();
             if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }
+
+    private static void RunDisconnectedResults()
+    {
+        // Use the receive path, not restored history or simulated elapsed values.
+        foreach (byte modeByte in new byte[] { 0x3A, 0x3C, 0x31, 0x32, 0x33, 0x34 })
+        {
+            var live = new TimingSession(false);
+            live.BeginConnection(TimingDeviceProfiles.Lv470);
+            live.PortOpened();
+            var decoder = new Lv470ProtocolDecoder();
+            void Feed(params byte[] bytes) => live.Receive(decoder.Feed(bytes));
+            Feed(0x5A, modeByte, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xAB);
+            if (modeByte is 0x3A or 0x3C)
+            {
+                Feed(0xBA, 0x01, 0x00, 0x68, 0x08);
+                Feed(0xBA, 0x02, 0x01, 0x28, 0x14);
+                if (modeByte == 0x3C)
+                {
+                    Feed(0xBA, 0x04, 0x00, 0x70, 0x00);
+                    Feed(0xBA, 0x05, 0x01, 0x30, 0x00);
+                }
+            }
+            else
+                for (int lane = 1; lane <= (modeByte & 0x0F); lane++)
+                    Feed(0xBA, (byte)(0x05 + lane), 0x00, 0x60, (byte)lane);
+            Check(live.Phase == AttemptPhase.Complete, $"Mode {modeByte:X2}: completed capture");
+            var expected = live.History.Single();
+            var display = new ScoreboardWindow(live, DisplayKind.Both, new(FollowTimerLabels: false));
+            display.Show();
+            Pump();
+            try
+            {
+                live.Disconnect("test fault");
+                Pump();
+                Check(ReferenceEquals(expected, live.DisconnectedResult) && live.Configuration is null &&
+                    live.Phase == AttemptPhase.Unknown && live.GetTimingSnapshot().ElapsedMilliseconds is null &&
+                    live.History.Count == 1, $"Mode {modeByte:X2}: stale display only");
+                Has(display, L.T("Poslední dokončený výsledek – časomíra odpojena"), "scoreboard disconnect marker");
+                foreach (var lane in Presentation.CapturedLanes(expected))
+                {
+                    if (lane.LeftMilliseconds is int left) Has(display, Presentation.Time(left), "retained left");
+                    if (lane.RightMilliseconds is int right) Has(display, Presentation.Time(right), "retained right");
+                    if (lane.RelayMilliseconds is int relay) Has(display, Presentation.Time(relay), "retained relay");
+                }
+                live.BeginConnection(TimingDeviceProfiles.Lv470);
+                Check(live.DisconnectedResult is null && live.History.Count == 1, "New connection clears only stale display");
+                Pump();
+                Count(display, L.T("Poslední dokončený výsledek – časomíra odpojena"), 0, "scoreboard clears stale marker");
+            }
+            finally { display.Close(); Pump(); }
         }
     }
 
