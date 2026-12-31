@@ -28,6 +28,7 @@ internal sealed partial class MainWindow
         if (exportStatusLabel is not null && page == origin)
         {
             exportStatusLabel.Text = message ?? "";
+            exportStatusLabel.IsVisible = !string.IsNullOrEmpty(message);
             exportStatusLabel.Foreground = failed ? palette.Error : palette.Good;
             exportStatusLabel.TextWrapping = failed ? TextWrapping.Wrap : TextWrapping.NoWrap;
         }
@@ -40,7 +41,11 @@ internal sealed partial class MainWindow
     {
         if (closing || revision != exportRevision || exportFailed) return;
         exportMessage = null;
-        if (exportStatusLabel is not null) exportStatusLabel.Text = "";
+        if (exportStatusLabel is not null)
+        {
+            exportStatusLabel.Text = "";
+            exportStatusLabel.IsVisible = false;
+        }
     }
 
     private void ClearExportSuccessOnNavigation(string nextPage)
@@ -91,11 +96,11 @@ internal sealed partial class MainWindow
 
     private void ExportStatus(Avalonia.Controls.StackPanel stack, string origin)
     {
-        // Reserve the same row for success and its expiry; do not rebuild the
-        // selectable history/log when the status disappears.
+        // Collapse an empty notice, including its StackPanel spacing. Update
+        // the existing control so dismissing it does not rebuild selectable content.
         bool failed = exportPage == origin && exportFailed;
         exportStatusLabel = Presentation.Text(exportPage == origin ? exportMessage ?? "" : "", failed ? palette.Error : palette.Good);
-        exportStatusLabel.MinHeight = 24;
+        exportStatusLabel.IsVisible = !string.IsNullOrEmpty(exportStatusLabel.Text);
         if (!failed)
         {
             exportStatusLabel.TextWrapping = TextWrapping.NoWrap;
