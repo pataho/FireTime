@@ -532,11 +532,15 @@ internal static class Program
                         feed!([0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA]);
                         return done.Task;
                     });
+                    // Serial callbacks are posted at Input priority; the general
+                    // layout pump only drains Loaded and higher priorities.
+                    Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
                     Pump();
                 }
                 void Send(params byte[] bytes)
                 {
                     feed!(bytes);
+                    Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
                     Pump();
                 }
                 double Navigate(string label) => Measure(() =>
@@ -566,7 +570,7 @@ internal static class Program
                     Check(error is null && loaded.Active.Attempts.Length == saved &&
                         loaded.Active.Attempts.Take(size).SequenceEqual(active) &&
                         loaded.Archived.Length == 1 && loaded.Archived[0].Attempts.SequenceEqual(archived),
-                        $"PERF n={size}: active and archived history preserved");
+                        $"PERF n={size}: active and archived history preserved (expected={saved}, actual={loaded.Active.Attempts.Length}, archived={loaded.Archived.Length}, error={error ?? "none"})");
                     Check(loaded.Active.Attempts.Skip(size).Select(a => a.Number).SequenceEqual(Enumerable.Range(size + 1, saved - size)) &&
                         loaded.Active.Attempts.Skip(size).All(a => a.LeftMilliseconds == 12814 && a.RightMilliseconds == 6808),
                         $"PERF n={size}: exact captured times and sequence");
