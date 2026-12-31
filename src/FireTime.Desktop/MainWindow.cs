@@ -856,13 +856,13 @@ internal sealed partial class MainWindow : Window
         int total = shownAttempts.Count;
         int pageCount = total == 0 ? 1 : (total - 1) / HistoryPageSize + 1;
         historyPage = Math.Clamp(historyPage, 0, pageCount - 1);
-        int start = historyPage * HistoryPageSize;
-        int count = Math.Min(HistoryPageSize, total - start);
+        int pageStart = historyPage * HistoryPageSize;
+        int count = Math.Min(HistoryPageSize, total - pageStart);
         if (pageCount > 1)
-            stack.Children.Add(HistoryPager(total, pageCount, start + 1, start + count, true));
+            stack.Children.Add(HistoryPager(total, pageCount, pageStart + 1, pageStart + count, true));
         for (int index = 0; index < count; index++)
         {
-            var attempt = shownAttempts[total - 1 - start - index];
+            var attempt = shownAttempts[total - 1 - pageStart - index];
             // One text selection per attempt, including the green final result.
             // Use one font size so Avalonia's selection foreground does not alter layout.
             var result = CopyText("", palette.Text, 18, true);
@@ -936,7 +936,7 @@ internal sealed partial class MainWindow : Window
         }
 
         if (pageCount > 1)
-            stack.Children.Add(HistoryPager(total, pageCount, start + 1, start + count, false));
+            stack.Children.Add(HistoryPager(total, pageCount, pageStart + 1, pageStart + count, false));
 
         // Do not insert controls above selected results. Only expose manual
         // refresh after a queued update, below the unchanged result cards.
