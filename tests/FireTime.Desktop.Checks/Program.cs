@@ -64,6 +64,23 @@ internal static class Program
             Visible(c) && AutomationProperties.GetName(c) == label) ??
         throw new InvalidOperationException($"Missing {typeof(T).Name}: {label}");
 
+    private static void CheckAdjacentRows(Window root, string firstAction, string nextText, string context)
+    {
+        var action = ControlNamed<Button>(root, firstAction);
+        var text = root.GetVisualDescendants().OfType<TextBlock>()
+            .First(t => Visible(t) && t.Text == nextText);
+        var stack = action.GetVisualAncestors().OfType<StackPanel>()
+            .First(p => text.GetVisualAncestors().Contains(p));
+        var first = action.GetVisualAncestors().OfType<Control>()
+            .Prepend(action).First(c => stack.Children.Contains(c));
+        var next = text.GetVisualAncestors().OfType<Control>()
+            .Prepend(text).First(c => stack.Children.Contains(c));
+        int start = stack.Children.IndexOf(first);
+        int end = stack.Children.IndexOf(next);
+        Check(end > start && !stack.Children.Skip(start + 1).Take(end - start - 1).Any(c => c.IsVisible),
+            context + ": no visible blank status rows");
+    }
+
     private static void Click(Window root, string label)
     {
         var button = ControlNamed<Button>(root, label);
@@ -104,6 +121,9 @@ internal static class Program
                 "The timing mode will appear after the timer configuration is received."), context);
             Count(window, "—", 0, context + "/unsynchronized");
             Click(window, T("Výsledky", "Results"));
+            string emptyResult = T("Zatím žádný dokončený pokus.", "No completed attempts yet.");
+            string csvExport = L.T("Exportovat CSV");
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/compact results");
             long oldExport = window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
             Has(window, T("Export uložen.", "Export saved."), context);
             long newExport = window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
@@ -111,6 +131,7 @@ internal static class Program
             Has(window, T("Export uložen.", "Export saved."), context + "/newer export retained");
             window.ExpireExportStatus(newExport);
             Count(window, T("Export uložen.", "Export saved."), 0, context + "/export expired");
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/results after expiry");
             window.SetExportStatus("Results", T("Export uložen.", "Export saved."));
             Click(window, T("Přehled", "Dashboard"));
             Click(window, T("Výsledky", "Results"));
@@ -119,6 +140,23 @@ internal static class Program
             window.ExpireExportStatus(failedExport);
             Has(window, "test export error", context + "/error retained");
             window.SetExportStatus("Results", null);
+            CheckAdjacentRows(window, csvExport, emptyResult, context + "/results after error cleared");
+            Click(window, T("Diagnostika", "Diagnostics"));
+            string copyHint = L.T("Označ text myší a použij Ctrl+C.");
+            // The diagnostic privacy hint is intentional; the gap after it is not.
+            var privacyHint = window.GetVisualDescendants().OfType<TextBlock>()
+                .First(t => Visible(t) && t.Text == L.T("Soubor obsahuje přijatá HEX data. Před sdílením jej zkontroluj."));
+            var diagnosticPage = privacyHint.GetVisualAncestors().OfType<StackPanel>()
+                .First(p => p.Children.Contains(privacyHint));
+            int privacyIndex = diagnosticPage.Children.IndexOf(privacyHint);
+            Check(diagnosticPage.Children.Skip(privacyIndex + 1).First(c => c.IsVisible) is Grid,
+                context + "/compact diagnostics");
+            long diagnosticStatus = window.SetExportStatus("Diagnostics", L.T("Export uložen."));
+            Has(window, L.T("Export uložen."), context + "/diagnostics export");
+            window.ExpireExportStatus(diagnosticStatus);
+            Check(diagnosticPage.Children.Skip(privacyIndex + 1).First(c => c.IsVisible) is Grid,
+                context + "/diagnostics after expiry");
+            Has(window, copyHint, context + "/copy hint retained");
             Click(window, T("Nastavení", "Settings"));
             Has(window, T("Jazyk aplikace", "Application language"), context);
             Click(window, T("Simulace", "Simulation"));
