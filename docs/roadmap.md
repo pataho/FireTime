@@ -74,3 +74,7 @@ See [Releases](https://github.com/pataho/FireTime/releases) for published versio
 Maintainer acceptance (2026-12-31): #49/#50/#55/#56/#57/#64 explicitly reported tested successfully; #53 reported tested with behavior consistent with CI. Earlier focused owner acceptance covers #54/#58/#59/#60 and the 1,000-result pagination fix. #48 is covered by automated endurance and dependency checks. No independent native latency samples or exhaustive OS/DPI matrix were supplied. Remaining peripheral and broader acceptance (#2/#3/#4/#11/#16/#20/#28) stays open; #39 tracks release through stable.
 
 Release PR #63 is prepared to close #48, #49, #50, #53–#60 and #64 on merge into main, subject to final CI and explicit maintainer release approval.
+
+## Accepted Beta.1 limitations — 2026-12-31
+
+Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. Defer mixed-DPI/multi-monitor (#2), native Linux installation (#3), external LED (#11), remaining protocol edge cases (#16) and peripheral acceptance (#28) to RC; continue broader field acceptance (#20) during beta. Document the physical timer freeze on USB disconnect (#4), reproduced with FireTime closed; restart the timer and reconnect manually with fresh configuration. These issues remain open and are not represented as passed. This acceptance does not authorize release merge.
