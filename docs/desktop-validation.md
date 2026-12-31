@@ -148,3 +148,16 @@ PRs #51, #52 and #61 are integrated. The combined PR #61 CI run [52860792801](ht
 For #53, use a disposable profile and back up any real archive. At 100, 500 and 1000 active/archived records, record UI latency (Results open, scroll, label editing, return to dashboard), process working set and GC observations, and elapsed time from captured completion to a durable archive update. Repeat with diagnostics and at least two displays; check close/reopen and exact record count. Record OS, app commit, scenario and measurements in #53. Do not equate synthetic endurance or headless tests with real desktop measurements.
 
 Before approval, record the critical LV 4.70 retest (#20/#4/#5/#50/#56), confirm data protection and retention (#49/#57), and document blocked peripheral checks (#2/#3/#11/#16/#28/#53). Use the exact candidate CI artifacts; maintain backup copies before schema-4 migration. The release-assets job prepares all four downloads and SHA256SUMS.txt without publishing. Publication requires an approved main merge titled exactly `release: v0.2.0-beta.1`.
+
+## Beta.1 owner retest — 2026-12-31
+
+Owner-reported Windows/LV 4.70 acceptance: 31 planned checklist items were reported as passing in conversation, but this is not 31 independently verified artifacts. Exact tested build identifier was not recorded; verify against the final candidate.
+
+- #50: completed result retained after immediate USB unplug and after close/reopen; incomplete-run recovery succeeded after restarting the timer. The physical timer froze during USB disconnect/reconnect with one target captured, also reproduced with FireTime closed (#4). Exact cause unknown. Restart the timer, reconnect manually and require fresh configuration.
+- #56: both two-attack lane orders, no completed lanes, four relay lanes finishing 3 then 1, repeated reset and restart passed. Physical last-time memory was unchanged; no actual partial A5 message was emitted. CSV contents were not independently inspected.
+- #49: native CSV dialog rejected results.json and settings.json; restart integrity and normal export confirmed. Real permission/corrupt-file and upgrade checks remain pending; extension rejection alone does not isolate the protected-path guard.
+- #54/#55/#58: owner confirmed green final times, edit notification expiry, mode-specific display labels, both languages and themes. Alpha.6 4K acceptance remains recorded separately.
+- #57: owner confirmed deletion checklist (cancel, confirm, grouped attempt, restart, recall, CSV). Failed storage remains automated coverage.
+- #59/#60: owner confirmed synchronization checklist and all four switching-target/target-time combinations. No new raw configuration traces supplied; F2 remains unknown.
+
+Open corrective work before Beta.1: export success notice expiry (#55) and retain the last completed dashboard result with explicit disconnected indication (#64). Retest both after implementation. Actual desktop performance (#53), physical installation/upgrade (#3), mixed DPI (#2), external LED (#11), and remaining hardware edge cases are not established by this session. Final CI and explicit owner approval remain required; release PR #63 must not be merged yet.
