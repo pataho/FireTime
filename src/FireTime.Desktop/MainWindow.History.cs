@@ -16,6 +16,9 @@ internal sealed partial class MainWindow
     private readonly FireTime.Core.AttemptHistoryStore historyStore;
     private HistoryArchive archive;
     private Guid? viewedArchiveId;
+    internal const int HistoryPageSize = 25;
+    private int historyPage;
+    private ComboBox? resultPagePicker;
     private int savedCount;
     private string? historyError;
     private bool allowUnsavedClose, confirmingClose;
@@ -321,6 +324,7 @@ internal sealed partial class MainWindow
             archive = next;
             savedCount = liveSession.History.Count;
             viewedArchiveId = null;
+            historyPage = 0;
             HistoryActionResult(L.F($"Archiv byl smazán: {entry.Name}."));
         }
         finally { historyDialogOpen = false; }
@@ -386,6 +390,7 @@ internal sealed partial class MainWindow
             archive = next;
             savedCount = 0;
             viewedArchiveId = null;
+            historyPage = 0;
             target.TryClearHistory();
             HistoryActionResult(L.F($"Založeno: {request.Name}. Další pokus začne číslem 1."));
         }

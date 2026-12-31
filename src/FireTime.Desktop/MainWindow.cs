@@ -177,6 +177,7 @@ internal sealed partial class MainWindow : Window
                 if (page == name) return;
                 ClearExportSuccessOnNavigation(name);
                 page = name;
+                if (name == "Results") historyPage = 0;
                 BuildShell(name);
             }, page == name ? ActionStyle.SelectedNavigation : ActionStyle.Navigation, icon, light);
             if (name == focusNavigation) focusTarget = button;
@@ -335,6 +336,7 @@ internal sealed partial class MainWindow : Window
         lastReceivedLabel = null;
         exportStatusLabel = null;
         historyActionLabel = null;
+        resultPagePicker = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
@@ -739,6 +741,50 @@ internal sealed partial class MainWindow : Window
         if (session.IsSimulation) demoSession.ResetReplay();
     }
 
+    private void ChangeHistoryPage(int next)
+    {
+        if (next < 0 || next == historyPage) return;
+        historyPage = next;
+        Refresh(0);
+        // Refresh replaces controls; keep keyboard navigation on the new page picker.
+        if (resultPagePicker is { } picker)
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!closing && resultPagePicker == picker) picker.Focus();
+            }, DispatcherPriority.Loaded);
+    }
+
+    private Control HistoryPager(int total, int pageCount, int first, int last, bool includePicker)
+    {
+        var row = Wrap();
+        var previous = Button(L.T("Předchozí stránka"), () => ChangeHistoryPage(historyPage - 1), style: ActionStyle.Quiet);
+        previous.IsEnabled = historyPage > 0;
+        AddWrapped(row, previous);
+        if (includePicker)
+        {
+            var picker = new ComboBox
+            {
+                ItemsSource = Enumerable.Range(1, pageCount).Select(n => L.F($"Stránka {n} z {pageCount}")).ToArray(),
+                SelectedIndex = historyPage
+            };
+            resultPagePicker = picker;
+            AutomationProperties.SetName(picker, L.T("Stránka výsledků"));
+            picker.SelectionChanged += (_, _) =>
+            {
+                if (picker.SelectedIndex >= 0 && picker.SelectedIndex < pageCount)
+                    ChangeHistoryPage(picker.SelectedIndex);
+            };
+            AddWrapped(row, picker);
+        }
+        var next = Button(L.T("Další stránka"), () => ChangeHistoryPage(historyPage + 1), style: ActionStyle.Quiet);
+        next.IsEnabled = historyPage + 1 < pageCount;
+        AddWrapped(row, next);
+        var range = Text(L.F($"Zobrazeno {first}–{last} z {total}"), palette.Muted);
+        range.VerticalAlignment = VerticalAlignment.Center;
+        AddWrapped(row, range);
+        return row;
+    }
+
     private void Results(StackPanel stack)
     {
         stack.Children.Add(Text(session.IsSimulation ? L.T("Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá.") : L.T("Dokončené pokusy z časomíry se automaticky ukládají do historie."), palette.Muted));
@@ -764,8 +810,9 @@ internal sealed partial class MainWindow : Window
                 Guid? next = index == 0 ? null : previous[index - 1].Id;
                 if (viewedArchiveId == next) return;
                 viewedArchiveId = next;
+                historyPage = 0;
                 historyActionMessage = null;
-                Refresh();
+                Refresh(0);
             };
             stack.Children.Add(picker);
             if (viewingArchive is not null)
@@ -804,8 +851,18 @@ internal sealed partial class MainWindow : Window
         ExportStatus(stack, "Results");
         if (shownAttempts.Count == 0)
             stack.Children.Add(Card(palette, Text(L.T("Zatím žádný dokončený pokus."), palette.Muted, 16)));
-        foreach (var attempt in shownAttempts.Reverse())
+        // Only construct the visible page of cards, newest first. Keep the
+        // full collection for CSV and history management; never truncate storage.
+        int total = shownAttempts.Count;
+        int pageCount = total == 0 ? 1 : (total - 1) / HistoryPageSize + 1;
+        historyPage = Math.Clamp(historyPage, 0, pageCount - 1);
+        int pageStart = historyPage * HistoryPageSize;
+        int count = Math.Min(HistoryPageSize, total - pageStart);
+        if (pageCount > 1)
+            stack.Children.Add(HistoryPager(total, pageCount, pageStart + 1, pageStart + count, true));
+        for (int index = 0; index < count; index++)
         {
+            var attempt = shownAttempts[total - 1 - pageStart - index];
             // One text selection per attempt, including the green final result.
             // Use one font size so Avalonia's selection foreground does not alter layout.
             var result = CopyText("", palette.Text, 18, true);
@@ -877,6 +934,9 @@ internal sealed partial class MainWindow : Window
             };
             stack.Children.Add(Card(palette, resultContent));
         }
+
+        if (pageCount > 1)
+            stack.Children.Add(HistoryPager(total, pageCount, pageStart + 1, pageStart + count, false));
 
         // Do not insert controls above selected results. Only expose manual
         // refresh after a queued update, below the unchanged result cards.
@@ -1313,6 +1373,7 @@ internal sealed partial class MainWindow : Window
         session = next;
         if (!exportFailed) ExpireExportStatus(exportRevision);
         viewedArchiveId = null;
+        historyPage = 0;
         historyActionMessage = null;
         session.Changed += RefreshOnSessionChanged;
         foreach (var display in displays)
