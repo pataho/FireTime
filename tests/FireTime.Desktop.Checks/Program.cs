@@ -515,9 +515,14 @@ internal static class Program
                 Check(window.GetVisualDescendants().OfType<Button>().Where(Visible)
                     .Count(b => AutomationProperties.GetName(b) == currentName &&
                         AutomationProperties.GetHelpText(b) == L.T("Aktuální stránka")) == 2, "Current page is identified in both toolbars");
-                Check(window.GetVisualDescendants().OfType<ComboBox>().Where(Visible)
-                    .Count(c => AutomationProperties.GetName(c) == L.T("Stránka výsledků")) == (pageCount > 7 ? 2 : 0),
+                var jumpPickers = window.GetVisualDescendants().OfType<ComboBox>().Where(Visible)
+                    .Where(c => AutomationProperties.GetName(c) == L.T("Stránka výsledků")).ToArray();
+                Check(jumpPickers.Length == (pageCount > 7 ? 2 : 0),
                     "Direct jump is available on both toolbars only for long histories");
+                Check(jumpPickers.All(c => c.SelectedIndex == pageIndex && c.ItemsSource is { } entries &&
+                    entries.Cast<object>().Select(n => n.ToString()).SequenceEqual(
+                        Enumerable.Range(1, pageCount).Select(n => n.ToString(L.Current.Culture)))),
+                    "Both compact direct jump selectors contain only page numbers");
             }
 
             CheckPage(active.Length, 0, "Paging-active");
