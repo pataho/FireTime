@@ -196,3 +196,9 @@ Manual retest on the exact candidate (pending):
 ## Beta.1 pagination owner acceptance — 2026-12-31
 
 Owner verified the corrected numbered pagination and compact scrollable page selector with a 1,000-result history on 2026-12-31 (PR #68). This is focused visual acceptance, not a measured native desktop endurance or latency test. The selector has a 200 logical pixel maximum dropdown height and wider selected-number field; individual pagination controls wrap. Verify both toolbars at narrow widths and in both themes during remaining desktop acceptance. Full-session exports and durable storage are unchanged.
+
+## Beta.1 final focused acceptance — 2026-12-31
+
+Maintainer acceptance (2026-12-31): #49/#50/#55/#56/#57/#64 explicitly reported tested successfully; #53 reported tested with behavior consistent with CI. Earlier focused owner acceptance covers #54/#58/#59/#60 and the 1,000-result pagination fix. #48 is covered by automated endurance and dependency checks. No independent native latency samples or exhaustive OS/DPI matrix were supplied. Remaining peripheral and broader acceptance (#2/#3/#4/#11/#16/#20/#28) stays open; #39 tracks release through stable.
+
+Release PR #63 is prepared to close #48, #49, #50, #53–#60 and #64 on merge into main, subject to final CI and explicit maintainer release approval.
