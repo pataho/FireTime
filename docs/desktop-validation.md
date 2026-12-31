@@ -167,7 +167,8 @@ Open corrective work before Beta.1: export success notice expiry (#55) and retai
 
 The export success message now uses a five-second revision-guarded expiry on
 Results and Diagnostics, clears on page changes, and retains actionable errors.
-The reserved status row is updated in place rather than rebuilding the page.
+Empty export and history-action status rows collapse completely, leaving normal
+section spacing. Their controls update in place rather than rebuilding the page.
 
 On disconnect, a completed capture from the current connection remains visible
 on Dashboard and compatible scoreboards with an explicit disconnected label.
@@ -182,6 +183,8 @@ Manual retest on the exact candidate (pending):
   exact values, lane mapping, visible disconnected marker, reconnect controls
   and no additional history rows. Repeat after an incomplete attempt and after
   reconnect; no stale results should be shown as live.
-- Check Czech/English and both dashboard themes; confirm no layout jumps
-  on success expiry. Headless checks cover the status lifecycle and synthetic
+- Check Czech/English and both themes; verify normal spacing in Results and
+  Diagnostics before and after a notice, and that selection survives expiry
+  even when the status row collapses. Headless checks cover the status lifecycle,
+  empty status row visibility and synthetic
   serial streams; actual device and native dialogs still require retest.
