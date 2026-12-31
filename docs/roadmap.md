@@ -68,3 +68,9 @@ Create `development/<release>` from the last approved release. Feature/fix/docs 
 - No automatic reconnect/heartbeat assumptions, official timing certification or guaranteed parity with undocumented external LED behaviors.
 
 See [Releases](https://github.com/pataho/FireTime/releases) for published versions and [desktop validation](desktop-validation.md) for executable manual checks.
+
+## Beta.1 final focused acceptance — 2026-12-31
+
+Maintainer acceptance (2026-12-31): #49/#50/#55/#56/#57/#64 explicitly reported tested successfully; #53 reported tested with behavior consistent with CI. Earlier focused owner acceptance covers #54/#58/#59/#60 and the 1,000-result pagination fix. #48 is covered by automated endurance and dependency checks. No independent native latency samples or exhaustive OS/DPI matrix were supplied. Remaining peripheral and broader acceptance (#2/#3/#4/#11/#16/#20/#28) stays open; #39 tracks release through stable.
+
+Release PR #63 is prepared to close #48, #49, #50, #53–#60 and #64 on merge into main, subject to final CI and explicit maintainer release approval.
