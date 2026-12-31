@@ -835,8 +835,9 @@ internal sealed partial class MainWindow : Window
             {
                 ItemsSource = Enumerable.Range(1, pageCount).Select(n => n.ToString(L.Current.Culture)).ToArray(),
                 SelectedIndex = historyPage, MinHeight = 30, Height = 30,
-                Width = Math.Max(58, 42 + pageCount.ToString(L.Current.Culture).Length * 8),
-                Padding = new Thickness(8, 2),
+                Width = Math.Max(76, 56 + pageCount.ToString(L.Current.Culture).Length * 8),
+                MaxDropDownHeight = 200,
+                Padding = new Thickness(6, 2),
                 CornerRadius = new CornerRadius(6), FontSize = 13,
                 Background = palette.Background, BorderBrush = palette.Border,
                 Foreground = palette.Text, BorderThickness = new Thickness(1),
