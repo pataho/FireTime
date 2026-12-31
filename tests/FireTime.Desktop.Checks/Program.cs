@@ -34,6 +34,8 @@ internal static class Program
             RunSerialQueue();
             RunSerialShutdown();
             RunDisconnectedResults();
+            RunHistoryPaging(false);
+            RunHistoryPaging(true);
             foreach (bool english in new[] { false, true })
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
@@ -455,6 +457,87 @@ internal static class Program
         }
     }
 
+    private static void RunHistoryPaging(bool english)
+    {
+        string path = Path.Combine(Path.GetTempPath(), "firetime-paging-" + Guid.NewGuid().ToString("N"));
+        var prefs = new AppPreferenceStore(Path.Combine(path, "settings.json"));
+        var store = new AttemptHistoryStore(Path.Combine(path, "results.json"));
+        var now = DateTimeOffset.UtcNow;
+        CompletedAttempt[] Seed(int count, string label) => Enumerable.Range(1, count)
+            .Select(i => new CompletedAttempt(i, 1, 12814, 6808, now, Label: $"{label}-{i:D3}")).ToArray();
+        int pageSize = MainWindow.HistoryPageSize;
+        var active = Seed(2 * pageSize + 1, "Paging-active");
+        var archived = Seed(pageSize + 2, "Paging-archived");
+        var seed = new HistoryArchive(4,
+            new(Guid.NewGuid(), "Paging active", ResultSessionKind.Competition, now, null, active),
+            [new(Guid.NewGuid(), "Paging archive", ResultSessionKind.Training, now, now, archived)]);
+        Check(prefs.TrySave(new AppPreferences { Language = english ? UiText.EnglishLanguage : UiText.DefaultLanguage }, out _), "Paging preferences");
+        Check(store.TrySave(seed, out _), "Paging seed");
+        var window = new MainWindow(prefs, store, new DemoSession(), false);
+        try
+        {
+            window.Show();
+            Pump();
+            Click(window, L.T("Výsledky"));
+
+            void CheckPage(int total, int pageIndex, string label)
+            {
+                int start = total - pageIndex * pageSize;
+                int count = Math.Min(pageSize, start);
+                var actual = window.GetVisualDescendants().OfType<Button>().Where(Visible)
+                    .Select(AutomationProperties.GetName).ToArray();
+                var allEditNames = Enumerable.Range(1, total).Select(i => L.F($"Upravit označení pokusu {i}")).ToHashSet();
+                var allDeleteNames = Enumerable.Range(1, total).Select(i => L.F($"Smazat pokus {i}")).ToHashSet();
+                var visibleEdit = actual.Where(n => n is not null && allEditNames.Contains(n)).ToArray();
+                var visibleDelete = actual.Where(n => n is not null && allDeleteNames.Contains(n)).ToArray();
+                var expected = Enumerable.Range(start - count + 1, count).Reverse().ToArray();
+                Check(visibleEdit.SequenceEqual(expected.Select(i => L.F($"Upravit označení pokusu {i}"))) &&
+                    visibleDelete.SequenceEqual(expected.Select(i => L.F($"Smazat pokus {i}"))),
+                    $"Paging {label}: exact bounded newest-first edit/delete controls");
+                foreach (int i in expected)
+                    Has(window, $"{label}-{i:D3}", "Paging visible attempt");
+                Has(window, L.F($"Zobrazeno {pageIndex * pageSize + 1}–{pageIndex * pageSize + count} z {total}"), "Paging range");
+                Check(ControlNamed<Button>(window, L.T("Předchozí stránka")).IsEnabled == (pageIndex > 0), "Previous page boundary");
+                Check(ControlNamed<Button>(window, L.T("Další stránka")).IsEnabled == (start > pageSize), "Next page boundary");
+            }
+
+            CheckPage(active.Length, 0, "Paging-active");
+            Click(window, L.T("Další stránka"));
+            CheckPage(active.Length, 1, "Paging-active");
+            var pager = ControlNamed<ComboBox>(window, L.T("Stránka výsledků"));
+            pager.SelectedIndex = 2;
+            Pump();
+            CheckPage(active.Length, 2, "Paging-active");
+            Click(window, L.T("Předchozí stránka"));
+            CheckPage(active.Length, 1, "Paging-active");
+
+            ComboBox SessionPicker() => window.GetVisualDescendants().OfType<ComboBox>()
+                .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Any(item => item.ToString()?.Contains("Paging archive", StringComparison.Ordinal) == true) == true);
+            SessionPicker().SelectedIndex = 1;
+            Pump();
+            CheckPage(archived.Length, 0, "Paging-archived");
+            Click(window, L.T("Další stránka"));
+            CheckPage(archived.Length, 1, "Paging-archived");
+            SessionPicker().SelectedIndex = 0;
+            Pump();
+            CheckPage(active.Length, 0, "Paging-active");
+            Click(window, L.T("Další stránka"));
+            Click(window, L.T("Přehled"));
+            Click(window, L.T("Výsledky"));
+            CheckPage(active.Length, 0, "Paging-active");
+            var loaded = store.Load(out var error);
+            Check(error is null && loaded.Active.Attempts.SequenceEqual(active) &&
+                loaded.Archived.Single().Attempts.SequenceEqual(archived), "Paging never changes durable data");
+            Console.WriteLine($"Passed paging: {L.Current.Language}, active and archived page boundaries, exact card order, full archive preserved.");
+        }
+        finally
+        {
+            window.Close();
+            Pump();
+            Directory.Delete(path, true);
+        }
+    }
+
     // Observational timings, not machine-independent pass/fail latency budgets.
     // The real live receive + durable history path is exercised with synthetic LV frames.
     private static void RunPerformance()
@@ -588,6 +671,11 @@ internal static class Program
                 {
                     resultOpen.Add(Navigate(L.T("Výsledky")));
                     Has(window, "Performance active", "Performance active list");
+                    var expectedCards = Enumerable.Range(saved - MainWindow.HistoryPageSize + 1, MainWindow.HistoryPageSize)
+                        .Select(i => L.F($"Upravit označení pokusu {i}")).ToHashSet();
+                    Check(window.GetVisualDescendants().OfType<Button>().Count(b => Visible(b) &&
+                        AutomationProperties.GetName(b) is string name && expectedCards.Contains(name)) == MainWindow.HistoryPageSize,
+                        "Performance history renders all expected page cards");
                     var picker = window.GetVisualDescendants().OfType<ComboBox>()
                         .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Count() == 2);
                     archiveOpen.Add(Measure(() => { picker.SelectedIndex = 1; Pump(); }));
