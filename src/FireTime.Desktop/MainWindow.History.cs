@@ -18,7 +18,38 @@ internal sealed partial class MainWindow
     private Guid? viewedArchiveId;
     internal const int HistoryPageSize = 25;
     private int historyPage;
-    private ComboBox? resultPagePicker;
+    private Button? resultCurrentPageButton;
+
+    // At most seven numbered/ellipsis slots, independent of history size.
+    internal static IEnumerable<int?> HistoryPageItems(int totalPages, int current)
+    {
+        if (totalPages <= 7)
+        {
+            for (int i = 0; i < totalPages; i++) yield return i;
+        }
+        else if (current < 4)
+        {
+            for (int i = 0; i < 5; i++) yield return i;
+            yield return null;
+            yield return totalPages - 1;
+        }
+        else if (current >= totalPages - 4)
+        {
+            yield return 0;
+            yield return null;
+            for (int i = totalPages - 5; i < totalPages; i++) yield return i;
+        }
+        else
+        {
+            yield return 0;
+            yield return null;
+            yield return current - 1;
+            yield return current;
+            yield return current + 1;
+            yield return null;
+            yield return totalPages - 1;
+        }
+    }
     private int savedCount;
     private string? historyError;
     private bool allowUnsavedClose, confirmingClose;
