@@ -35,6 +35,9 @@ internal sealed class Palette(bool light)
 
 internal static class Presentation
 {
+    public static IReadOnlyList<LaneMeasurement> CapturedLanes(CompletedAttempt result) =>
+        result.LaneResults ?? [new LaneMeasurement(result.Lane, result.LeftMilliseconds, result.RightMilliseconds, null)];
+
     public static string Time(int? milliseconds) => milliseconds is int ms
         ? (ms / 1000m).ToString("0.000", L.Current.Culture)
         : "—";
