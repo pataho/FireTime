@@ -42,6 +42,8 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 - Check physical external LED settings and investigate FF/F2/F4 where hardware is available ([#11](https://github.com/pataho/FireTime/issues/11), [#16](https://github.com/pataho/FireTime/issues/16)); never invent unsupported semantics. Document unresolved peripheral limitations and their impact.
 - Fix defects, add regression fixtures and repeat beta releases only if needed. No new features after the freeze. Code audit fixes for serial teardown (#50, PR #51), storage/export protection (#49, PR #52) and endurance/dependency checks (#48, PR #52), plus physical alpha.6 findings (#54–60, PR #61), are integrated into development/beta1. CI for #61 passed on both platforms ([run 52860792801](https://github.com/pataho/FireTime/actions/runs/52860792801)). Remaining physical retests and actual desktop performance measurements (#53) are not inferred from CI.
 
+Owner retest (2026-12-31): focused reliability and GUI scenarios reported passing; see [desktop validation](desktop-validation.md#beta1-owner-retest--2026-12-31) for evidence and gaps. Before Beta.1, fix export notification expiry (#55) and disconnected dashboard result retention (#64), document the reproduced timer freeze (#4), resolve or explicitly disposition remaining acceptance/performance checks, and run final candidate CI. Release PR #63 remains unapproved.
+
 ### RC.1 — release candidate
 
 - Regression fixes only. Re-run the full automated suite and critical physical scenarios on exact candidate builds.
