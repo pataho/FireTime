@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -16,14 +17,20 @@ using FireTime.Protocol;
 
 internal static class Program
 {
-    public static void Main()
+    public static void Main(string[] args)
     {
         Console.WriteLine("Starting Avalonia headless session.");
         using var session = HeadlessUnitTestSession.StartNew(typeof(FireTimeApp));
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        bool performance = args.Contains("--performance", StringComparer.Ordinal);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(performance ? 8 : 3));
         Console.WriteLine("Headless session started; dispatching checks.");
         session.Dispatch(() =>
         {
+            if (performance)
+            {
+                RunPerformance();
+                return;
+            }
             RunSerialQueue();
             RunSerialShutdown();
             RunDisconnectedResults();
@@ -31,7 +38,7 @@ internal static class Program
             foreach (bool light in new[] { false, true })
                 RunDesktop(english, light);
         }, timeout.Token).GetAwaiter().GetResult();
-        Console.WriteLine("All FireTime desktop control-tree checks passed.");
+        Console.WriteLine(performance ? "All FireTime headless performance scenarios passed." : "All FireTime desktop control-tree checks passed.");
     }
 
     private static void Check(bool condition, string message)
@@ -445,6 +452,206 @@ internal static class Program
                 Count(display, L.T("Poslední dokončený výsledek – časomíra odpojena"), 0, "scoreboard clears stale marker");
             }
             finally { display.Close(); Pump(); }
+        }
+    }
+
+    // Observational timings, not machine-independent pass/fail latency budgets.
+    // The real live receive + durable history path is exercised with synthetic LV frames.
+    private static void RunPerformance()
+    {
+        using var process = Process.GetCurrentProcess();
+        Console.WriteLine($"PERF environment: {Environment.OSVersion}; .NET {Environment.Version}; CPUs={Environment.ProcessorCount}; headless UI");
+        static double Measure(Action action)
+        {
+            long start = Stopwatch.GetTimestamp();
+            action();
+            return Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+        }
+        static void Report(int size, string name, List<double> samples)
+        {
+            var sorted = samples.Order().ToArray();
+            Console.WriteLine(FormattableString.Invariant(
+                $"PERF n={size} {name}: samples={sorted.Length} median_ms={sorted[sorted.Length / 2]:F2} max_ms={sorted[^1]:F2}"));
+        }
+        void Memory(int size, string stage)
+        {
+            process.Refresh();
+            Console.WriteLine(FormattableString.Invariant(
+                $"PERF n={size} {stage}: working_set_mib={process.WorkingSet64 / 1048576d:F2} managed_mib={GC.GetTotalMemory(false) / 1048576d:F2}"));
+        }
+        static void Collect()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+        }
+
+        foreach (int size in new[] { 100, 500, 1000 })
+        {
+            Console.WriteLine($"PERF n={size}: {size} active + {size} archived records, 2 displays, diagnostics enabled");
+            string dir = Path.Combine(Path.GetTempPath(), "firetime-perf-" + Guid.NewGuid().ToString("N"));
+            var prefs = new AppPreferenceStore(Path.Combine(dir, "settings.json"));
+            var history = new AttemptHistoryStore(Path.Combine(dir, "results.json"));
+            var baseline = new AttemptHistoryStore(Path.Combine(dir, "baseline.json"));
+            var now = DateTimeOffset.UtcNow;
+            CompletedAttempt[] Seed(string label) => Enumerable.Range(1, size)
+                .Select(i => new CompletedAttempt(i, 1, 12814, 6808, now.AddSeconds(-size + i), Label: label)).ToArray();
+            var active = Seed("Performance active");
+            var archived = Seed("Performance archive");
+            var seed = new HistoryArchive(4,
+                new(Guid.NewGuid(), "Performance active", ResultSessionKind.Competition, now, null, active),
+                [new(Guid.NewGuid(), "Performance archive", ResultSessionKind.Training, now.AddDays(-1), now, archived)]);
+            MainWindow window = null!;
+            try
+            {
+                Check(prefs.TrySave(new AppPreferences { Language = UiText.EnglishLanguage, DiagnosticsEnabled = true }, out _), "Performance preferences");
+                Check(history.TrySave(seed, out _), "Performance seed archive");
+                Check(baseline.TrySave(seed, out _), "Performance warmup write");
+                var writes = new List<double>();
+                for (int i = 0; i < 5; i++)
+                    writes.Add(Measure(() => Check(baseline.TrySave(seed, out _), "Performance durable write")));
+                Report(size, "archive_write_flush_replace", writes);
+                Collect();
+                Memory(size, "before_window");
+                int[] gcBefore = Enumerable.Range(0, 3).Select(GC.CollectionCount).ToArray();
+                long allocatedBefore = GC.GetTotalAllocatedBytes(true);
+
+                window = new MainWindow(prefs, history, new DemoSession(), false);
+                window.Show();
+                Pump();
+                Action<byte[]>? feed = null;
+                void Connect()
+                {
+                    window.StartListening(TimingDeviceProfiles.Lv470, "PERF", (_, _, opened, receive, _, token) =>
+                    {
+                        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                        token.Register(() => done.TrySetResult());
+                        var decoder = new Lv470ProtocolDecoder();
+                        feed = bytes => receive(decoder.Feed(bytes));
+                        opened();
+                        feed!([0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA]);
+                        return done.Task;
+                    });
+                    Pump();
+                }
+                void Send(params byte[] bytes)
+                {
+                    feed!(bytes);
+                    Pump();
+                }
+                double Navigate(string label) => Measure(() =>
+                {
+                    var button = ControlNamed<Button>(window, label);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Pump();
+                });
+                Connect();
+                Send(Enumerable.Repeat((byte)0xD0, 520).ToArray());
+                Click(window, L.T("Displeje"));
+                Click(window, L.T("Levý proud"));
+                Click(window, L.T("Pravý proud"));
+                Click(window, L.T("Přehled"));
+                var dashboardCapture = new List<double>();
+                var resultsCapture = new List<double>();
+                var resultOpen = new List<double>();
+                var dashboardOpen = new List<double>();
+                var settingsOpen = new List<double>();
+                var diagnosticsOpen = new List<double>();
+                var archiveOpen = new List<double>();
+                var scroll = new List<double>();
+                int saved = size;
+                void VerifyHistory()
+                {
+                    var loaded = new AttemptHistoryStore(history.FilePath).Load(out var error);
+                    Check(error is null && loaded.Active.Attempts.Length == saved &&
+                        loaded.Active.Attempts.Take(size).SequenceEqual(active) &&
+                        loaded.Archived.Length == 1 && loaded.Archived[0].Attempts.SequenceEqual(archived),
+                        $"PERF n={size}: active and archived history preserved");
+                    Check(loaded.Active.Attempts.Skip(size).Select(a => a.Number).SequenceEqual(Enumerable.Range(size + 1, saved - size)) &&
+                        loaded.Active.Attempts.Skip(size).All(a => a.LeftMilliseconds == 12814 && a.RightMilliseconds == 6808),
+                        $"PERF n={size}: exact captured times and sequence");
+                }
+                void Capture(List<double> samples)
+                {
+                    Send(0xAA, 0xAB, 0xBA, 0x01, 0x00, 0x68, 0x08);
+                    // Final decoded result -> UI queue, synchronous durable save and headless layout pump.
+                    samples.Add(Measure(() => Send(0xBA, 0x02, 0x01, 0x28, 0x14)));
+                    saved++;
+                    VerifyHistory(); // disk reload/validation is outside the timing
+                }
+                for (int i = 0; i < 5; i++) Capture(dashboardCapture);
+                for (int i = 0; i < 5; i++)
+                {
+                    resultOpen.Add(Navigate(L.T("Výsledky")));
+                    Has(window, "Performance active", "Performance active list");
+                    var picker = window.GetVisualDescendants().OfType<ComboBox>()
+                        .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Count() == 2);
+                    archiveOpen.Add(Measure(() => { picker.SelectedIndex = 1; Pump(); }));
+                    Has(window, "Performance archive", "Performance archive list");
+                    // Selection rebuilds the page; find the replacement picker.
+                    picker = window.GetVisualDescendants().OfType<ComboBox>()
+                        .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Count() == 2);
+                    picker.SelectedIndex = 0;
+                    Pump();
+                    var viewer = window.GetVisualDescendants().OfType<ScrollViewer>()
+                        .First(c => c.Content is StackPanel);
+                    Check(viewer.Extent.Height > viewer.Viewport.Height, "Performance scrollable history");
+                    scroll.Add(Measure(() =>
+                    {
+                        viewer.Offset = new Vector(0, viewer.Extent.Height - viewer.Viewport.Height);
+                        Pump();
+                        viewer.Offset = default;
+                        Pump();
+                    }));
+                    Capture(resultsCapture);
+                    settingsOpen.Add(Navigate(L.T("Nastavení")));
+                    diagnosticsOpen.Add(Navigate(L.T("Diagnostika")));
+                    dashboardOpen.Add(Navigate(L.T("Přehled")));
+                }
+                Report(size, "final_frame_to_save_and_ui_dashboard", dashboardCapture);
+                Report(size, "final_frame_to_save_and_ui_results", resultsCapture);
+                Report(size, "open_results", resultOpen);
+                Report(size, "open_archive", archiveOpen);
+                Report(size, "scroll_bottom_and_top", scroll);
+                Report(size, "open_settings", settingsOpen);
+                Report(size, "open_diagnostics", diagnosticsOpen);
+                Report(size, "open_dashboard", dashboardOpen);
+                Navigate(L.T("Výsledky"));
+                Memory(size, "results_open");
+                Console.WriteLine(FormattableString.Invariant(
+                    $"PERF n={size} workload: allocated_mib={(GC.GetTotalAllocatedBytes(true) - allocatedBefore) / 1048576d:F2} gc0={GC.CollectionCount(0) - gcBefore[0]} gc1={GC.CollectionCount(1) - gcBefore[1]} gc2={GC.CollectionCount(2) - gcBefore[2]}"));
+
+                Navigate(L.T("Přehled"));
+                window.StopListeningAsync().GetAwaiter().GetResult();
+                Pump();
+                VerifyHistory();
+                Connect();
+                Capture(dashboardCapture);
+                window.StopListeningAsync().GetAwaiter().GetResult();
+                Pump();
+                window.Close();
+                Pump();
+                window = new MainWindow(prefs, new AttemptHistoryStore(history.FilePath), new DemoSession(), false);
+                window.Show();
+                Pump();
+                Navigate(L.T("Výsledky"));
+                Has(window, "Performance active", "Reopened results");
+                VerifyHistory();
+                Console.WriteLine($"PERF n={size} integrity=PASS (reconnect + reopen, {saved} active, {size} archived)");
+            }
+            finally
+            {
+                if (window is { IsVisible: true })
+                {
+                    window.StopListeningAsync().GetAwaiter().GetResult();
+                    window.Close();
+                }
+                Pump();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+            window = null!;
+            Collect();
+            Memory(size, "after_close_and_gc");
         }
     }
 
