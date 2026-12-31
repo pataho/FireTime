@@ -54,6 +54,9 @@ jobs:
       - name: Run desktop regression checks
         timeout-minutes: 5
         run: dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release --no-build
+      - name: Measure headless desktop performance
+        timeout-minutes: 10
+        run: dotnet run --project tests/FireTime.Desktop.Checks/FireTime.Desktop.Checks.csproj --configuration Release --no-build -- --performance
       - name: Report direct and transitive NuGet vulnerabilities
         timeout-minutes: 5
         shell: bash
