@@ -336,7 +336,7 @@ internal sealed partial class MainWindow : Window
         lastReceivedLabel = null;
         exportStatusLabel = null;
         historyActionLabel = null;
-        resultPagePicker = null;
+        resultCurrentPageButton = null;
         var stack = Stack(18);
         stack.Margin = new Thickness(compact ? 20 : 32);
         var header = Stack(5);
@@ -746,43 +746,104 @@ internal sealed partial class MainWindow : Window
         if (next < 0 || next == historyPage) return;
         historyPage = next;
         Refresh(0);
-        // Refresh replaces controls; keep keyboard navigation on the new page picker.
-        if (resultPagePicker is { } picker)
+        // Keep keyboard focus on the newly selected page after replacing controls.
+        if (resultCurrentPageButton is { } current)
             Dispatcher.UIThread.Post(() =>
             {
-                if (!closing && resultPagePicker == picker) picker.Focus();
+                if (!closing && resultCurrentPageButton == current) current.Focus();
             }, DispatcherPriority.Loaded);
     }
 
-    private Control HistoryPager(int total, int pageCount, int first, int last, bool includePicker)
+    private Control HistoryPager(int total, int pageCount, int first, int last, bool isTop)
     {
         var row = Wrap();
-        var previous = Button(L.T("Předchozí stránka"), () => ChangeHistoryPage(historyPage - 1), style: ActionStyle.Quiet);
-        previous.IsEnabled = historyPage > 0;
-        AddWrapped(row, previous);
-        if (includePicker)
+        var pages = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 4,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 4)
+        };
+
+        Button CompactButton(string label, Action click, bool selected = false)
+        {
+            var button = Button(label, click, style: selected ? ActionStyle.Primary : ActionStyle.Quiet);
+            button.MinWidth = 34;
+            button.MinHeight = button.Height = 34;
+            button.Padding = new Thickness(8, 0);
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+            // Keep unavailable arrows quiet instead of filling the pager with
+            // large grey disabled buttons.
+            button.Resources["ButtonBackgroundDisabled"] = palette.Surface;
+            button.Resources["ButtonForegroundDisabled"] = palette.Muted;
+            button.Resources["ButtonBorderBrushDisabled"] = palette.Surface;
+            return button;
+        }
+
+        Button Arrow(string label, int target, UiIcon icon, bool enabled)
+        {
+            var button = CompactButton(label, () => ChangeHistoryPage(target));
+            button.Content = ControlDesign.Icon(icon);
+            button.IsEnabled = enabled;
+            ToolTip.SetTip(button, label);
+            return button;
+        }
+
+        pages.Children.Add(Arrow(L.T("Předchozí stránka"), historyPage - 1, UiIcon.ChevronLeft, historyPage > 0));
+        foreach (int? pageNumber in HistoryPageItems(pageCount, historyPage))
+        {
+            if (pageNumber is not int index)
+            {
+                var ellipsis = Text("…", palette.Muted);
+                ellipsis.MinWidth = 14;
+                ellipsis.TextAlignment = Avalonia.Media.TextAlignment.Center;
+                ellipsis.VerticalAlignment = VerticalAlignment.Center;
+                pages.Children.Add(ellipsis);
+                continue;
+            }
+
+            bool selected = index == historyPage;
+            string label = L.F($"Stránka {index + 1} z {pageCount}");
+            var button = CompactButton((index + 1).ToString(L.Current.Culture), () => ChangeHistoryPage(index), selected);
+            AutomationProperties.SetName(button, label);
+            ToolTip.SetTip(button, label);
+            if (selected)
+            {
+                AutomationProperties.SetHelpText(button, L.T("Aktuální stránka"));
+                if (isTop) resultCurrentPageButton = button;
+            }
+            pages.Children.Add(button);
+        }
+        pages.Children.Add(Arrow(L.T("Další stránka"), historyPage + 1, UiIcon.ChevronRight, historyPage + 1 < pageCount));
+        row.Children.Add(pages);
+
+        // A numbered window stays compact even with hundreds of pages. Offer
+        // a direct jump on both toolbars only when some pages are hidden.
+        if (pageCount > 7)
         {
             var picker = new ComboBox
             {
                 ItemsSource = Enumerable.Range(1, pageCount).Select(n => L.F($"Stránka {n} z {pageCount}")).ToArray(),
-                SelectedIndex = historyPage
+                SelectedIndex = historyPage, MinHeight = 34,
+                Margin = new Thickness(0, 0, 12, 4), VerticalAlignment = VerticalAlignment.Center
             };
-            resultPagePicker = picker;
             AutomationProperties.SetName(picker, L.T("Stránka výsledků"));
             picker.SelectionChanged += (_, _) =>
             {
                 if (picker.SelectedIndex >= 0 && picker.SelectedIndex < pageCount)
                     ChangeHistoryPage(picker.SelectedIndex);
             };
-            AddWrapped(row, picker);
+            row.Children.Add(picker);
         }
-        var next = Button(L.T("Další stránka"), () => ChangeHistoryPage(historyPage + 1), style: ActionStyle.Quiet);
-        next.IsEnabled = historyPage + 1 < pageCount;
-        AddWrapped(row, next);
-        var range = Text(L.F($"Zobrazeno {first}–{last} z {total}"), palette.Muted);
+
+        var range = Text(L.F($"Zobrazeno {first}–{last} z {total}"), palette.Muted, 13);
         range.VerticalAlignment = VerticalAlignment.Center;
-        AddWrapped(row, range);
-        return row;
+        range.Margin = new Thickness(0, 0, 8, 4);
+        row.Children.Add(range);
+        return new Border
+        {
+            Background = palette.Surface, BorderBrush = palette.Border,
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(8, 6, 0, 2), Child = row
+        };
     }
 
     private void Results(StackPanel stack)
