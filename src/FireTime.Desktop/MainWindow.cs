@@ -759,29 +759,45 @@ internal sealed partial class MainWindow : Window
         var row = Wrap();
         var pages = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 4,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 4)
+            Orientation = Orientation.Horizontal, Spacing = 3,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 4)
         };
 
         Button CompactButton(string label, Action click, bool selected = false)
         {
-            var button = Button(label, click, style: selected ? ActionStyle.Primary : ActionStyle.Quiet);
-            button.MinWidth = 34;
-            button.MinHeight = button.Height = 34;
-            button.Padding = new Thickness(8, 0);
+            var button = Button(label, click, style: ActionStyle.Quiet);
+            button.MinWidth = 30;
+            button.MinHeight = button.Height = 30;
+            button.Padding = new Thickness(7, 0);
+            button.CornerRadius = new CornerRadius(6);
             button.VerticalContentAlignment = VerticalAlignment.Center;
-            // Keep unavailable arrows quiet instead of filling the pager with
-            // large grey disabled buttons.
-            button.Resources["ButtonBackgroundDisabled"] = palette.Surface;
+            if (selected)
+            {
+                // A quiet raised state, not the primary action's solid blue.
+                button.Background = palette.Raised;
+                button.BorderBrush = palette.Border;
+                button.Foreground = palette.Accent;
+                button.FontWeight = Avalonia.Media.FontWeight.SemiBold;
+                button.Resources["ButtonBackgroundPointerOver"] = palette.Raised;
+                button.Resources["ButtonForegroundPointerOver"] = palette.Accent;
+                button.Resources["ButtonBorderBrushPointerOver"] = palette.Border;
+                button.Resources["ButtonBackgroundPressed"] = palette.Raised;
+                button.Resources["ButtonForegroundPressed"] = palette.Accent;
+                button.Resources["ButtonBorderBrushPressed"] = palette.Border;
+            }
+            // Disabled arrows stay transparent on the unframed toolbar.
+            button.Resources["ButtonBackgroundDisabled"] = Avalonia.Media.Brushes.Transparent;
             button.Resources["ButtonForegroundDisabled"] = palette.Muted;
-            button.Resources["ButtonBorderBrushDisabled"] = palette.Surface;
+            button.Resources["ButtonBorderBrushDisabled"] = Avalonia.Media.Brushes.Transparent;
             return button;
         }
 
         Button Arrow(string label, int target, UiIcon icon, bool enabled)
         {
             var button = CompactButton(label, () => ChangeHistoryPage(target));
-            button.Content = ControlDesign.Icon(icon);
+            var glyph = ControlDesign.Icon(icon);
+            glyph.Width = glyph.Height = 15;
+            button.Content = glyph;
             button.IsEnabled = enabled;
             ToolTip.SetTip(button, label);
             return button;
@@ -821,11 +837,23 @@ internal sealed partial class MainWindow : Window
         {
             var picker = new ComboBox
             {
-                ItemsSource = Enumerable.Range(1, pageCount).Select(n => L.F($"Stránka {n} z {pageCount}")).ToArray(),
-                SelectedIndex = historyPage, MinHeight = 34,
-                Margin = new Thickness(0, 0, 12, 4), VerticalAlignment = VerticalAlignment.Center
+                ItemsSource = Enumerable.Range(1, pageCount).Select(n => n.ToString(L.Current.Culture)).ToArray(),
+                SelectedIndex = historyPage, MinHeight = 30, Height = 30,
+                Width = Math.Max(58, 42 + pageCount.ToString(L.Current.Culture).Length * 8),
+                Padding = new Thickness(8, 2),
+                CornerRadius = new CornerRadius(6), FontSize = 13,
+                Background = palette.Background, BorderBrush = palette.Border,
+                Foreground = palette.Text, BorderThickness = new Thickness(1),
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 4), VerticalAlignment = VerticalAlignment.Center
             };
+            picker.Resources["ComboBoxBackgroundPointerOver"] = palette.Raised;
+            picker.Resources["ComboBoxBorderBrushPointerOver"] = palette.Border;
+            picker.Resources["ComboBoxBackgroundPressed"] = palette.Raised;
+            picker.Resources["ComboBoxBorderBrushPressed"] = palette.Border;
             AutomationProperties.SetName(picker, L.T("Stránka výsledků"));
+            AutomationProperties.SetHelpText(picker, L.F($"Stránka {historyPage + 1} z {pageCount}"));
+            ToolTip.SetTip(picker, L.T("Stránka výsledků"));
             picker.SelectionChanged += (_, _) =>
             {
                 if (picker.SelectedIndex >= 0 && picker.SelectedIndex < pageCount)
@@ -838,12 +866,7 @@ internal sealed partial class MainWindow : Window
         range.VerticalAlignment = VerticalAlignment.Center;
         range.Margin = new Thickness(0, 0, 8, 4);
         row.Children.Add(range);
-        return new Border
-        {
-            Background = palette.Surface, BorderBrush = palette.Border,
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(8, 6, 0, 2), Child = row
-        };
+        return row;
     }
 
     private void Results(StackPanel stack)
