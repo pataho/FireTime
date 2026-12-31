@@ -757,16 +757,12 @@ internal sealed partial class MainWindow : Window
     private Control HistoryPager(int total, int pageCount, int first, int last, bool isTop)
     {
         var row = Wrap();
-        var pages = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 3,
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 4)
-        };
 
         Button CompactButton(string label, Action click, bool selected = false)
         {
             var button = Button(label, click, style: ActionStyle.Quiet);
             button.MinWidth = 30;
+            button.Margin = new Thickness(0, 0, 3, 4);
             button.MinHeight = button.Height = 30;
             button.Padding = new Thickness(7, 0);
             button.CornerRadius = new CornerRadius(6);
@@ -803,16 +799,17 @@ internal sealed partial class MainWindow : Window
             return button;
         }
 
-        pages.Children.Add(Arrow(L.T("Předchozí stránka"), historyPage - 1, UiIcon.ChevronLeft, historyPage > 0));
+        row.Children.Add(Arrow(L.T("Předchozí stránka"), historyPage - 1, UiIcon.ChevronLeft, historyPage > 0));
         foreach (int? pageNumber in HistoryPageItems(pageCount, historyPage))
         {
             if (pageNumber is not int index)
             {
                 var ellipsis = Text("…", palette.Muted);
                 ellipsis.MinWidth = 14;
+                ellipsis.Margin = new Thickness(0, 0, 3, 4);
                 ellipsis.TextAlignment = Avalonia.Media.TextAlignment.Center;
                 ellipsis.VerticalAlignment = VerticalAlignment.Center;
-                pages.Children.Add(ellipsis);
+                row.Children.Add(ellipsis);
                 continue;
             }
 
@@ -826,10 +823,9 @@ internal sealed partial class MainWindow : Window
                 AutomationProperties.SetHelpText(button, L.T("Aktuální stránka"));
                 if (isTop) resultCurrentPageButton = button;
             }
-            pages.Children.Add(button);
+            row.Children.Add(button);
         }
-        pages.Children.Add(Arrow(L.T("Další stránka"), historyPage + 1, UiIcon.ChevronRight, historyPage + 1 < pageCount));
-        row.Children.Add(pages);
+        row.Children.Add(Arrow(L.T("Další stránka"), historyPage + 1, UiIcon.ChevronRight, historyPage + 1 < pageCount));
 
         // A numbered window stays compact even with hundreds of pages. Offer
         // a direct jump on both toolbars only when some pages are hidden.
@@ -864,6 +860,7 @@ internal sealed partial class MainWindow : Window
 
         var range = Text(L.F($"Zobrazeno {first}–{last} z {total}"), palette.Muted, 13);
         range.VerticalAlignment = VerticalAlignment.Center;
+        range.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         range.Margin = new Thickness(0, 0, 8, 4);
         row.Children.Add(range);
         return row;
