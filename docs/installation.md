@@ -49,7 +49,7 @@ sudo usermod -aG dialout "$USER"
 
 Fully log out and back in (or reboot), then verify `id` includes `dialout`. Launch FireTime normally, not with `sudo`. If permissions are correct, check whether another application holds the port. Do not make serial devices globally writable.
 
- Install a newer .deb with APT to upgrade without losing preferences.
+Install a newer .deb with APT to upgrade without losing preferences.
 
 ### Complete uninstall
 
