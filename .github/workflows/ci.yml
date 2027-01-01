@@ -186,7 +186,7 @@ jobs:
           }
           $previous = Join-Path $env:RUNNER_TEMP 'FireTime-rc1-setup.exe'
           Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-rc.1/FireTime-0.2.0-rc.1-win-x64-setup.exe' -OutFile $previous
-          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '65D1DE3B73B381D21D5EFA9390A27A527652F794F459DD6128F8DFFABA86AC0B') {
+          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '65D1DE3B73B381D21D5EFA9390A27A527652F794F459DD6128F8DDFABA86AC0B') {
             throw 'RC.1 installer checksum mismatch'
           }
           & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy -PreviousInstaller $previous
