@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -27,5 +27,6 @@ jobs:
             test -s "$(dirname "$project")/packages.lock.json"
             dotnet restore "$project" --locked-mode -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:TreatWarningsAsErrors=true
           done < <(find src tests -name '*.csproj' -print0 | sort -z)
-          dotnet restore src/FireTime.Desktop/FireTime.Desktop.csproj --runtime win-x64 --locked-mode -p:RuntimeIdentifiers=win-x64 -p:Configuration=Release -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:TreatWarningsAsErrors=true
+          echo 'Auditing Windows single-file graph'
+          dotnet restore src/FireTime.Desktop/FireTime.Desktop.csproj --runtime win-x64 --locked-mode -p:Configuration=Release -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -p:TreatWarningsAsErrors=true
           git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
