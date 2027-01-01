@@ -2,10 +2,13 @@ name: Security analysis
 on:
   pull_request:
   push:
-    branches: [main, development/security]
+    branches: [main]
   schedule:
     - cron: '25 6 * * 2'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions: {}
 jobs:
   dependency-review:
