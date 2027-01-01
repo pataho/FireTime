@@ -44,13 +44,16 @@ Track release gates in [#39](https://github.com/pataho/FireTime/issues/39), phys
 
 Owner retest (2026-12-31): focused reliability and GUI scenarios reported passing; see [desktop validation](desktop-validation.md#beta1-owner-retest--2026-12-31) for evidence and gaps. PR #66 implements export notification expiry (#55) and disconnected dashboard result retention (#64); focused post-fix physical acceptance remains pending. PRs #67/#68 bound history rendering and refine pagination. Owner verified the corrected numbered pagination and compact scrollable page selector with a 1,000-result history on 2026-12-31 (PR #68). This is focused visual acceptance, not a measured native desktop endurance or latency test. Document the reproduced timer freeze (#4), resolve or explicitly disposition remaining acceptance/performance checks, and run final candidate CI. Release PR #63 remains unapproved.
 
-### Beta.2 — desktop usability fix (release preparation)
+### Beta.2 — desktop usability fix (published)
 
 - Resolve [#69](https://github.com/pataho/FireTime/issues/69) using assembly version metadata and [#70](https://github.com/pataho/FireTime/issues/70) by styling dropdown controls consistently.
 - Validate both themes and languages, native popup behavior, long session names and compact pagination. Automated checks and native desktop visual checks are separate.
 - Keep measurement logic, persistence schema and accepted Beta.1 limitations unchanged. Check upgrade from Beta.1 packages, final candidate CI and explicit maintainer approval before publishing.
 
 ### RC.1 — release candidate
+
+- Maintainer acceptance (2027-01-01): Windows install/upgrade/uninstall, Linux install/uninstall/ordinary-user serial access and twelve focused physical regressions completed on prior builds; no repeat of the full physical suite requested. Physical long-duration testing is deferred until the first competition, native Linux upgrading and Windows signing are deferred beyond stable. RC-specific backup/restore and audit regressions passed automated CI in [#76](https://github.com/pataho/FireTime/pull/76) and [#78](https://github.com/pataho/FireTime/pull/78); manual restore on a real profile is not claimed. Keep peripheral research, mixed DPI and future profile acceptance open where unverified.
+- Final RC release gate: exact candidate Windows/Linux CI, four distributions plus SHA256SUMS.txt, explicit approved main merge. Stable remains a separate decision.
 
 - Regression fixes only. Re-run the full automated suite and critical physical scenarios on exact candidate builds.
 - Verify version metadata, update channels, supported platforms/device matrix, clean install, upgrade, uninstall and retained archives/exports. Check portable ZIPs, Windows installer, universal Debian/Ubuntu package, checksums and dependency/license notices.

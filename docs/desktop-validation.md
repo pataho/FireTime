@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-beta.1 (development); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware beta, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0-rc.1 (release candidate); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware beta, partial hands-on validation. Do not treat it as a stable release.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -216,7 +216,7 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 - CI checks upgrades from checksum-pinned published Beta.1 packages. No history schema or timing changes are intended. Prior Beta.1 acceptance and open limitations remain unchanged.
 
 
-## RC.1 audit regression additions (pending candidate CI)
+## RC.1 audit regression additions
 
 - Headless CZ/EN estimate ceiling, retaining 999.999 s exact capture; conflicting relay results lose final highlighting on fixed-lane and all-lanes scoreboards, valid completion and recall restore it.
 - Fake delayed serial stop: status is visible, reopening is refused while the old worker owns the port, and all accepted captures are persisted before disconnect.
@@ -224,7 +224,14 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 - Headless archive performance checks explicitly join the background checkpoint when measuring save-to-disk completion and verify persisted results. These are not new physical tests. Long-duration competition test, physical Linux upgrade and Windows signing remain deferred by the maintainer.
 
 
-## RC.1 recovery and supply-chain checks (candidate CI)
+## RC.1 recovery and supply-chain checks
 
 - Automated recovery tests cover first save, rolling prior archive, immutable same-day checkpoint, seven-day rotation, unrelated-file retention, corrupt-source rejection, injected backup failure and retry, temporary cleanup, and exports resolving to backup aliases.
-- NuGet lock files cover all projects for net10.0, linux-x64 and win-x64; The Windows single-file installer has a separate locked dependency graph for SDK-managed ILLink tooling, and the SDK is pinned in global.json. CI restores in locked mode and uses reviewed full Action commit SHAs. Verify on both platforms and the published package graph before RC.1. No physical endurance retest is implied.
+- NuGet lock files cover all projects for net10.0, linux-x64 and win-x64; the Windows single-file installer has a separate locked dependency graph for SDK-managed ILLink tooling, and the SDK is pinned in global.json. CI restores in locked mode and uses reviewed full Action commit SHAs. Verify on both platforms and the published package graph before RC.1. No physical endurance retest is implied.
+
+## RC.1 acceptance summary — 2027-01-01
+
+- Maintainer reported prior focused physical regression acceptance (12 scenarios), Windows installation/upgrade/uninstall, Linux installation/uninstall and non-root serial access. No repeat full physical regression requested. Exact prior build/OS matrix was not recorded.
+- [PR #76](https://github.com/pataho/FireTime/pull/76) passed integrated Windows/Linux checks; [PR #78 CI](https://github.com/pataho/FireTime/actions/runs/53166394560) passed both OS checks and release-asset generation, including backup failure and retention regressions and locked single-file publication. Manual local recovery on real competition data is not claimed.
+- Long-duration physical test deferred until first competition; native Linux upgrade and Windows signing deferred beyond stable. Mixed DPI/monitor disconnect, peripheral LED/protocol research and additional hardware remain unverified. Only a separate stable approval may establish stable release.
+- Final release candidate CI must verify exact RC.1 version, package upgrade from published Beta.2, four downloads and checksums before publishing.
