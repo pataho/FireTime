@@ -78,7 +78,7 @@ internal sealed partial class MainWindow
             }
             await Task.Run(() => ExportDestination.WriteAtomically(destination, extension, stream =>
             {
-                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), leaveOpen: true);
+                using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), bufferSize: 1024, leaveOpen: true);
                 writer.Write(content);
             }, preferenceStore.FilePath, historyStore.FilePath));
             SetExportStatus(origin, L.T("Export uložen."));

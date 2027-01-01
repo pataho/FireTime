@@ -225,7 +225,7 @@ internal sealed partial class MainWindow : Window
             session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
         "Displays" => (session.Connection, session.Configuration, historyError),
-        "Results" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
+        "Results" => (session.History.Count, session.Connection, historyError, UnsavedResults, pendingHistorySave is not null, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
         "Diagnostics" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
         _ => null
     };

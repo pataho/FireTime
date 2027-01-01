@@ -35,10 +35,12 @@ public static class ExportDestination
         if (!IsAllowed(destination, extension, protectedPaths)) throw new IOException("Invalid export destination.");
         string full = ResolvePath(destination);
         string temporary = Path.Combine(Path.GetDirectoryName(full)!, ".firetime-export-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool created = false;
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
+                created = true;
                 write(stream);
                 stream.Flush(flushToDisk: true);
             }
@@ -49,7 +51,8 @@ public static class ExportDestination
         }
         finally
         {
-            try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            if (created)
+                try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 
