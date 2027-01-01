@@ -149,6 +149,12 @@ jobs:
               throw "Single-file third-party notice mismatch: $relative"
             }
           }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os == 'Windows'
+        with:
+          name: FireTime-bundle-inputs
+          path: artifacts/bundle-audit/payload/
+          if-no-files-found: error
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -265,11 +271,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, ubuntu-latest]
+        platform: [windows-latest, ubuntu-latest, bundle-inputs]
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: FireTime-preview-${{ matrix.platform }}
+          name: ${{ matrix.platform == 'bundle-inputs' && 'FireTime-bundle-inputs' || format('FireTime-preview-{0}', matrix.platform) }}
           path: payload
       - name: Generate CycloneDX SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
@@ -292,6 +298,11 @@ jobs:
           fail-build: false
           severity-cutoff: high
           cache-db: false
+      - name: Validate scan output
+        shell: bash
+        run: |
+          test -s grype.json
+          jq -e '(.matches | type) == "array"' grype.json
       - name: Retain inventory and scan report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -304,7 +315,7 @@ jobs:
 
   # Attest exact release bytes only on an approved release push.
   release-provenance:
-    needs: release-assets
+    needs: [release-assets, payload-security]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
     runs-on: ubuntu-latest
@@ -349,7 +360,7 @@ jobs:
 
   # Only an explicitly approved final merge to main may publish stable.
   release-0-2-0:
-    needs: [checks, release-assets, release-provenance]
+    needs: [checks, release-assets, payload-security, release-provenance]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
     runs-on: ubuntu-latest
