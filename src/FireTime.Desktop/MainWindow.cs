@@ -1540,7 +1540,7 @@ internal sealed partial class MainWindow : Window
 
     private void AddLinuxSerialHelp(StackPanel panel)
     {
-        const string url = "https://github.com/pataho/FireTime/blob/main/docs/installation.md#debian-and-ubuntu-amd64";
+        const string url = "https://github.com/pataho/FireTime/blob/main/docs/installation.md#serial-port-permissions-on-linux";
         panel.Children.Add(Button(L.T("Návod pro sériové porty na Linuxu"), async () =>
         {
             bool opened;
