@@ -274,34 +274,7 @@ jobs:
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          test "${HEAD_MESSAGE%%
-  release-0-2-0:
-    needs: [checks, release-assets, release-provenance]
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
-    runs-on: ubuntu-latest
-    concurrency:
-      group: release-v0.2.0
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: FireTime-release-v0.2.0
-          path: release
-      - name: Publish approved stable release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          set -euo pipefail
-          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0' ]]; then
-            echo "::error::Release commit title must match exactly."
-            exit 1
-          fi
+          test "$(printf '%s\n' "$HEAD_MESSAGE" | head -n 1)" = 'release: v0.2.0'
           if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" >/dev/null 2>&1; then
             echo "::error::Release or tag already exists; refusing to overwrite it."
             exit 1
@@ -358,7 +331,7 @@ jobs:
 
   # Only an explicitly approved final merge to main may publish stable.
   release-0-2-0:
-    needs: [checks, release-assets]
+    needs: [checks, release-assets, release-provenance]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
     runs-on: ubuntu-latest
