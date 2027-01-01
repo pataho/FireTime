@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FireTime.Core;
@@ -31,6 +32,8 @@ internal static class Program
                 RunPerformance();
                 return;
             }
+            RunComboBoxStyle(false);
+            RunComboBoxStyle(true);
             RunSerialQueue();
             RunSerialShutdown();
             RunDisconnectedResults();
@@ -99,10 +102,32 @@ internal static class Program
         Console.WriteLine($"Click handler returned: {label}");
         Pump();
         Console.WriteLine($"Click layout completed: {label}");
+        foreach (var picker in root.GetVisualDescendants().OfType<ComboBox>().Where(Visible))
+            Check(picker.Resources.ContainsKey("ComboBoxDropDownBackground"), $"Unstyled dropdown after {label}");
     }
 
     private static string Local(bool english, string cs, string en) => english ? en : cs;
     private static string Time(bool english, string value) => english ? value : value.Replace('.', ',');
+
+    private static void RunComboBoxStyle(bool light)
+    {
+        var palette = new Palette(light);
+        var picker = ControlDesign.StyleComboBox(new ComboBox
+        {
+            ItemsSource = Enumerable.Range(1, 30).Select(i => $"Session {i}").ToArray(),
+            SelectedIndex = 0
+        }, palette);
+        Check(picker.MaxDropDownHeight == 280 && picker.CornerRadius.Equals(new CornerRadius(8)), "Dropdown layout");
+        Check(Equals(picker.Resources["ComboBoxDropDownBackground"], palette.Surface), "Dropdown palette");
+        Check(Equals(picker.Resources["ComboBoxItemForegroundSelected"], palette.Accent), "Selected item palette");
+        Check(picker.ItemTemplate is not null, "Long names wrap");
+        Check(picker.HorizontalAlignment == HorizontalAlignment.Left &&
+            picker.HorizontalContentAlignment == HorizontalAlignment.Left, "Dropdown sizes to content and aligns left");
+        picker.SelectedIndex = 29;
+        Check(Equals(picker.SelectedItem, "Session 30"), "Dropdown selection");
+        var compact = ControlDesign.StyleComboBox(new ComboBox { MaxDropDownHeight = 200, Width = 76 }, palette, compact: true);
+        Check(compact.MaxDropDownHeight == 200 && compact.Width == 76, "Compact pagination preserved");
+    }
 
     private static void RunDesktop(bool english, bool light)
     {
@@ -128,6 +153,9 @@ internal static class Program
             Console.WriteLine("Initial dispatcher pump completed.");
             Has(window, T("Režim měření se zobrazí po načtení konfigurace časomíry.",
                 "The timing mode will appear after the timer configuration is received."), context);
+            Has(window, "  ·  " + ApplicationVersion.Display, context + "/navigation version");
+            Check(!Texts(window).Any(t => t.Contains("0.2 alpha", StringComparison.Ordinal)), context + "/no stale alpha label");
+            Check(ApplicationVersion.Display == ApplicationVersion.Informational.Split('+', 2)[0], context + "/version excludes build metadata");
             Count(window, "—", 0, context + "/unsynchronized");
             Click(window, T("Výsledky", "Results"));
             string emptyResult = T("Zatím žádný dokončený pokus.", "No completed attempts yet.");
@@ -474,7 +502,7 @@ internal static class Program
         Check(MainWindow.HistoryPageItems(40, 39).SequenceEqual(new int?[] { 0, null, 35, 36, 37, 38, 39 }), "End pager");
         var seed = new HistoryArchive(4,
             new(Guid.NewGuid(), "Paging active", ResultSessionKind.Competition, now, null, active),
-            [new(Guid.NewGuid(), "Paging archive", ResultSessionKind.Training, now, now, archived)]);
+            [new(Guid.NewGuid(), "Paging archive — " + new string('W', 48), ResultSessionKind.Training, now, now, archived)]);
         Check(prefs.TrySave(new AppPreferences { Language = english ? UiText.EnglishLanguage : UiText.DefaultLanguage }, out _), "Paging preferences");
         Check(store.TrySave(seed, out _), "Paging seed");
         var window = new MainWindow(prefs, store, new DemoSession(), false);
@@ -535,8 +563,19 @@ internal static class Program
 
             ComboBox SessionPicker() => window.GetVisualDescendants().OfType<ComboBox>()
                 .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Any(item => item.ToString()?.Contains("Paging archive", StringComparison.Ordinal) == true) == true);
-            SessionPicker().SelectedIndex = 1;
+            var sessionPicker = SessionPicker();
+            Check(sessionPicker.HorizontalAlignment == HorizontalAlignment.Left &&
+                sessionPicker.HorizontalContentAlignment == HorizontalAlignment.Left,
+                "Results session selector remains left-aligned");
+            Check(sessionPicker.Width == 480 && sessionPicker.Height == 38 &&
+                sessionPicker.SelectionBoxItemTemplate is not null && sessionPicker.ItemTemplate is not null,
+                "Results session selector has stable closed dimensions and separate popup template");
+            var activePickerSize = sessionPicker.Bounds.Size;
+            Check(activePickerSize.Width > 0 && activePickerSize.Height > 0, "Session selector is laid out");
+            sessionPicker.SelectedIndex = 1;
             Pump();
+            Check(SessionPicker().Bounds.Size == activePickerSize, "Long archive name does not resize session selector");
+            Check(Equals(ToolTip.GetTip(SessionPicker()), SessionPicker().SelectedItem), "Full selected session name is available on hover");
             CheckPage(archived.Length, 0, "Paging-archived");
             Click(window, L.F($"Stránka {40} z {40}"));
             CheckPage(archived.Length, 39, "Paging-archived");
@@ -548,6 +587,7 @@ internal static class Program
             CheckPage(archived.Length, 20, "Paging-archived");
             SessionPicker().SelectedIndex = 0;
             Pump();
+            Check(SessionPicker().Bounds.Size == activePickerSize, "Short active name restores without resizing session selector");
             CheckPage(active.Length, 0, "Paging-active");
             Click(window, L.T("Další stránka"));
             Click(window, L.T("Přehled"));

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0-beta.2 — Desktop usability (pre-release)
+
+- Display application version from assembly metadata in the navigation header; remove stale alpha text ([#69](https://github.com/pataho/FireTime/issues/69)).
+- Apply shared, theme-aware dropdown styling to all desktop selectors, preserving compact pagination and native selection behavior ([#70](https://github.com/pataho/FireTime/issues/70)).
+- Add focused version and selector regression checks; verify upgrades from checksum-pinned Beta.1 packages in CI.
+- Keep timing behavior and history schema unchanged.
+
 ## 0.2.0-beta.1 — Reliability and field validation (pre-release)
 
 - Feature freeze: correct data-integrity and reliability defects without adding timing modes or devices.
