@@ -106,7 +106,9 @@ jobs:
             if (!(Test-Path $lock -PathType Leaf)) { throw "Missing single-file dependency lock: $lock" }
           }
           $audit = Join-Path $PWD 'artifacts/bundle-audit'
-          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          dotnet restore src/FireTime.Desktop/FireTime.Desktop.csproj --runtime win-x64 --locked-mode "-p:Configuration=Release" "-p:SelfContained=true" "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded"
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file locked restore failed' }
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --no-restore --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
           if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
           git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
           if ($LASTEXITCODE -ne 0) { throw 'Publish changed dependency locks' }

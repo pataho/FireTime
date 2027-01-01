@@ -14,7 +14,8 @@
     <NuGetAuditMode>all</NuGetAuditMode>
     <Deterministic>true</Deterministic>
     <!-- Lock both supported publish graphs on every restore. -->
-    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(PublishSingleFile)' != 'true'">win-x64;linux-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(PublishSingleFile)' == 'true'">win-x64</RuntimeIdentifiers>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- Single-file publishing adds SDK-managed ILLink tooling to the restore graph. -->
     <NuGetLockFilePath Condition="'$(PublishSingleFile)' == 'true'">$(MSBuildProjectDirectory)/packages.singlefile.lock.json</NuGetLockFilePath>
