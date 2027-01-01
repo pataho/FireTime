@@ -15,6 +15,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       # Match the repository object format before checkout initializes Git.
       - name: Detect Git object format
@@ -26,7 +27,7 @@ jobs:
             64) echo "hash=sha256" >> "$GITHUB_OUTPUT" ;;
             *) echo "::error::Unsupported Git commit hash length"; exit 1 ;;
           esac
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         env:
           GIT_DEFAULT_HASH: ${{ steps.git-format.outputs.hash }}
         with:
@@ -40,9 +41,17 @@ jobs:
             echo "::error::Checkout does not match the workflow commit"
             exit 1
           fi
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
+      - name: Restore reviewed NuGet dependency graph
+        shell: bash
+        run: |
+          while IFS= read -r -d '' project; do
+            test -s "$(dirname "$project")/packages.lock.json"
+            dotnet restore "$project" --locked-mode
+          done < <(find src tests -name '*.csproj' -print0 | sort -z)
+          git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
       - run: dotnet build tests/FireTime.Protocol.Checks/FireTime.Protocol.Checks.csproj --configuration Release
       - run: dotnet run --project tests/FireTime.Protocol.Checks/FireTime.Protocol.Checks.csproj --configuration Release --no-build
       - run: dotnet build tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj --configuration Release
@@ -76,7 +85,7 @@ jobs:
           done
           test -s artifacts/FireTime/third-party/RESOLVED-PACKAGES.md
           diff -r third-party artifacts/FireTime/third-party --exclude=packages --exclude=RESOLVED-PACKAGES.md
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: FireTime-preview-${{ matrix.os }}
           path: artifacts/FireTime/
@@ -92,9 +101,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          foreach ($project in @('Core','Desktop','Devices','Protocol')) {
+            $lock = "src/FireTime.$project/packages.singlefile.lock.json"
+            if (!(Test-Path $lock -PathType Leaf)) { throw "Missing single-file dependency lock: $lock" }
+          }
           $audit = Join-Path $PWD 'artifacts/bundle-audit'
-          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
+          dotnet restore src/FireTime.Desktop/FireTime.Desktop.csproj --runtime win-x64 --locked-mode "-p:Configuration=Release" "-p:SelfContained=true" "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded"
+          if ($LASTEXITCODE -ne 0) { throw 'Single-file locked restore failed' }
+          dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --no-restore --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
           if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
+          git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
+          if ($LASTEXITCODE -ne 0) { throw 'Publish changed dependency locks' }
           $publish = 'artifacts/FireTime-singlefile'
           # Third-party native PDBs are debug symbols, not required runtime files.
           # FireTime's own managed symbols are embedded by DebugType=embedded.
@@ -167,10 +184,10 @@ jobs:
           if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
             throw 'Legacy installer checksum mismatch'
           }
-          $previous = Join-Path $env:RUNNER_TEMP 'FireTime-beta1-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.1/FireTime-0.2.0-beta.1-win-x64-setup.exe' -OutFile $previous
-          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '20ECBEDD542766951A3C4DA06A589879A06AC88B0260AB68C447072ADFD41C9A') {
-            throw 'Beta.1 installer checksum mismatch'
+          $previous = Join-Path $env:RUNNER_TEMP 'FireTime-beta2-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.2/FireTime-0.2.0-beta.2-win-x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '43BE3C2308BCBA7058C139F27DCFD32CCC192C9C7AC78297F6961248F997DC25') {
+            throw 'Beta.2 installer checksum mismatch'
           }
           & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy -PreviousInstaller $previous
       - name: Build Debian and Ubuntu package
@@ -184,8 +201,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts/previous
-          curl --fail --location --retry 3 --output artifacts/previous/FireTime-0.2.0-beta.1-linux-amd64.deb 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.1/FireTime-0.2.0-beta.1-linux-amd64.deb'
-          echo '7b9388aee2d5e5c08554906934d467d0d768aec7fad07ca61ebd3570e1dba6ae  artifacts/previous/FireTime-0.2.0-beta.1-linux-amd64.deb' | sha256sum -c -
+          curl --fail --location --retry 3 --output artifacts/previous/FireTime-0.2.0-beta.2-linux-amd64.deb 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.2/FireTime-0.2.0-beta.2-linux-amd64.deb'
+          echo 'aae4aa8e24397c3a33f542b5f5bb1151f2af5711062ac5b070e9e03745d3a017  artifacts/previous/FireTime-0.2.0-beta.2-linux-amd64.deb' | sha256sum -c -
           failed=0
           for image in debian:12-slim debian:13-slim ubuntu:22.04 ubuntu:24.04 ubuntu:26.04; do
             echo "::group::Package lifecycle on $image"
@@ -199,13 +216,13 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: FireTime-installer-${{ matrix.os }}
           path: artifacts/installers/
           if-no-files-found: error
 
-  # Build and verify the exact five beta.2 release assets on every candidate CI run.
+  # Build and verify the exact five rc.1 release assets on every candidate CI run.
   release-assets:
     needs: checks
     runs-on: ubuntu-latest
@@ -213,7 +230,7 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           path: release-input
       - name: Package verified builds and checksums
@@ -222,76 +239,78 @@ jobs:
           set -euo pipefail
           test -f release-input/FireTime-preview-windows-latest/FireTime.exe
           test -f release-input/FireTime-preview-ubuntu-latest/FireTime
-          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-beta.2-win-x64-setup.exe
-          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-beta.2-linux-amd64.deb
+          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-rc.1-win-x64-setup.exe
+          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-rc.1-linux-amd64.deb
           mkdir -p release
-          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-beta.2-win-x64.zip .)
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-rc.1-win-x64.zip .)
           chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
-          tar -czf release/FireTime-0.2.0-beta.2-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
-          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-beta.2-win-x64-setup.exe release/
-          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-beta.2-linux-amd64.deb release/
+          tar -czf release/FireTime-0.2.0-rc.1-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-rc.1-win-x64-setup.exe release/
+          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-rc.1-linux-amd64.deb release/
           (cd release && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: FireTime-release-v0.2.0-beta.2
+          name: FireTime-release-v0.2.0-rc.1
           path: release/
           if-no-files-found: error
 
-  # Only an explicitly approved final merge to main may publish beta.2.
-  release-0-2-beta-2:
+  # Only an explicitly approved final merge to main may publish rc.1.
+  release-0-2-rc-1:
     needs: [checks, release-assets]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-beta.2')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-rc.1')
     runs-on: ubuntu-latest
     concurrency:
-      group: release-v0.2.0-beta.2
+      group: release-v0.2.0-rc.1
       cancel-in-progress: false
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: FireTime-release-v0.2.0-beta.2
+          name: FireTime-release-v0.2.0-rc.1
           path: release
-      - name: Publish approved beta
+      - name: Publish approved release candidate
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0-beta.2' ]]; then
+          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0-rc.1' ]]; then
             echo "::error::Release commit title must match exactly."
             exit 1
           fi
-          if gh release view v0.2.0-beta.2 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-beta.2" >/dev/null 2>&1; then
+          if gh release view v0.2.0-rc.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-rc.1" >/dev/null 2>&1; then
             echo "::error::Release or tag already exists; refusing to overwrite it."
             exit 1
           fi
           (cd release && sha256sum -c SHA256SUMS.txt)
           cat > release-notes.md <<'EOF'
-          FireTime Beta.2 is a focused desktop usability update to Beta.1.
+          FireTime 0.2.0 RC.1 is a release candidate focused on reliability, recovery and release hardening.
 
           ## What's new
-          - Show the actual application version in the navigation header, including the prerelease suffix ([#69](https://github.com/pataho/FireTime/issues/69)).
-          - Unify dropdown styling across the desktop UI, including session, serial port, mode, display, language, update channel and pagination selectors ([#70](https://github.com/pataho/FireTime/issues/70)).
-          - Preserve native keyboard navigation and selection behavior, with theme-aware popup colors, rounded corners and bounded scrolling.
+          - Short Linux serial-port access/busy diagnostics with a link to actionable installation guidance.
+          - Preserve accepted serial captures when stopping or closing; guard conflicting relay results and the display estimate ceiling without altering captured timer values.
+          - Explicit complete/partial status in CSV; atomic export protects existing files and application data.
+          - Automatic validated local recovery copies: previous archive and up to seven dated daily recovery points, with documented manual restoration.
+          - Locked NuGet dependencies for portable builds and Windows single-file publishing, pinned SDK and GitHub Actions, Windows/Linux regression and package checks.
 
           ## Download and upgrade
           Windows x64 setup EXE or portable ZIP; Linux x64 portable TAR.GZ or Debian/Ubuntu amd64 DEB.
           The four self-contained downloads and SHA256SUMS.txt are attached below. Windows packages are unsigned.
-          Back up settings and results before upgrading or downgrading. History schema 4 is unchanged since Beta.1.
-          CI checks upgrade from the checksum-pinned published Beta.1 installers.
+          Back up settings and results separately before upgrading or downgrading. History schema 4 is unchanged since Beta.1; local recovery copies do not protect against disk loss.
+          CI tests upgrades from checksum-pinned published Beta.2 packages.
 
           ## Validation and limitations
-          Beta.2 does not change timing protocol behavior or supported hardware. Only LV 4.70 is supported in receive-only mode; the physical timer remains authoritative. Broader field validation and the known hardware limitation remain open ([#20](https://github.com/pataho/FireTime/issues/20), [#4](https://github.com/pataho/FireTime/issues/4)). This is a pre-release, not timing certification.
+          The maintainer previously completed focused physical regression tests, Windows install/upgrade/uninstall, Linux install/uninstall and normal-user serial access. All six modes were physically exercised on LV 4.70. RC-specific recovery and timing changes are covered by automated checks; no new physical retest is claimed. Long-duration physical testing awaits the first competition, native Linux upgrade and Windows signing are deferred. Mixed-DPI/monitor combinations and peripheral protocol/LED behavior remain open. Only LV 4.70 is supported in receive-only mode; the physical timer remains authoritative. See [#20](https://github.com/pataho/FireTime/issues/20), [#39](https://github.com/pataho/FireTime/issues/39), and [#4](https://github.com/pataho/FireTime/issues/4). This is a pre-release, not timing certification.
 
           ## Resources
-          - [Changelog](https://github.com/pataho/FireTime/blob/v0.2.0-beta.2/CHANGELOG.md)
-          - [Installation guide](https://github.com/pataho/FireTime/blob/v0.2.0-beta.2/docs/installation.md)
-          - [Roadmap](https://github.com/pataho/FireTime/blob/v0.2.0-beta.2/docs/roadmap.md)
+          - [Changelog](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/CHANGELOG.md)
+          - [Installation guide](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/docs/installation.md)
+          - [Roadmap](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/docs/roadmap.md)
           - [Report an issue](https://github.com/pataho/FireTime/issues)
-          - [Full comparison](https://github.com/pataho/FireTime/compare/v0.2.0-beta.1...v0.2.0-beta.2)
+          - [Full comparison](https://github.com/pataho/FireTime/compare/v0.2.0-beta.2...v0.2.0-rc.1)
           EOF
-          gh release create v0.2.0-beta.2 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-beta.2" --notes-file release-notes.md
+          gh release create v0.2.0-rc.1 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-rc.1" --notes-file release-notes.md

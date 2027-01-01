@@ -102,7 +102,7 @@ $beforeResultsHash = (Get-FileHash $results).Hash
 Invoke-Checked $Installer $setupArgs
 Assert-Layout $false
 if ((Get-FileHash $settings).Hash -ne $beforeSettingsHash -or (Get-FileHash $results).Hash -ne $beforeResultsHash) {
-    throw 'Beta.1 upgrade changed existing settings/results bytes'
+    throw 'Beta.2 upgrade changed existing settings/results bytes'
 }
 Invoke-Checked (Join-Path $install 'unins000.exe') $uninstallArgs
 if ((Test-Path $settings) -or (Get-FileHash $results).Hash -ne $beforeResultsHash) {

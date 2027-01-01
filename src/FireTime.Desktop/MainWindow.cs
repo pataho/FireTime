@@ -28,7 +28,8 @@ internal sealed partial class MainWindow : Window
     private readonly WindowPlacementTracker mainPlacement;
     private string[] ports = [];
     private string? selectedPort, portListError;
-    private bool listingPorts, stopping, closing;
+    private bool listingPorts, stopping, closing, slowSerialStop;
+    internal TimeSpan SerialStopWarningDelay { get; set; } = TimeSpan.FromSeconds(3);
     private CancellationTokenSource? listenerCancellation;
     private Task? listenerTask;
     private int listenerGeneration;
@@ -45,7 +46,7 @@ internal sealed partial class MainWindow : Window
     private string editedDisplayKey = "Both";
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
-    private Border? historyWarning, stateCard;
+    private Border? historyWarning, historySaving, stateCard;
     private bool copyRefreshPending, diagnosticCopyHeld;
     private Panel? resultRefreshActions;
     private SelectableTextBlock? diagnosticLog;
@@ -95,7 +96,7 @@ internal sealed partial class MainWindow : Window
                 if (!stopping) _ = StopListeningAsync();
                 return;
             }
-            PersistHistory();
+            FlushHistory();
             if (UnsavedResults && !allowUnsavedClose)
             {
                 e.Cancel = true;
@@ -224,7 +225,7 @@ internal sealed partial class MainWindow : Window
             session.TargetTime, session.TargetTimeAnomaly, session.TargetLedCount, session.FinalTimeFlashes, session.InfoDisplay, session.BottomRowTime,
             session.ConnectionError, ListenerActive, historyError),
         "Displays" => (session.Connection, session.Configuration, historyError),
-        "Results" => (session.History.Count, session.Connection, historyError, UnsavedResults, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
+        "Results" => (session.History.Count, session.Connection, historyError, UnsavedResults, pendingHistorySave is not null, session.CanManageHistory, archive.Active.Id, viewedArchiveId),
         "Diagnostics" => (session.Events.Count, session.Events.LastOrDefault(), session.Connection, historyError),
         _ => null
     };
@@ -345,6 +346,10 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(header);
         historyWarning = Card(palette, Text(L.T("Výsledky nelze načíst nebo uložit. Nové výsledky exportuj do CSV; existující soubor nebude přepsán, pokud se jej nepodařilo načíst."), palette.Warning));
         stack.Children.Add(historyWarning);
+        historySaving = Card(palette, Text(L.T("Ukládám výsledky…"), palette.Muted));
+        stack.Children.Add(historySaving);
+        if (slowSerialStop)
+            stack.Children.Add(Card(palette, Text(L.T("Časomíra se stále odpojuje. Počkej na uvolnění portu; pokud ovladač nereaguje, odpoj USB adaptér."), palette.Warning)));
         UpdateHeader();
         switch (page)
         {
@@ -400,6 +405,7 @@ internal sealed partial class MainWindow : Window
             }
         }
         if (historyWarning is not null) historyWarning.IsVisible = historyError is not null;
+        if (historySaving is not null) historySaving.IsVisible = pendingHistorySave is not null;
     }
 
     private void Dashboard(StackPanel stack)
@@ -434,6 +440,7 @@ internal sealed partial class MainWindow : Window
                 state.Children.Add(connectionActions);
                 if (portListError is not null) state.Children.Add(CopyText(portListError, palette.Error));
                 if (session.ConnectionError is not null) state.Children.Add(CopyText(session.ConnectionError, palette.Error));
+                if (session.ConnectionError is not null && OperatingSystem.IsLinux()) AddLinuxSerialHelp(state);
             }
             lastReceivedLabel = CopyText("", palette.Muted);
             state.Children.Add(lastReceivedLabel);
@@ -690,8 +697,7 @@ internal sealed partial class MainWindow : Window
         foreach (var item in relayCards)
         {
             int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
-            bool finished = captured.HasValue &&
-                session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
+            bool finished = session.IsRelayResult(item.Lane);
             UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, timing, finished);
         }
         foreach (var item in multiAttackCards)
@@ -865,7 +871,7 @@ internal sealed partial class MainWindow : Window
     private void Results(StackPanel stack)
     {
         stack.Children.Add(Text(session.IsSimulation ? L.T("Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá.") : L.T("Dokončené pokusy z časomíry se automaticky ukládají do historie."), palette.Muted));
-        if (!session.IsSimulation && UnsavedResults)
+        if (!session.IsSimulation && UnsavedResults && pendingHistorySave is null)
             stack.Children.Add(Button(L.T("Zkusit znovu uložit výsledky"), () => { PersistHistory(); Refresh(); }, true, UiIcon.Refresh));
         ResultSession? viewingArchive = null;
         if (!session.IsSimulation)
@@ -1315,6 +1321,7 @@ internal sealed partial class MainWindow : Window
             if (session.ConnectionError is not null)
             {
                 connection.Children.Add(CopyText(session.ConnectionError, palette.Error));
+                if (OperatingSystem.IsLinux()) AddLinuxSerialHelp(connection);
                 connection.Children.Add(Text(L.T("Po připojení kabelu obnov seznam portů a začni znovu poslouchat. Časomíra musí odeslat konfiguraci."), palette.Muted));
             }
         }
@@ -1528,10 +1535,24 @@ internal sealed partial class MainWindow : Window
         listenerTask = listen(profile, port,
             () => Post(liveSession.PortOpened),
             frames => Post(() => liveSession.Receive(frames)),
-            error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message)),
+            error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message +
+                (OperatingSystem.IsLinux() && error is UnauthorizedAccessException
+                    ? "\n\n" + L.T("Linux: Ověř oprávnění k portu nebo zda není obsazený.") : string.Empty))),
             cancellation.Token);
         _ = ObserveListenerAsync(listenerTask, generation, callbacks);
         Refresh();
+    }
+
+    private void AddLinuxSerialHelp(StackPanel panel)
+    {
+        const string url = "https://github.com/pataho/FireTime/blob/main/docs/installation.md#serial-port-permissions-on-linux";
+        panel.Children.Add(Button(L.T("Návod pro sériové porty na Linuxu"), async () =>
+        {
+            bool opened;
+            try { opened = await Launcher.LaunchUriAsync(new Uri(url)); }
+            catch (Exception) { opened = false; }
+            if (!opened && !closing) panel.Children.Add(CopyText(url, palette.Muted));
+        }));
     }
 
     private async Task ObserveListenerAsync(Task worker, int generation, SerialCallbackQueue callbacks)
@@ -1562,13 +1583,22 @@ internal sealed partial class MainWindow : Window
         listenerCancellation?.Cancel();
         Refresh();
         if (listenerTask is { } worker)
+        {
+            if (!worker.IsCompleted && await Task.WhenAny(worker, Task.Delay(SerialStopWarningDelay)) != worker && !worker.IsCompleted)
+            {
+                slowSerialStop = true;
+                Refresh();
+            }
             try { await worker; } catch (Exception) { /* Teardown must finish. */ }
+        }
         // All callbacks accepted by the worker are now enqueued. Apply them
         // before invalidating the generation or clearing incomplete live state.
         callbacks.Drain();
         liveSession.Disconnect();
+        FlushHistory();
         FinishListener();
         stopping = false;
+        slowSerialStop = false;
         if (!closing) Refresh();
         if (closeAfterListener)
         {

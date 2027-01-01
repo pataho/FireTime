@@ -53,3 +53,17 @@ UI text is resolved by the immutable `UiText` catalog and desktop `L` facade at 
 ## Beta.1 reliability boundaries
 
 The serial-to-UI callback queue preserves FIFO order. Cancellation joins the current worker and drains accepted callbacks on the session-owning UI thread before connection invalidation or window close. No new reads after cancellation; the already in-flight read is processed. Disconnect/fault alone never commits unfinished attempts; explicit AA reset may save a partial record containing only fully captured independent lanes. The data stores distinguish missing files from read failures; unreadable existing archives are write-blocked. Export requires a local expected-extension destination outside the protected settings/results paths (ordinary symbolic links are resolved; hardlinks, concurrent external modification and crash durability across filesystems are not guaranteed).
+
+
+## RC.1 audit hardening
+
+The timing UI caps its two-decimal running estimate at 999.99 seconds, without changing authoritative millisecond values. Dashboard and relay scoreboards share phase-aware result highlighting; a conflicted measurement cannot retain final-result emphasis.
+
+Automatic capture persistence has one off-thread writer, with at most one snapshot in flight and later captures coalesced in the UI-owned history. Disconnect/close and explicit history mutations join the writer before continuing. The JSON schema and atomic replacement mechanism are unchanged. Forced termination before commit remains a data-loss window; the saving status is explicit. Serial callbacks remain ordered and are never silently dropped; the queue is not a hard real-time or bounded-memory guarantee. If a driver delays shutdown, the UI warns after three seconds while retaining exclusive port ownership and still drains accepted callbacks on completion. No forced worker abandonment is introduced.
+
+The LV 4.70 wire format has no established checksum or sequence number. Existing fail-closed behavior is retained: a data-error attempt is not committed, including previously finished lanes, unless it had already been fully recorded; the ordinary explicit-reset partial policy is unchanged. No unverified protocol behavior is added. CSV appends a partial/complete status column and local exports use same-directory temporary replacement.
+
+
+### Local recovery copies
+
+Each archive commit validates the previous on-disk snapshot and writes flushed same-directory temporary recovery copies before primary replacement. One rolling predecessor and seven first-of-day UTC snapshots preserve the full versioned archive without changing its schema. Retention pruning is best-effort, after successful commit, and does not remove unrelated filenames. A corrupt current archive is not used as a backup source; a failed backup prevents primary replacement. Ordinary shutdown joins the existing single background writer. Recovery is explicit and offline; no automatic rollback silently substitutes historical results. Local backups do not protect against disk loss.

@@ -86,6 +86,9 @@ public class TimingSession
     private readonly Dictionary<int, AttackSide> laneFirstSides = [];
     public IReadOnlyList<LaneMeasurement> LaneMeasurements => laneMeasurements.Values.OrderBy(lane => lane.Lane).ToArray();
     public LaneMeasurement GetLaneMeasurement(int lane) => laneMeasurements.GetValueOrDefault(lane) ?? new(lane, null, null, null);
+    public bool IsRelayResult(int lane) => GetLaneMeasurement(lane).RelayMilliseconds.HasValue &&
+        Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
+
     public bool IsMultiAttackResultSide(int lane, AttackSide side)
     {
         var measurement = GetLaneMeasurement(lane);

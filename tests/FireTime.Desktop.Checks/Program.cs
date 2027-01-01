@@ -37,6 +37,8 @@ internal static class Program
             RunSerialQueue();
             RunSerialShutdown();
             RunDisconnectedResults();
+            RunRelayDataError();
+            RunSlowSerialStop();
             RunHistoryPaging(false);
             RunHistoryPaging(true);
             foreach (bool english in new[] { false, true })
@@ -157,6 +159,9 @@ internal static class Program
             Check(!Texts(window).Any(t => t.Contains("0.2 alpha", StringComparison.Ordinal)), context + "/no stale alpha label");
             Check(ApplicationVersion.Display == ApplicationVersion.Informational.Split('+', 2)[0], context + "/version excludes build metadata");
             Count(window, "—", 0, context + "/unsynchronized");
+            Check(Presentation.Estimate(999999) == F("999.99") &&
+                Presentation.Estimate(999995) == F("999.99") &&
+                Presentation.Time(999999) == F("999.999"), context + "/estimate ceiling preserves exact captured value");
             Click(window, T("Výsledky", "Results"));
             string emptyResult = T("Zatím žádný dokončený pokus.", "No completed attempts yet.");
             string csvExport = L.T("Exportovat CSV");
@@ -429,6 +434,86 @@ internal static class Program
         {
             if (window.IsVisible) window.Close();
             Pump();
+            if (Directory.Exists(path)) Directory.Delete(path, true);
+        }
+    }
+
+    private static void RunRelayDataError()
+    {
+        var live = new TimingSession(false);
+        live.BeginConnection(TimingDeviceProfiles.Lv470);
+        live.PortOpened();
+        var decoder = new Lv470ProtocolDecoder();
+        void Feed(params byte[] bytes) => live.Receive(decoder.Feed(bytes));
+        Feed(0x5A, 0x32, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xAB);
+        var all = new ScoreboardWindow(live, DisplayKind.Both, new());
+        var fixedLane = new ScoreboardWindow(live, DisplayKind.Both, new(), 1);
+        bool Highlight(Window window) => window.GetVisualDescendants().OfType<Border>().Any(b =>
+            Visible(b) && b.Background is Avalonia.Media.ISolidColorBrush brush &&
+            brush.Color == Avalonia.Media.Color.Parse("#12663D"));
+        try
+        {
+            all.Show(); fixedLane.Show(); Pump();
+            Feed(0xBA, 0x06, 0x00, 0x60, 0x00);
+            Pump();
+            Check(live.IsRelayResult(1) && Highlight(all) && Highlight(fixedLane), "Running relay capture highlighted in both views");
+            Feed(0xBA, 0x06, 0x00, 0x60, 0x01);
+            Pump();
+            Check(live.Phase == AttemptPhase.DataError && !live.IsRelayResult(1) &&
+                !Highlight(all) && !Highlight(fixedLane) && live.History.Count == 0,
+                "Conflicting lane capture clears result highlight without recording invalid result");
+            Feed(0xAA, 0xAB, 0xBA, 0x06, 0x00, 0x60, 0x00, 0xBA, 0x07, 0x00, 0x70, 0x00);
+            Pump();
+            Check(live.Phase == AttemptPhase.Complete && Highlight(all) && Highlight(fixedLane), "Valid completion restores highlight");
+            Feed(0xA5); Pump();
+            Check(Highlight(all) && Highlight(fixedLane), "Recall retains valid highlight");
+        }
+        finally { all.Close(); fixedLane.Close(); Pump(); }
+    }
+
+    private static void RunSlowSerialStop()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "firetime-slow-stop-" + Guid.NewGuid().ToString("N"));
+        var store = new AttemptHistoryStore(Path.Combine(path, "results.json"));
+        var window = new MainWindow(new AppPreferenceStore(Path.Combine(path, "settings.json")), store, new DemoSession(), false)
+        { SerialStopWarningDelay = TimeSpan.Zero };
+        var worker = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            window.Show(); Pump();
+            int starts = 0;
+            MainWindow.SerialListen listen = (_, _, opened, receive, _, _) =>
+            {
+                starts++;
+                opened();
+                var decoder = new Lv470ProtocolDecoder();
+                receive(decoder.Feed([0x5A, 0x3A, 0xA1, 0xAE, 0xAD, 0xA3, 0xA6, 0xA9, 0xAA, 0xAB,
+                    0xBA, 0x01, 0x00, 0x68, 0x08, 0xBA, 0x02, 0x01, 0x28, 0x14]));
+                receive(decoder.Feed([0xAA, 0xAB, 0xBA, 0x01, 0x00, 0x68, 0x08, 0xBA, 0x02, 0x01, 0x28, 0x14]));
+                return worker.Task;
+            };
+            window.StartListening(TimingDeviceProfiles.Lv470, "TEST", listen);
+            var stopping = window.StopListeningAsync();
+            Pump();
+            Check(!stopping.IsCompleted, "Slow stop waits for actual worker release");
+            Has(window, L.T("Časomíra se stále odpojuje. Počkej na uvolnění portu; pokud ovladač nereaguje, odpoj USB adaptér."), "slow stop warning");
+            window.StartListening(TimingDeviceProfiles.Lv470, "TEST", listen);
+            Check(starts == 1, "Cannot reopen while worker still owns port");
+            worker.TrySetResult();
+            var timer = Stopwatch.StartNew();
+            while (!stopping.IsCompleted && timer.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                Dispatcher.UIThread.RunJobs(DispatcherPriority.Input);
+                Thread.Sleep(1);
+            }
+            Check(stopping.IsCompletedSuccessfully, "Slow stop completes after driver releases");
+            Check(store.Load(out _).Active.Attempts.Select(a => a.ResultMilliseconds).SequenceEqual(new[] { 12814, 12814 }),
+                "Slow stop persists all accepted captures before disconnect");
+        }
+        finally
+        {
+            worker.TrySetResult();
+            window.Close(); Pump();
             if (Directory.Exists(path)) Directory.Delete(path, true);
         }
     }
@@ -729,8 +814,8 @@ internal static class Program
                 void Capture(List<double> samples)
                 {
                     Send(0xAA, 0xAB, 0xBA, 0x01, 0x00, 0x68, 0x08);
-                    // Final decoded result -> UI queue, synchronous durable save and headless layout pump.
-                    samples.Add(Measure(() => Send(0xBA, 0x02, 0x01, 0x28, 0x14)));
+                    // Final decoded result -> UI queue, durable save barrier and headless layout pump.
+                    samples.Add(Measure(() => { Send(0xBA, 0x02, 0x01, 0x28, 0x14); window.FlushHistory(); Pump(); }));
                     saved++;
                     VerifyHistory(); // disk reload/validation is outside the timing
                 }
