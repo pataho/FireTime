@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 — Stable
+
+- First stable hardware release, based on the maintainer-accepted RC.1 without functional changes.
+- Six LV 4.70 modes, bilingual desktop and scoreboards, durable results, CSV and recovery copies.
+- Stable version and update channel; release CI verifies upgrades from checksum-pinned RC.1 packages.
+- Known limitations remain documented; Windows packages are unsigned and long-duration competition testing is deferred.
+
 ## 0.2.0-rc.1 — Release candidate (pre-release)
 
 - Add localized Linux serial permission/busy guidance and a link to the installation guide.
