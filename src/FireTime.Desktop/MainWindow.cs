@@ -1594,8 +1594,8 @@ internal sealed partial class MainWindow : Window
         // All callbacks accepted by the worker are now enqueued. Apply them
         // before invalidating the generation or clearing incomplete live state.
         callbacks.Drain();
-        FlushHistory();
         liveSession.Disconnect();
+        FlushHistory();
         FinishListener();
         stopping = false;
         slowSerialStop = false;
