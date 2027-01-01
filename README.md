@@ -69,7 +69,7 @@ The current pre-release includes portable archives, a Windows per-user installer
 
 ### Build from source
 
-Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and clone the repository.
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) version pinned in [global.json](global.json) and clone the repository.
 
 ```bash
 git clone https://github.com/pataho/FireTime.git

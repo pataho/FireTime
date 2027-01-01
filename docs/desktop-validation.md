@@ -227,4 +227,4 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 ## RC.1 recovery and supply-chain checks (candidate CI)
 
 - Automated recovery tests cover first save, rolling prior archive, immutable same-day checkpoint, seven-day rotation, unrelated-file retention, corrupt-source rejection, injected backup failure and retry, temporary cleanup, and exports resolving to backup aliases.
-- NuGet lock files cover all projects for net10.0, linux-x64 and win-x64; CI restores in locked mode and uses reviewed full Action commit SHAs. Verify on both platforms and the published package graph before RC.1. No physical endurance retest is implied.
+- NuGet lock files cover all projects for net10.0, linux-x64 and win-x64; The Windows single-file installer has a separate locked dependency graph for SDK-managed ILLink tooling, and the SDK is pinned in global.json. CI restores in locked mode and uses reviewed full Action commit SHAs. Verify on both platforms and the published package graph before RC.1. No physical endurance retest is implied.

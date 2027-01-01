@@ -101,6 +101,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          foreach ($project in @('Core','Desktop','Devices','Protocol')) {
+            $lock = "src/FireTime.$project/packages.singlefile.lock.json"
+            if (!(Test-Path $lock -PathType Leaf)) { throw "Missing single-file dependency lock: $lock" }
+          }
           $audit = Join-Path $PWD 'artifacts/bundle-audit'
           dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
           if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
