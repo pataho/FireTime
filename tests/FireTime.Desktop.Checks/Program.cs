@@ -502,7 +502,7 @@ internal static class Program
         Check(MainWindow.HistoryPageItems(40, 39).SequenceEqual(new int?[] { 0, null, 35, 36, 37, 38, 39 }), "End pager");
         var seed = new HistoryArchive(4,
             new(Guid.NewGuid(), "Paging active", ResultSessionKind.Competition, now, null, active),
-            [new(Guid.NewGuid(), "Paging archive", ResultSessionKind.Training, now, now, archived)]);
+            [new(Guid.NewGuid(), "Paging archive — " + new string('W', 48), ResultSessionKind.Training, now, now, archived)]);
         Check(prefs.TrySave(new AppPreferences { Language = english ? UiText.EnglishLanguage : UiText.DefaultLanguage }, out _), "Paging preferences");
         Check(store.TrySave(seed, out _), "Paging seed");
         var window = new MainWindow(prefs, store, new DemoSession(), false);
@@ -566,9 +566,16 @@ internal static class Program
             var sessionPicker = SessionPicker();
             Check(sessionPicker.HorizontalAlignment == HorizontalAlignment.Left &&
                 sessionPicker.HorizontalContentAlignment == HorizontalAlignment.Left,
-                "Results session selector remains left-aligned and content-sized");
+                "Results session selector remains left-aligned");
+            Check(sessionPicker.Width == 480 && sessionPicker.Height == 38 &&
+                sessionPicker.SelectionBoxItemTemplate is not null && sessionPicker.ItemTemplate is not null,
+                "Results session selector has stable closed dimensions and separate popup template");
+            var activePickerSize = sessionPicker.Bounds.Size;
+            Check(activePickerSize.Width > 0 && activePickerSize.Height > 0, "Session selector is laid out");
             sessionPicker.SelectedIndex = 1;
             Pump();
+            Check(SessionPicker().Bounds.Size == activePickerSize, "Long archive name does not resize session selector");
+            Check(Equals(ToolTip.GetTip(SessionPicker()), SessionPicker().SelectedItem), "Full selected session name is available on hover");
             CheckPage(archived.Length, 0, "Paging-archived");
             Click(window, L.F($"Stránka {40} z {40}"));
             CheckPage(archived.Length, 39, "Paging-archived");
@@ -580,6 +587,7 @@ internal static class Program
             CheckPage(archived.Length, 20, "Paging-archived");
             SessionPicker().SelectedIndex = 0;
             Pump();
+            Check(SessionPicker().Bounds.Size == activePickerSize, "Short active name restores without resizing session selector");
             CheckPage(active.Length, 0, "Paging-active");
             Click(window, L.T("Další stránka"));
             Click(window, L.T("Přehled"));

@@ -879,7 +879,8 @@ internal sealed partial class MainWindow : Window
                 ItemsSource = new[] { L.F($"Aktuální: {SessionLabel(archive.Active)}") }
                     .Concat(previous.Select(entry => L.F($"Archiv: {SessionLabel(entry)} ({entry.Attempts.Length})"))).ToArray(),
                 SelectedIndex = selected
-            }, palette);
+            }, palette, stableWidth: 480);
+            ToolTip.SetTip(picker, picker.SelectedItem);
             picker.SelectionChanged += (_, _) =>
             {
                 int index = picker.SelectedIndex;

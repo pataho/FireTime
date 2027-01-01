@@ -52,7 +52,7 @@ internal static class ControlDesign
 
     // Keep the native Fluent popup, selection and keyboard handling. Only
     // override its visual resources; use the same palette in detached popups.
-    internal static ComboBox StyleComboBox(ComboBox picker, Palette palette, bool compact = false)
+    internal static ComboBox StyleComboBox(ComboBox picker, Palette palette, bool compact = false, double? stableWidth = null)
     {
         picker.CornerRadius = new CornerRadius(compact ? 6 : 8);
         picker.BorderThickness = new Thickness(1);
@@ -123,6 +123,24 @@ internal static class ControlDesign
             {
                 Text = value, TextAlignment = TextAlignment.Left, TextWrapping = TextWrapping.Wrap, MaxWidth = 420
             });
+        if (!compact && stableWidth is double width)
+        {
+            // The Results selector is rebuilt on selection; keep its closed bounds
+            // independent of the selected name. Popup items still wrap in full.
+            picker.Width = width;
+            picker.Height = 38;
+            picker.SelectionBoxItemTemplate = new FuncDataTemplate<string>((value, _) =>
+            {
+                var label = new TextBlock
+                {
+                    Text = value, TextAlignment = TextAlignment.Left,
+                    TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = Math.Min(420, width - 58)
+                };
+                ToolTip.SetTip(label, value);
+                return label;
+            });
+        }
         return picker;
     }
 
