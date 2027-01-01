@@ -276,36 +276,6 @@ jobs:
           set -euo pipefail
           test "$(printf '%s\n' "$HEAD_MESSAGE" | head -n 1)" = 'release: v0.2.0'
           if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" >/dev/null 2>&1; then
-            echo "::error::Release or tag already exists; refusing to overwrite it."
-            exit 1
-          fi
-          (cd release && sha256sum -c SHA256SUMS.txt)
-          cat > release-notes.md <<'EOF'
-          FireTime 0.2.0 — first stable hardware release, based on the maintainer-accepted RC.1 without functional changes.
-
-          ## Highlights
-          - Six LV 4.70 timing modes, live dashboard, independent fullscreen scoreboards, Czech and English, light and dark themes.
-          - Durable competition and training history, editable attempt labels, partial independent-lane results, CSV export and validated local recovery copies.
-          - Receive-only serial communication, manual resynchronization, Linux permission guidance and protected archive/export writes.
-          - Locked dependencies, Windows/Linux regression checks and package lifecycle tests.
-
-          ## Downloads and upgrade
-          Windows x64 setup EXE or portable ZIP; Linux x64 portable TAR.GZ or Debian/Ubuntu amd64 DEB. SHA256SUMS.txt accompanies all four packages. Windows packages are unsigned; SmartScreen may warn.
-          Back up results separately before upgrading. History schema 4 is unchanged. CI tests upgrades from checksum-pinned published RC.1 packages.
-
-          ## Validation and limitations
-          All six modes and focused physical regressions were previously accepted; the maintainer reported RC.1 working correctly. Only LV 4.70 is supported; the physical timer remains authoritative. Long-duration competition testing, native Linux upgrade testing, signing, mixed-DPI combinations and peripheral LED/protocol research remain deferred or unverified. Local recovery copies are not off-device backups.
-
-          ## Resources
-          - [Installation and recovery](https://github.com/pataho/FireTime/blob/v0.2.0/docs/installation.md)
-          - [Changelog](https://github.com/pataho/FireTime/blob/v0.2.0/CHANGELOG.md)
-          - [Roadmap](https://github.com/pataho/FireTime/blob/v0.2.0/docs/roadmap.md)
-          - [Report an issue](https://github.com/pataho/FireTime/issues)
-          - [Changes since RC.1](https://github.com/pataho/FireTime/compare/v0.2.0-rc.1...v0.2.0)
-          EOF
-          gh release create v0.2.0 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "FireTime 0.2.0" --notes-file release-notes.md
-\n'*}" = 'release: v0.2.0'
-          if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" >/dev/null 2>&1; then
             echo "::error::Existing release or tag; refusing to attest a replacement build."
             exit 1
           fi
