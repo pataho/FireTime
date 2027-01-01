@@ -39,7 +39,17 @@ Download the `.deb` from the release page and install it (substitute the filenam
 sudo apt install ./FireTime-0.2.0-beta.2-linux-amd64.deb
 ```
 
-APT resolves desktop and native .NET dependencies. Launch FireTime from the application menu or run `firetime`. Serial permissions may require membership in the dialout group; the package does not change account permissions. Install a newer .deb with APT to upgrade without losing preferences.
+APT resolves desktop and native .NET dependencies. Launch FireTime from the application menu or run `firetime`. Serial permissions may require membership in the `dialout` group; the package does not change account permissions.
+
+If access is denied, check the device permissions (`ls -l /dev/ttyUSB0`, replacing the path with your actual port) and active groups (`id`). On Debian/Ubuntu, if the device belongs to `dialout`, run:
+
+```bash
+sudo usermod -aG dialout "$USER"
+```
+
+Fully log out and back in (or reboot), then verify `id` includes `dialout`. Launch FireTime normally, not with `sudo`. If permissions are correct, check whether another application holds the port. Do not make serial devices globally writable.
+
+ Install a newer .deb with APT to upgrade without losing preferences.
 
 ### Complete uninstall
 
