@@ -1,6 +1,6 @@
 # Security policy
 
-FireTime is currently an early hardware alpha. The newest published alpha is the preferred version for reproducing and investigating security issues. No long-term support or response-time commitment is currently provided.
+FireTime 0.2.0 is the first stable release. Security reports should be reproduced on the latest stable version where possible. No long-term support or response-time commitment is currently provided.
 
 ## Reporting a vulnerability
 
@@ -11,3 +11,7 @@ Include the app version, operating system, affected component, reproduction step
 Do not publish credentials, personal information, competition records or unredacted diagnostic files. Share the minimum sanitized evidence necessary for investigation.
 
 For ordinary bugs and hardware compatibility problems, use [GitHub Issues](https://github.com/pataho/FireTime/issues).
+
+## Distribution
+
+Download releases from the official repository and verify SHA256SUMS.txt. Checksums are not publisher signatures. Windows 0.2.0 packages are unsigned.
