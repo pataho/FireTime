@@ -149,6 +149,12 @@ jobs:
               throw "Single-file third-party notice mismatch: $relative"
             }
           }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: runner.os == 'Windows'
+        with:
+          name: FireTime-bundle-inputs
+          path: artifacts/bundle-audit/payload/
+          if-no-files-found: error
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -254,9 +260,107 @@ jobs:
           path: release/
           if-no-files-found: error
 
+  # Inventory the actual flat publish payloads, not the source tree.
+  payload-security:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [windows-latest, ubuntu-latest, bundle-inputs]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ matrix.platform == 'bundle-inputs' && 'FireTime-bundle-inputs' || format('FireTime-preview-{0}', matrix.platform) }}
+          path: payload
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: payload
+          format: cyclonedx-json
+          output-file: payload.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Validate inventory is nonempty
+        shell: bash
+        run: |
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' payload.cdx.json
+      - name: Scan SBOM with Grype
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          sbom: payload.cdx.json
+          output-format: json
+          output-file: grype.json
+          fail-build: false
+          severity-cutoff: high
+          cache-db: false
+      - name: Validate scan output
+        shell: bash
+        run: |
+          test -s grype.json
+          jq -e '(.matches | type) == "array"' grype.json
+      - name: Retain inventory and scan report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: FireTime-security-${{ matrix.platform }}
+          path: |
+            payload.cdx.json
+            grype.json
+          if-no-files-found: error
+
+  # Attest exact release bytes only on an approved release push.
+  release-provenance:
+    needs: [release-assets, payload-security]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Verify release authorization and absence of existing release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          test "$(printf '%s\n' "$HEAD_MESSAGE" | head -n 1)" = 'release: v0.2.0'
+          if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" >/dev/null 2>&1; then
+            echo "::error::Existing release or tag; refusing to attest a replacement build."
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: FireTime-release-v0.2.0
+          path: release
+      - name: Verify release checksums
+        run: cd release && sha256sum -c SHA256SUMS.txt
+      - name: Attest exact release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/*
+      - name: Verify published provenance
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for asset in release/*; do
+            gh attestation verify "$asset" --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/ci.yml"
+          done
+
   # Only an explicitly approved final merge to main may publish stable.
   release-0-2-0:
-    needs: [checks, release-assets]
+    needs: [checks, release-assets, payload-security, release-provenance]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
     runs-on: ubuntu-latest
