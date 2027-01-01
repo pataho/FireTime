@@ -28,12 +28,12 @@ internal sealed partial class MainWindow
         about.Children.Add(new Border { Height = 1, Background = palette.Border });
         about.Children.Add(Text(L.T("Aktualizace"), palette.Text, 16, true));
         about.Children.Add(Text(L.T("Aktualizační kanál"), palette.Text));
-        var channelPicker = new ComboBox
+        var channelPicker = ControlDesign.StyleComboBox(new ComboBox
         {
             ItemsSource = new[] { L.T("Release (stabilní verze)"), L.T("Pre-release (včetně testovacích verzí)") },
             SelectedIndex = SelectedUpdateChannel(currentVersion) == UpdateChannel.PreRelease ? 1 : 0,
             IsEnabled = !checkingUpdates
-        };
+        }, palette);
         updateChannelPicker = channelPicker;
         channelPicker.SelectionChanged += (_, _) =>
         {

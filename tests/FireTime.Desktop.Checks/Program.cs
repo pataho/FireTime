@@ -31,6 +31,8 @@ internal static class Program
                 RunPerformance();
                 return;
             }
+            RunComboBoxStyle(false);
+            RunComboBoxStyle(true);
             RunSerialQueue();
             RunSerialShutdown();
             RunDisconnectedResults();
@@ -99,10 +101,30 @@ internal static class Program
         Console.WriteLine($"Click handler returned: {label}");
         Pump();
         Console.WriteLine($"Click layout completed: {label}");
+        foreach (var picker in root.GetVisualDescendants().OfType<ComboBox>().Where(Visible))
+            Check(picker.Resources.ContainsKey("ComboBoxDropDownBackground"), $"Unstyled dropdown after {label}");
     }
 
     private static string Local(bool english, string cs, string en) => english ? en : cs;
     private static string Time(bool english, string value) => english ? value : value.Replace('.', ',');
+
+    private static void RunComboBoxStyle(bool light)
+    {
+        var palette = new Palette(light);
+        var picker = ControlDesign.StyleComboBox(new ComboBox
+        {
+            ItemsSource = Enumerable.Range(1, 30).Select(i => $"Session {i}").ToArray(),
+            SelectedIndex = 0
+        }, palette);
+        Check(picker.MaxDropDownHeight == 280 && picker.CornerRadius.Equals(new CornerRadius(8)), "Dropdown layout");
+        Check(Equals(picker.Resources["ComboBoxDropDownBackground"], palette.Surface), "Dropdown palette");
+        Check(Equals(picker.Resources["ComboBoxItemForegroundSelected"], palette.Accent), "Selected item palette");
+        Check(picker.ItemTemplate is not null, "Long names wrap");
+        picker.SelectedIndex = 29;
+        Check(Equals(picker.SelectedItem, "Session 30"), "Dropdown selection");
+        var compact = ControlDesign.StyleComboBox(new ComboBox { MaxDropDownHeight = 200, Width = 76 }, palette, compact: true);
+        Check(compact.MaxDropDownHeight == 200 && compact.Width == 76, "Compact pagination preserved");
+    }
 
     private static void RunDesktop(bool english, bool light)
     {
@@ -128,6 +150,9 @@ internal static class Program
             Console.WriteLine("Initial dispatcher pump completed.");
             Has(window, T("Režim měření se zobrazí po načtení konfigurace časomíry.",
                 "The timing mode will appear after the timer configuration is received."), context);
+            Has(window, "  ·  " + ApplicationVersion.Display, context + "/navigation version");
+            Check(!Texts(window).Any(t => t.Contains("0.2 alpha", StringComparison.Ordinal)), context + "/no stale alpha label");
+            Check(ApplicationVersion.Display == ApplicationVersion.Informational.Split('+', 2)[0], context + "/version excludes build metadata");
             Count(window, "—", 0, context + "/unsynchronized");
             Click(window, T("Výsledky", "Results"));
             string emptyResult = T("Zatím žádný dokončený pokus.", "No completed attempts yet.");

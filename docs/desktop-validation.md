@@ -206,3 +206,10 @@ Release PR #63 is prepared to close #48, #49, #50, #53–#60 and #64 on merge in
 ## Accepted Beta.1 limitations — 2026-12-31
 
 Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. Defer mixed-DPI/multi-monitor (#2), native Linux installation (#3), external LED (#11), remaining protocol edge cases (#16) and peripheral acceptance (#28) to RC; continue broader field acceptance (#20) during beta. Document the physical timer freeze on USB disconnect (#4), reproduced with FireTime closed; restart the timer and reconnect manually with fresh configuration. These issues remain open and are not represented as passed. This acceptance does not authorize release merge.
+
+## Beta.2 focused acceptance — pending
+
+- #69: check navigation and About display the same actual version (0.2.0-beta.2 on this build, without commit metadata in the header). Check both languages and compact layout.
+- #70: inspect every dropdown in both themes, including archive names, COM ports, timer profile, simulation modes, display monitor/labels, new session type, language, update channel and compact page selector. Verify keyboard focus, selection, escape, scrolling, popup size and alignment with long names, narrow windows and high DPI on Windows and Linux.
+- Automated headless checks cover the header version, selector palette, bounds and basic selection; these do not establish native popup visual acceptance.
+- CI checks upgrades from checksum-pinned published Beta.1 packages. No history schema or timing changes are intended. Prior Beta.1 acceptance and open limitations remain unchanged.

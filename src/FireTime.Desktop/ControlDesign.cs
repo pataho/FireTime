@@ -5,6 +5,7 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -48,6 +49,81 @@ internal static class ControlDesign
             _ => "M0,0"
         })
     };
+
+    // Keep the native Fluent popup, selection and keyboard handling. Only
+    // override its visual resources; use the same palette in detached popups.
+    internal static ComboBox StyleComboBox(ComboBox picker, Palette palette, bool compact = false)
+    {
+        picker.CornerRadius = new CornerRadius(compact ? 6 : 8);
+        picker.BorderThickness = new Thickness(1);
+        picker.Background = compact ? palette.Background : palette.Raised;
+        picker.BorderBrush = palette.Border;
+        picker.Foreground = palette.Text;
+        if (!compact)
+        {
+            picker.MinHeight = 38;
+            picker.Padding = new Thickness(12, 8, 2, 8);
+            picker.MaxDropDownHeight = 280;
+            picker.HorizontalAlignment = HorizontalAlignment.Stretch;
+            picker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        }
+
+        var resources = picker.Resources;
+        resources["ComboBoxBackgroundPointerOver"] = palette.Surface;
+        resources["ComboBoxBorderBrushPointerOver"] = palette.Accent;
+        resources["ComboBoxBackgroundPressed"] = palette.Raised;
+        resources["ComboBoxBorderBrushPressed"] = palette.Accent;
+        resources["ComboBoxBackgroundUnfocused"] = Brushes.Transparent;
+        resources["ComboBoxBackgroundBorderBrushFocused"] = palette.Accent;
+        resources["ComboBoxForegroundFocused"] = palette.Text;
+        resources["ComboBoxForegroundFocusedPressed"] = palette.Text;
+        resources["ComboBoxDropDownGlyphForeground"] = palette.Muted;
+        resources["ComboBoxDropDownGlyphForegroundFocused"] = palette.Accent;
+        resources["ComboBoxDropDownGlyphForegroundFocusedPressed"] = palette.Accent;
+        resources["ComboBoxDropDownBackground"] = palette.Surface;
+        resources["ComboBoxDropDownBorderBrush"] = palette.Border;
+        resources["ComboBoxDropdownBorderThickness"] = new Thickness(1);
+        resources["ComboBoxDropdownBorderPadding"] = new Thickness(4);
+        resources["ComboBoxDropdownContentMargin"] = new Thickness(0);
+        resources["OverlayCornerRadius"] = new CornerRadius(10);
+        resources["ComboBoxItemThemePadding"] = compact ? new Thickness(6, 4) : new Thickness(10, 7);
+        resources["ComboBoxItemBackground"] = Brushes.Transparent;
+        resources["ComboBoxItemForeground"] = palette.Text;
+        resources["ComboBoxItemBackgroundPointerOver"] = palette.Raised;
+        resources["ComboBoxItemBackgroundPressed"] = palette.Raised;
+        resources["ComboBoxItemBackgroundSelected"] = palette.Raised;
+        resources["ComboBoxItemBackgroundSelectedPointerOver"] = palette.Raised;
+        resources["ComboBoxItemBackgroundSelectedPressed"] = palette.Raised;
+        foreach (string state in new[] { "PointerOver", "Pressed" })
+        {
+            resources["ComboBoxItemForeground" + state] = palette.Text;
+            resources["ComboBoxItemBorderBrush" + state] = Brushes.Transparent;
+        }
+        foreach (string state in new[] { "Selected", "SelectedPointerOver", "SelectedPressed" })
+        {
+            resources["ComboBoxItemForeground" + state] = palette.Accent;
+            resources["ComboBoxItemBorderBrush" + state] = palette.Border;
+        }
+
+        picker.Styles.Add(new Style(x => x.OfType<ComboBoxItem>())
+        {
+            Setters =
+            {
+                new Setter(ComboBoxItem.CornerRadiusProperty, new CornerRadius(6)),
+                new Setter(ComboBoxItem.BorderThicknessProperty, new Thickness(1)),
+                new Setter(ComboBoxItem.BorderBrushProperty, Brushes.Transparent),
+                new Setter(ComboBoxItem.MarginProperty, new Thickness(1, 1))
+            }
+        });
+        // All application selectors contain strings. Wrap long session names
+        // rather than forcing the popup beyond the available desktop width.
+        if (!compact)
+            picker.ItemTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock
+            {
+                Text = value, TextWrapping = TextWrapping.Wrap, MaxWidth = 420
+            });
+        return picker;
+    }
 
     internal static Button CreateButton(string label, Action click, ActionStyle style, UiIcon icon = UiIcon.None, bool? lightTheme = null)
     {
