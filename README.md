@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases"><img alt="Hardware beta 0.2.0-beta.1" src="https://img.shields.io/badge/beta-v0.2.0--beta.1-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases"><img alt="Hardware beta 0.2.0-beta.2" src="https://img.shields.io/badge/beta-v0.2.0--beta.2-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Beta field validation.** This source revision prepares FireTime v0.2.0-beta.1: six LV 4.70 measurement modes, Czech/English localization, safer serial shutdown and local data, partial-attempt history and hardware acceptance fixes. Alpha.6 was tested on a physical LV 4.70 in all six modes; post-fix physical acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
+> **Beta field validation.** This source revision prepares FireTime v0.2.0-beta.2, a desktop usability update with an accurate version header and unified dropdown styling, building on Beta.1: six LV 4.70 measurement modes, Czech/English localization, safer serial shutdown and local data, partial-attempt history and hardware acceptance fixes. Alpha.6 was tested on a physical LV 4.70 in all six modes; post-fix physical acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -142,7 +142,8 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 
 - **Alpha.5:** hardware alpha with ongoing practical acceptance; remaining physical checks continue into beta.1.
 - **Alpha.6:** final feature alpha with Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)); see [localization](docs/localization.md).
-- **Beta.1:** feature freeze; comprehensive hardware, data-integrity, desktop and packaging validation.
+- **Beta.1:** feature freeze; focused hardware, data-integrity, desktop and packaging validation.
+- **Beta.2:** version header and dropdown styling fixes ([#69](https://github.com/pataho/FireTime/issues/69), [#70](https://github.com/pataho/FireTime/issues/70)); no timing changes.
 - **RC.1 / 0.2.0:** release-candidate checks, distribution decision and stable release after approval.
 
 See the [roadmap](docs/roadmap.md) and [release tracker #39](https://github.com/pataho/FireTime/issues/39). Detailed physical acceptance is tracked in [#20](https://github.com/pataho/FireTime/issues/20). LV 4.70 remains the only supported timing-device profile. New devices and modes require real hardware evidence; no TCP/UDP or integration API is planned for 0.2.0.

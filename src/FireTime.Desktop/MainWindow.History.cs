@@ -381,7 +381,7 @@ internal sealed partial class MainWindow
             content.Children.Add(DialogHeading(L.T("Založit soutěž nebo trénink"), UiIcon.Plus, palette.Accent));
             content.Children.Add(Text(L.T("Dosavadní dokončené výsledky se uloží do archivu. Nové pokusy začnou číslem 1."), palette.Muted));
             content.Children.Add(Text(L.T("Typ"), palette.Text, 14, true));
-            var kind = new ComboBox { ItemsSource = new[] { L.T("Soutěž"), L.T("Trénink") }, SelectedIndex = 0 };
+            var kind = ControlDesign.StyleComboBox(new ComboBox { ItemsSource = new[] { L.T("Soutěž"), L.T("Trénink") }, SelectedIndex = 0 }, palette);
             content.Children.Add(kind);
             content.Children.Add(Text(L.T("Název"), palette.Text, 14, true));
             var name = new TextBox { PlaceholderText = L.T("Např. Trénink 28. 12."), MaxLength = 100 };

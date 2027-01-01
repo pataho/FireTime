@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -161,7 +160,7 @@ internal sealed partial class MainWindow : Window
         wordmark.FontWeight = Avalonia.Media.FontWeight.Bold;
         brand.Children.Add(wordmark);
         navigation.Children.Add(brand);
-        navigation.Children.Add(Text($"{preferences.TimerProfile?.DisplayName ?? L.T("Neznámá časomíra")}  ·  0.2 alpha", palette.Muted, 12));
+        navigation.Children.Add(Text($"{preferences.TimerProfile?.DisplayName ?? L.T("Neznámá časomíra")}  ·  {ApplicationVersion.Display}", palette.Muted, 12));
         if (!compact) navigation.Children.Add(new Border { Height = 1, Background = palette.Border });
         Panel items = compact ? Wrap() : Stack(6);
         Button? focusTarget = null;
@@ -496,12 +495,12 @@ internal sealed partial class MainWindow : Window
             var actions = Stack(10);
             actions.Children.Add(Text(L.T("Ukázkový pokus"), palette.Text, 19, true));
             var modes = TimingModes.All.Where(m => demoSession.Capabilities.Supports(m.Mode)).Select(m => m.Mode).ToArray();
-            var modePicker = new ComboBox
+            var modePicker = ControlDesign.StyleComboBox(new ComboBox
             {
                 ItemsSource = modes.Select(mode => Mode(mode)).ToArray(),
                 SelectedIndex = Array.FindIndex(modes, mode => mode == demoSession.Configuration?.Mode),
                 IsEnabled = !demoSession.ReplayActive
-            };
+            }, palette);
             AutomationProperties.SetName(modePicker, L.T("Režim simulace"));
             actions.Children.Add(Text(L.T("Režim simulace"), palette.Text, 14, true));
             actions.Children.Add(modePicker);
@@ -831,7 +830,7 @@ internal sealed partial class MainWindow : Window
         // a direct jump on both toolbars only when some pages are hidden.
         if (pageCount > 7)
         {
-            var picker = new ComboBox
+            var picker = ControlDesign.StyleComboBox(new ComboBox
             {
                 ItemsSource = Enumerable.Range(1, pageCount).Select(n => n.ToString(L.Current.Culture)).ToArray(),
                 SelectedIndex = historyPage, MinHeight = 30, Height = 30,
@@ -843,11 +842,7 @@ internal sealed partial class MainWindow : Window
                 Foreground = palette.Text, BorderThickness = new Thickness(1),
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 0, 10, 4), VerticalAlignment = VerticalAlignment.Center
-            };
-            picker.Resources["ComboBoxBackgroundPointerOver"] = palette.Raised;
-            picker.Resources["ComboBoxBorderBrushPointerOver"] = palette.Border;
-            picker.Resources["ComboBoxBackgroundPressed"] = palette.Raised;
-            picker.Resources["ComboBoxBorderBrushPressed"] = palette.Border;
+            }, palette, compact: true);
             AutomationProperties.SetName(picker, L.T("Stránka výsledků"));
             AutomationProperties.SetHelpText(picker, L.F($"Stránka {historyPage + 1} z {pageCount}"));
             ToolTip.SetTip(picker, L.T("Stránka výsledků"));
@@ -879,12 +874,12 @@ internal sealed partial class MainWindow : Window
             int selected = Array.FindIndex(previous, entry => entry.Id == viewedArchiveId) + 1;
             if (selected > 0) viewingArchive = previous[selected - 1];
             stack.Children.Add(Text(L.T("Soutěž / trénink"), palette.Text, 14, true));
-            var picker = new ComboBox
+            var picker = ControlDesign.StyleComboBox(new ComboBox
             {
                 ItemsSource = new[] { L.F($"Aktuální: {SessionLabel(archive.Active)}") }
                     .Concat(previous.Select(entry => L.F($"Archiv: {SessionLabel(entry)} ({entry.Attempts.Length})"))).ToArray(),
                 SelectedIndex = selected
-            };
+            }, palette);
             picker.SelectionChanged += (_, _) =>
             {
                 int index = picker.SelectedIndex;
@@ -1041,7 +1036,7 @@ internal sealed partial class MainWindow : Window
         var monitorNames = new[] { L.T("Poslední umístění / výchozí monitor") }.Concat(
             screens.Select((screen, index) => $"Monitor {index + 1} — {screen.Bounds.Width} × {screen.Bounds.Height} px ({screen.Scaling:P0})")).ToArray();
         int selectedMonitor = Array.FindIndex(screens, screen => displayMonitorBounds is { } bounds && screen.Bounds.Equals(bounds)) + 1;
-        var monitor = new ComboBox { ItemsSource = monitorNames, SelectedIndex = selectedMonitor };
+        var monitor = ControlDesign.StyleComboBox(new ComboBox { ItemsSource = monitorNames, SelectedIndex = selectedMonitor }, palette);
         monitor.SelectionChanged += (_, _) => displayMonitorBounds = monitor.SelectedIndex > 0
             && monitor.SelectedIndex <= screens.Length ? screens[monitor.SelectedIndex - 1].Bounds : null;
         options.Children.Add(Text("Monitor", palette.Muted, 14, true));
@@ -1174,7 +1169,7 @@ internal sealed partial class MainWindow : Window
         if (key is "Both" or "Left" or "Right")
         {
         config.Children.Add(Text(L.T("Styl označení proudů"), palette.Text));
-        var labelStyle = new ComboBox { ItemsSource = new[] { L.T("Podle nastavení časomíry (L, P, C)"), L.T("Klasické označení FireTime") }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels };
+        var labelStyle = ControlDesign.StyleComboBox(new ComboBox { ItemsSource = new[] { L.T("Podle nastavení časomíry (L, P, C)"), L.T("Klasické označení FireTime") }, SelectedIndex = current.FollowTimerLabels ? 0 : 1, IsEnabled = current.ShowLabels }, palette);
         labelStyle.SelectionChanged += (_, _) =>
         {
             if (labelStyle.SelectedIndex >= 0 && (labelStyle.SelectedIndex == 0) != current.FollowTimerLabels)
@@ -1272,11 +1267,11 @@ internal sealed partial class MainWindow : Window
         if (!session.IsSimulation)
         {
             connection.Children.Add(Text(ConnectionHint(session), palette.Muted));
-            var version = new ComboBox { ItemsSource = TimingDeviceProfiles.All.Select(p => p.DisplayName).ToArray(),
-                SelectedItem = preferences.TimerProfile?.DisplayName, PlaceholderText = L.T("Vyber verzi časomíry"), IsEnabled = !ListenerActive };
+            var version = ControlDesign.StyleComboBox(new ComboBox { ItemsSource = TimingDeviceProfiles.All.Select(p => p.DisplayName).ToArray(),
+                SelectedItem = preferences.TimerProfile?.DisplayName, PlaceholderText = L.T("Vyber verzi časomíry"), IsEnabled = !ListenerActive }, palette);
             connection.Children.Add(Text(L.T("Verze časomíry"), palette.Text, 14, true));
             connection.Children.Add(version);
-            var portChoice = new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = L.T("Vyber sériový port"), MinWidth = 200, IsEnabled = !ListenerActive && !listingPorts };
+            var portChoice = ControlDesign.StyleComboBox(new ComboBox { ItemsSource = ports, SelectedItem = selectedPort, PlaceholderText = L.T("Vyber sériový port"), MinWidth = 200, IsEnabled = !ListenerActive && !listingPorts }, palette);
             connection.Children.Add(Text(L.T("Sériový port"), palette.Text, 14, true));
             connection.Children.Add(portChoice);
             var buttons = Wrap();
@@ -1353,11 +1348,11 @@ internal sealed partial class MainWindow : Window
         var appearance = Stack(12);
         appearance.Children.Add(Text(L.T("Aplikace"), palette.Text, 19, true));
         appearance.Children.Add(Text(L.T("Jazyk aplikace"), palette.Text, 14, true));
-        var languagePicker = new ComboBox
+        var languagePicker = ControlDesign.StyleComboBox(new ComboBox
         {
             ItemsSource = new[] { "Čeština", "English" },
             SelectedIndex = preferences.Language == UiText.EnglishLanguage ? 1 : 0
-        };
+        }, palette);
         AutomationProperties.SetName(languagePicker, L.T("Jazyk aplikace"));
         appearance.Children.Add(languagePicker);
         var languageMessage = Text("", palette.Warning);
@@ -1425,10 +1420,9 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(Card(palette, appearance));
         var about = Stack(8);
         about.Children.Add(Text(L.T("O aplikaci"), palette.Text, 19, true));
-        string informationalVersion = typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-            ?? typeof(MainWindow).Assembly.GetName().Version?.ToString() ?? L.T("Neznámá");
+        string informationalVersion = ApplicationVersion.Informational;
         string[] versionParts = informationalVersion.Split('+', 2);
-        about.Children.Add(CopyText($"FireTime  {versionParts[0]}", palette.Text, 21, true));
+        about.Children.Add(CopyText($"FireTime  {ApplicationVersion.Display}", palette.Text, 21, true));
         if (versionParts.Length > 1)
             about.Children.Add(CopyText(L.T("Sestavení: ") + versionParts[1], palette.Muted, 12));
         about.Children.Add(Text(L.T("Aplikace pro hasičský sport"), palette.Text));
