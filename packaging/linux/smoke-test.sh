@@ -9,7 +9,7 @@ cat /etc/os-release
 # Ensure this is the same universal package on every supported distribution.
 test "$(dpkg --print-architecture)" = amd64
 apt-get update -qq
-apt-get install -y /previous/FireTime-0.2.0-beta.2-linux-amd64.deb
+apt-get install -y /previous/FireTime-0.2.0-rc.1-linux-amd64.deb
 previous_version=$(dpkg-query -W -f='${Version}' firetime)
 useradd -m firetime-test
 home=/home/firetime-test

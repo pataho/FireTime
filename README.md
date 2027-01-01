@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases"><img alt="Release candidate 0.2.0-rc.1" src="https://img.shields.io/badge/RC-v0.2.0--rc.1-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases"><img alt="Stable 0.2.0" src="https://img.shields.io/badge/Stable-v0.2.0-brightgreen"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Release candidate.** FireTime v0.2.0-rc.1 focuses on measurement reliability, local recovery, actionable Linux serial diagnostics and hardened build/dependency checks. All six LV 4.70 modes were exercised on physical hardware; focused regression and native installation tests were accepted on prior builds. RC-specific validation is automated; long-duration competition testing and native Linux upgrades remain deferred. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a stable release. The physical timing system remains authoritative.
+> **Stable 0.2.0.** All six LV 4.70 modes were physically exercised; focused regression and native installation tests were accepted on prior builds, and the maintainer accepted RC.1. Long-duration competition testing and native Linux upgrades remain deferred. The physical timer remains authoritative. Download published builds from [Releases](https://github.com/pataho/FireTime/releases).
 
 ## ✨ Features
 
@@ -54,18 +54,18 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Partial independent-lane results on explicit reset, confirmed individual attempt deletion, mode-aware virtual displays | 0.2.0-beta.1 |
 | Ordered serial shutdown, protected data and export destinations | 0.2.0-beta.1 |
 
-FireTime saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for hardware pre-releases. CSV export includes only captured completed lanes (including those in partial attempts), with multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. RC.1 appends a Czech attempt-status column (complete or partial); ranks refer only to captured lanes. External integrations remain planned.
+FireTime saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for hardware releases. CSV export includes only captured completed lanes (including those in partial attempts), with multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. RC.1 appends a Czech attempt-status column (complete or partial); ranks refer only to captured lanes. External integrations remain planned.
 
 ## 🚀 Getting started
 
-### Download a hardware pre-release
+### Download FireTime
 
-Visit the [releases page](https://github.com/pataho/FireTime/releases) for available versioned pre-releases.
+Visit the [releases page](https://github.com/pataho/FireTime/releases) for available releases.
 
 - **Windows x64:** portable self-contained application.
 - **Linux x64:** portable self-contained application; desktop dependencies may be needed on the target distribution.
 
-The current pre-release includes portable archives, a Windows per-user installer with a single-file application executable, a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS, and SHA256 checksums. See the [installation guide](docs/installation.md).
+The stable release includes portable archives, a Windows per-user installer with a single-file application executable, a universal `.deb` for Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS, and SHA256 checksums. See the [installation guide](docs/installation.md).
 
 ### Build from source
 
@@ -144,7 +144,7 @@ GitHub Actions runs build and regression checks on Windows and Linux, plus packa
 - **Alpha.6:** final feature alpha with Czech/English application localization ([#31](https://github.com/pataho/FireTime/issues/31)); see [localization](docs/localization.md).
 - **Beta.1:** feature freeze; focused hardware, data-integrity, desktop and packaging validation.
 - **Beta.2:** version header and dropdown styling fixes ([#69](https://github.com/pataho/FireTime/issues/69), [#70](https://github.com/pataho/FireTime/issues/70)); no timing changes.
-- **RC.1 / 0.2.0:** release-candidate checks, distribution decision and stable release after approval.
+- **0.2.0:** first stable hardware release; future development and field acceptance tracked in GitHub Issues.
 
 See the [roadmap](docs/roadmap.md) and [release tracker #39](https://github.com/pataho/FireTime/issues/39). Detailed physical acceptance is tracked in [#20](https://github.com/pataho/FireTime/issues/20). LV 4.70 remains the only supported timing-device profile. New devices and modes require real hardware evidence; no TCP/UDP or integration API is planned for 0.2.0.
 

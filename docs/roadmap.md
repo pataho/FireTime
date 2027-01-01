@@ -62,6 +62,8 @@ Owner retest (2026-12-31): focused reliability and GUI scenarios reported passin
 
 ### 0.2.0 — stable
 
+Maintainer accepted RC.1 on 2027-01-01 and requested stable preparation without functional changes. Publication requires final CI and explicit merge approval. Deferred field, display and peripheral work remains tracked in #2, #11, #16, #20 and #77.
+
 - Required gate: no known defects that create incorrect official results, lose/duplicate history, corrupt archives or allow unsafe synchronization. Complete measurement-critical physical acceptance; verify supported Windows/Linux desktop environments and distribution.
 - Peripheral limitations may remain only if documented and explicitly accepted by the maintainer; unverified behavior must not be advertised as supported. The physical timer remains authoritative; no timing certification is claimed.
 - Publish only after explicit maintainer approval, passing CI and review of the final development-to-main release PR. Verify stable tag, version/channel selection, release notes, checksums and downloadable assets.
