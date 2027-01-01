@@ -1528,7 +1528,9 @@ internal sealed partial class MainWindow : Window
         listenerTask = listen(profile, port,
             () => Post(liveSession.PortOpened),
             frames => Post(() => liveSession.Receive(frames)),
-            error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message)),
+            error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message +
+                (OperatingSystem.IsLinux() && error is UnauthorizedAccessException
+                    ? "\n\n" + L.T("Linux: Přístup k portu byl odmítnut nebo je port obsazený. Na Debianu/Ubuntu ověř skupinu dialout (id), případně spusť sudo usermod -aG dialout \"$USER\" a úplně se odhlas a znovu přihlas. FireTime nespouštěj přes sudo.") : string.Empty))),
             cancellation.Token);
         _ = ObserveListenerAsync(listenerTask, generation, callbacks);
         Refresh();
