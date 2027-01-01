@@ -661,7 +661,8 @@ try
     restored.Receive(new Lv470ProtocolDecoder().Feed(capture));
     Check(restored.History.Count == 2 && restored.History[1].Number == 8 && restored.History[0].DeviceModel is null &&
         restored.History[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && restored.History[1].DeviceModel == "LV 4.70", "Restored history numbering");
-    Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 1, "Atomic archive replacement");
+    Check(store.TrySave(loaded.WithAttempts(restored.History), out _) && Directory.GetFiles(historyDir).Length == 2 && File.Exists(store.BackupFilePath) &&
+        Directory.GetFiles(store.BackupDirectoryPath).Length == 1, "Atomic archive replacement with recovery copies");
     var beforeEdit = restored.History[1];
     Check(!restored.TryChangeAttemptLabel(beforeEdit, "New name") &&
         !restored.TryChangeAttemptLabel(beforeEdit, "New name", _ => false) &&

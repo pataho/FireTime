@@ -19,6 +19,7 @@ internal static class BetaRegressionChecks
         try
         {
             CheckStorage(directory);
+            CheckBackups(directory);
             CheckEndurance(directory);
         }
         finally { Directory.Delete(directory, recursive: true); }
@@ -86,6 +87,67 @@ internal static class BetaRegressionChecks
         }
         Check(File.ReadAllBytes(settings).SequenceEqual(settingsBytes) &&
             File.ReadAllBytes(results).SequenceEqual(resultBytes), "Destination checks preserve original files");
+    }
+
+    private sealed class BackupClock : TimeProvider
+    {
+        private DateTimeOffset now = new(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => now;
+        public void AdvanceDay() => now = now.AddDays(1);
+    }
+
+    private static void CheckBackups(string directory)
+    {
+        string path = Path.Combine(directory, "backup-test.json");
+        var clock = new BackupClock();
+        var store = new AttemptHistoryStore(path, clock);
+        var archive = store.Load(out _);
+        var attempt = new CompletedAttempt(1, 1, 4000, 6000, clock.GetUtcNow());
+        var first = archive.WithAttempts([attempt]);
+        Check(store.TrySave(first, out var error) && error is null, "First save creates recovery copies");
+        byte[] firstBytes = File.ReadAllBytes(path);
+        string firstDaily = Path.Combine(store.BackupDirectoryPath, "2027-01-01.json");
+        Check(File.ReadAllBytes(store.BackupFilePath).SequenceEqual(firstBytes) &&
+            File.ReadAllBytes(firstDaily).SequenceEqual(firstBytes), "Initial recovery copies match saved archive");
+        var edited = first.WithAttempts([attempt with { Label = "Edited" }]);
+        Check(store.TrySave(edited, out _) &&
+            new AttemptHistoryStore(store.BackupFilePath).Load(out _).Active.Attempts.Single() == attempt,
+            "Previous snapshot survives edit");
+        Check(File.ReadAllBytes(firstDaily).SequenceEqual(firstBytes), "Daily recovery point is not overwritten");
+        string unrelated = Path.Combine(store.BackupDirectoryPath, "notes.txt");
+        File.WriteAllText(unrelated, "keep");
+        for (int i = 0; i < 8; i++)
+        {
+            clock.AdvanceDay();
+            Check(store.TrySave(edited, out _), "Save across UTC day boundary");
+        }
+        Check(Directory.GetFiles(store.BackupDirectoryPath, "*.json").Length == 7 &&
+            !File.Exists(firstDaily) && File.Exists(unrelated), "Retain seven daily snapshots without deleting unrelated files");
+        byte[] before = File.ReadAllBytes(path);
+        byte[] backup = File.ReadAllBytes(store.BackupFilePath);
+        File.WriteAllText(path, "{broken");
+        Check(!store.TrySave(first, out _) && File.ReadAllText(path) == "{broken" &&
+            File.ReadAllBytes(store.BackupFilePath).SequenceEqual(backup), "Corrupt current file cannot poison recovery point");
+        File.WriteAllBytes(path, before);
+        File.Delete(store.BackupFilePath);
+        Directory.CreateDirectory(store.BackupFilePath);
+        Check(!store.TrySave(first, out _) && File.ReadAllBytes(path).SequenceEqual(before),
+            "Failed backup leaves original primary intact");
+        Directory.Delete(store.BackupFilePath);
+        Check(store.TrySave(first, out _), "Retry after backup failure succeeds");
+        Check(!Directory.EnumerateFiles(directory, "*.tmp", SearchOption.AllDirectories).Any(), "Backup temp files cleaned");
+        if (!OperatingSystem.IsWindows())
+        {
+            string alias = Path.Combine(directory, "backup-alias.csv");
+            File.CreateSymbolicLink(alias, store.BackupFilePath);
+            Check(!ExportDestination.IsAllowed(alias, "csv", store.BackupFilePath, store.BackupDirectoryPath),
+                "Export rejects rolling backup alias");
+            File.Delete(alias);
+            File.CreateSymbolicLink(alias, Directory.GetFiles(store.BackupDirectoryPath, "*.json").First());
+            Check(!ExportDestination.IsAllowed(alias, "csv", store.BackupFilePath, store.BackupDirectoryPath),
+                "Export rejects daily backup alias");
+            File.Delete(alias);
+        }
     }
 
     private static byte[] Frame(int id, int ms)

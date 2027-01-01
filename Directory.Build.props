@@ -16,6 +16,7 @@
     <!-- Lock both supported publish graphs on every restore. -->
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <!-- SDK SourceLink currently rejects this repository's SHA-256 revision IDs.
          Keep CI revision metadata without automatic GitHub source URL generation. -->
     <SuppressImplicitGitSourceLink>true</SuppressImplicitGitSourceLink>

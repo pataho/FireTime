@@ -222,3 +222,9 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 - Fake delayed serial stop: status is visible, reopening is refused while the old worker owns the port, and all accepted captures are persisted before disconnect.
 - CSV partial status and omission of missing lanes; injected export-write failure preserves prior bytes; normal replacement succeeds.
 - Headless archive performance checks explicitly join the background checkpoint when measuring save-to-disk completion and verify persisted results. These are not new physical tests. Long-duration competition test, physical Linux upgrade and Windows signing remain deferred by the maintainer.
+
+
+## RC.1 recovery and supply-chain checks (candidate CI)
+
+- Automated recovery tests cover first save, rolling prior archive, immutable same-day checkpoint, seven-day rotation, unrelated-file retention, corrupt-source rejection, injected backup failure and retry, temporary cleanup, and exports resolving to backup aliases.
+- NuGet lock files cover all projects for net10.0, linux-x64 and win-x64; CI restores in locked mode and uses reviewed full Action commit SHAs. Verify on both platforms and the published package graph before RC.1. No physical endurance retest is implied.

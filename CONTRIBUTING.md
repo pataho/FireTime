@@ -32,3 +32,8 @@ By submitting a contribution for inclusion in FireTime, you agree to license you
 ## Dependency updates
 
 Dependabot checks NuGet packages and GitHub Actions weekly. Related Avalonia version updates are grouped to keep the framework packages aligned. All dependency PRs require manual review and passing CI; do not enable automatic merging. For NuGet updates, review the exact resolved publish graph, upstream license and notice documents, and update the audited dependency list in the notice collector when appropriate. A packaging check may reject a newly resolved, unreviewed version; review that version rather than bypassing the check. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [AGENTS.md](AGENTS.md).
+
+
+## Dependency updates
+
+All projects use committed `packages.lock.json` files for the two supported RIDs alongside the normal net10.0 graph. CI uses locked restore, and repository NuGet sources are restricted to NuGet.org. For an intentional dependency change, run `dotnet restore --use-lock-file --force-evaluate -p:RestoreLockedMode=false` for every project under `src/` and `tests/` (from the repository root, passing the project path). Review and commit every resulting lock file together with the project changes; never hand-edit content hashes. Re-run locked restore, tests and published dependency/license review. GitHub Actions use verified full commit SHAs with version comments; update via reviewed Dependabot PRs.
