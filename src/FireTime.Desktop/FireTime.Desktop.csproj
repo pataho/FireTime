@@ -47,6 +47,7 @@
     <Error Condition="'@(InstallerBundleDeps->Count())' != '1'" Text="Expected one bundled FireTime.deps.json." />
     <MakeDir Directories="$(FireTimeBundleAuditDir)" />
     <Copy SourceFiles="@(InstallerBundleDeps)" DestinationFiles="$(FireTimeBundleAuditDir)/FireTime.deps.json" />
+    <Copy SourceFiles="@(FilesToBundle)" DestinationFiles="@(FilesToBundle->'$(FireTimeBundleAuditDir)/payload/%(RelativePath)')" />
     <WriteLinesToFile File="$(FireTimeBundleAuditDir)/bundle-files.txt"
                       Lines="@(FilesToBundle->'%(RelativePath)')" Overwrite="true" />
   </Target>
