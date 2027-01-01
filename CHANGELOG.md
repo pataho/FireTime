@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0-rc.1 — Release candidate (pre-release)
+
+- Add localized Linux serial permission/busy guidance and a link to the installation guide.
+- Drain accepted serial data across delayed disconnect/close; prevent conflicting relay result highlighting, limit running estimates without changing exact captures.
+- Add explicit complete/partial CSV status, atomic export and protection for application-owned data.
+- Preserve validated rolling and seven dated local recovery copies; manual recovery documented without changing history schema 4.
+- Enforce NuGet locks including Windows single-file publish, pin SDK and Actions, and test upgrades from checksum-pinned Beta.2 packages.
+- Prior focused physical regression and native distribution acceptance recorded; physical competition endurance, native Linux upgrades, Windows signing and peripheral research remain deferred/open. No new physical RC test claimed.
+
 ## 0.2.0-beta.2 — Desktop usability (pre-release)
 
 - Display application version from assembly metadata in the navigation header; remove stale alpha text ([#69](https://github.com/pataho/FireTime/issues/69)).

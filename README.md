@@ -11,7 +11,7 @@
     <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&amp;logoColor=white">
     <img alt="Avalonia" src="https://img.shields.io/badge/UI-Avalonia-6F42C1">
     <img alt="Windows and Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-2474A6">
-    <a href="https://github.com/pataho/FireTime/releases"><img alt="Hardware beta 0.2.0-beta.2" src="https://img.shields.io/badge/beta-v0.2.0--beta.2-orange"></a>
+    <a href="https://github.com/pataho/FireTime/releases"><img alt="Release candidate 0.2.0-rc.1" src="https://img.shields.io/badge/RC-v0.2.0--rc.1-orange"></a>
   </p>
   <p>
     <a href="#-features">Features</a> ·
@@ -27,7 +27,7 @@
 FireTime is a cross-platform desktop companion for fire sport timing systems. It brings preparation timers, attack results, target health and independent spectator displays into one desktop application, with the goal of connecting competition results to other systems.
 
 > [!IMPORTANT]
-> **Beta field validation.** This source revision prepares FireTime v0.2.0-beta.2, a desktop usability update with an accurate version header and unified dropdown styling, building on Beta.1: six LV 4.70 measurement modes, Czech/English localization, safer serial shutdown and local data, partial-attempt history and hardware acceptance fixes. Alpha.6 was tested on a physical LV 4.70 in all six modes; post-fix physical acceptance remains ongoing. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a production release. The physical timing system remains authoritative.
+> **Release candidate.** FireTime v0.2.0-rc.1 focuses on measurement reliability, local recovery, actionable Linux serial diagnostics and hardened build/dependency checks. All six LV 4.70 modes were exercised on physical hardware; focused regression and native installation tests were accepted on prior builds. RC-specific validation is automated; long-duration competition testing and native Linux upgrades remain deferred. Download published builds from [Releases](https://github.com/pataho/FireTime/releases). This is not a stable release. The physical timing system remains authoritative.
 
 ## ✨ Features
 
@@ -90,7 +90,7 @@ The supported hardware is the **LV timing system, version 4.70**, from [casomiry
 | Connection | Serial (COM port on Windows, serial device on Linux) |
 | Serial format | 9600 baud, 8N1, no flow control; DTR/RTS disabled |
 | Direction | Device → PC (receive only) |
-| Verified measurement formats | All six modes on LV 4.70; Alpha.6 physical testing recorded, Beta.1 retest pending |
+| Verified measurement formats | All six modes on LV 4.70; physical testing recorded; focused later regression accepted |
 | Device configuration | Read from the observed startup/configuration sequence |
 
 1. Close any other software using the serial port.
@@ -102,7 +102,7 @@ The supported hardware is the **LV timing system, version 4.70**, from [casomiry
 On Debian and Ubuntu, ensure your user has access to the serial device (often via the `dialout` group). A new login may be required after changing group membership.
 
 > [!NOTE]
-> FireTime never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results supply official times. Explicit reset saves completed independent lanes as a partial attempt; unfinished lanes are not stored or recalled. Completed and partial live history is saved locally in `results.json`; simulation remains in memory. Back up the archive before upgrading or downgrading (Beta.1 uses schema 4). Manual reconnect, serial adapter removal and post-fix physical acceptance remain tracked in [#20](https://github.com/pataho/FireTime/issues/20).
+> FireTime never sends commands to the timer. Running times in the UI are PC-derived display values; only captured timer results supply official times. Explicit reset saves completed independent lanes as a partial attempt; unfinished lanes are not stored or recalled. Completed and partial live history is saved locally in `results.json`; RC.1 keeps a rolling previous archive and up to seven daily recovery points (see [recovery instructions](docs/installation.md#automatic-results-backups-and-recovery)). Simulation remains in memory. Back up the archive before upgrading or downgrading (Beta.1 uses schema 4). Manual reconnect, serial adapter removal and post-fix physical acceptance remain tracked in [#20](https://github.com/pataho/FireTime/issues/20).
 
 ## 🧩 Architecture
 
