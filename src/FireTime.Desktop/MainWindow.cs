@@ -28,7 +28,8 @@ internal sealed partial class MainWindow : Window
     private readonly WindowPlacementTracker mainPlacement;
     private string[] ports = [];
     private string? selectedPort, portListError;
-    private bool listingPorts, stopping, closing;
+    private bool listingPorts, stopping, closing, slowSerialStop;
+    internal TimeSpan SerialStopWarningDelay { get; set; } = TimeSpan.FromSeconds(3);
     private CancellationTokenSource? listenerCancellation;
     private Task? listenerTask;
     private int listenerGeneration;
@@ -45,7 +46,7 @@ internal sealed partial class MainWindow : Window
     private string editedDisplayKey = "Both";
     private TextBlock? phaseLabel, preparationLabel, leftNumber, rightNumber, leftSource, rightSource, leftTitle, rightTitle;
     private TextBlock? lastReceivedLabel, copyRefreshNotice, headerStatus, stateSummaryLabel;
-    private Border? historyWarning, stateCard;
+    private Border? historyWarning, historySaving, stateCard;
     private bool copyRefreshPending, diagnosticCopyHeld;
     private Panel? resultRefreshActions;
     private SelectableTextBlock? diagnosticLog;
@@ -95,7 +96,7 @@ internal sealed partial class MainWindow : Window
                 if (!stopping) _ = StopListeningAsync();
                 return;
             }
-            PersistHistory();
+            FlushHistory();
             if (UnsavedResults && !allowUnsavedClose)
             {
                 e.Cancel = true;
@@ -345,6 +346,10 @@ internal sealed partial class MainWindow : Window
         stack.Children.Add(header);
         historyWarning = Card(palette, Text(L.T("Výsledky nelze načíst nebo uložit. Nové výsledky exportuj do CSV; existující soubor nebude přepsán, pokud se jej nepodařilo načíst."), palette.Warning));
         stack.Children.Add(historyWarning);
+        historySaving = Card(palette, Text(L.T("Ukládám výsledky…"), palette.Muted));
+        stack.Children.Add(historySaving);
+        if (slowSerialStop)
+            stack.Children.Add(Card(palette, Text(L.T("Časomíra se stále odpojuje. Počkej na uvolnění portu; pokud ovladač nereaguje, odpoj USB adaptér."), palette.Warning)));
         UpdateHeader();
         switch (page)
         {
@@ -400,6 +405,7 @@ internal sealed partial class MainWindow : Window
             }
         }
         if (historyWarning is not null) historyWarning.IsVisible = historyError is not null;
+        if (historySaving is not null) historySaving.IsVisible = pendingHistorySave is not null;
     }
 
     private void Dashboard(StackPanel stack)
@@ -691,8 +697,7 @@ internal sealed partial class MainWindow : Window
         foreach (var item in relayCards)
         {
             int? captured = session.GetLaneMeasurement(item.Lane).RelayMilliseconds;
-            bool finished = captured.HasValue &&
-                session.Phase is (AttemptPhase.Running or AttemptPhase.Complete or AttemptPhase.Recall);
+            bool finished = session.IsRelayResult(item.Lane);
             UpdateTime(item.Card, item.Heading, item.Number, item.Source, captured, timing, finished);
         }
         foreach (var item in multiAttackCards)
@@ -866,7 +871,7 @@ internal sealed partial class MainWindow : Window
     private void Results(StackPanel stack)
     {
         stack.Children.Add(Text(session.IsSimulation ? L.T("Historie simulovaných pokusů v této relaci. Po zavření aplikace se neukládá.") : L.T("Dokončené pokusy z časomíry se automaticky ukládají do historie."), palette.Muted));
-        if (!session.IsSimulation && UnsavedResults)
+        if (!session.IsSimulation && UnsavedResults && pendingHistorySave is null)
             stack.Children.Add(Button(L.T("Zkusit znovu uložit výsledky"), () => { PersistHistory(); Refresh(); }, true, UiIcon.Refresh));
         ResultSession? viewingArchive = null;
         if (!session.IsSimulation)
@@ -1578,13 +1583,22 @@ internal sealed partial class MainWindow : Window
         listenerCancellation?.Cancel();
         Refresh();
         if (listenerTask is { } worker)
+        {
+            if (!worker.IsCompleted && await Task.WhenAny(worker, Task.Delay(SerialStopWarningDelay)) != worker && !worker.IsCompleted)
+            {
+                slowSerialStop = true;
+                Refresh();
+            }
             try { await worker; } catch (Exception) { /* Teardown must finish. */ }
+        }
         // All callbacks accepted by the worker are now enqueued. Apply them
         // before invalidating the generation or clearing incomplete live state.
         callbacks.Drain();
+        FlushHistory();
         liveSession.Disconnect();
         FinishListener();
         stopping = false;
+        slowSerialStop = false;
         if (!closing) Refresh();
         if (closeAfterListener)
         {

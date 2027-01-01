@@ -59,15 +59,62 @@ internal sealed partial class MainWindow
     private long historyActionRevision;
     private bool UnsavedResults => liveSession.History.Count != savedCount;
 
+    // Only the UI owns history state. One immutable snapshot is written at a time
+    // off-thread; later captures remain in memory and coalesce into the next snapshot.
+    private sealed record HistorySave(HistoryArchive Snapshot, bool Success, string? Error);
+    private Task<HistorySave>? pendingHistorySave;
+
     private void PersistHistory()
     {
-        if (!UnsavedResults) return;
+        if (!UnsavedResults || pendingHistorySave is not null) return;
         var next = archive.WithAttempts(liveSession.History);
-        if (historyStore.TrySave(next, out historyError))
+        var task = Task.Run(() =>
         {
-            archive = next;
-            savedCount = liveSession.History.Count;
-        }
+            try
+            {
+                bool success = historyStore.TrySave(next, out var error);
+                return new HistorySave(next, success, error);
+            }
+            catch (Exception ex) { return new HistorySave(next, false, ex.Message); }
+        });
+        pendingHistorySave = task;
+        _ = task.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (closing || pendingHistorySave != task) return;
+            if (CompleteHistorySave()) PersistHistory();
+            RefreshOnSessionChanged();
+        }), TaskScheduler.Default);
+        UpdateHeader();
+    }
+
+    // Joining does not depend on dispatcher work. The queued completion becomes
+    // stale after a close, explicit edit or stop has consumed this task.
+    private bool CompleteHistorySave()
+    {
+        if (pendingHistorySave is not { } task) return true;
+        var result = task.GetAwaiter().GetResult();
+        pendingHistorySave = null;
+        historyError = result.Error;
+        if (!result.Success) return false;
+        archive = result.Snapshot;
+        savedCount = archive.Active.Attempts.Length;
+        return true;
+    }
+
+    // A close/stop is a durability barrier; retry at most once if still dirty.
+    // The UI can wait here, never in the normal incoming capture path.
+    internal void FlushHistory()
+    {
+        CompleteHistorySave();
+        PersistHistory();
+        CompleteHistorySave();
+        UpdateHeader();
+    }
+
+    private bool TryCommitHistoryChange(HistoryArchive next)
+    {
+        CompleteHistorySave(); // no background writer may race a destructive edit
+        return historyStore.TrySave(next, out historyError);
     }
 
     private void HistoryActionStatus(StackPanel stack)
@@ -154,7 +201,7 @@ internal sealed partial class MainWindow
             if (!target.IsSimulation)
             {
                 var next = archive.ClearActiveAttempts();
-                if (!historyStore.TrySave(next, out historyError))
+                if (!TryCommitHistoryChange(next))
                 {
                     HistoryActionResult(L.T("Historii nelze vymazat – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                     return;
@@ -301,7 +348,7 @@ internal sealed partial class MainWindow
     /// <summary>Commit first; callers only replace an in-memory result after successful storage.</summary>
     private bool SaveLabelArchive(HistoryArchive next)
     {
-        if (!historyStore.TrySave(next, out historyError)) return false;
+        if (!TryCommitHistoryChange(next)) return false;
         archive = next;
         savedCount = next.Active.Attempts.Length;
         return true;
@@ -347,7 +394,7 @@ internal sealed partial class MainWindow
 
             // Use the latest live attempts, including unsaved results. Commit before changing the view.
             var next = updated.WithAttempts(liveSession.History);
-            if (!historyStore.TrySave(next, out historyError))
+            if (!TryCommitHistoryChange(next))
             {
                 HistoryActionResult(L.T("Archivovanou soutěž / trénink nelze smazat – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                 return;
@@ -413,7 +460,7 @@ internal sealed partial class MainWindow
                 return;
             }
             var next = archive.StartNew(request.Name, request.Kind, DateTimeOffset.UtcNow, target.History);
-            if (!historyStore.TrySave(next, out historyError))
+            if (!TryCommitHistoryChange(next))
             {
                 HistoryActionResult(L.T("Novou soutěž nebo trénink nelze založit – uložení se nezdařilo. Výsledky zůstaly zachované."), true);
                 return;
