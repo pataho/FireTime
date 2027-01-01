@@ -434,6 +434,7 @@ internal sealed partial class MainWindow : Window
                 state.Children.Add(connectionActions);
                 if (portListError is not null) state.Children.Add(CopyText(portListError, palette.Error));
                 if (session.ConnectionError is not null) state.Children.Add(CopyText(session.ConnectionError, palette.Error));
+                if (session.ConnectionError is not null && OperatingSystem.IsLinux()) AddLinuxSerialHelp(state);
             }
             lastReceivedLabel = CopyText("", palette.Muted);
             state.Children.Add(lastReceivedLabel);
@@ -1315,6 +1316,7 @@ internal sealed partial class MainWindow : Window
             if (session.ConnectionError is not null)
             {
                 connection.Children.Add(CopyText(session.ConnectionError, palette.Error));
+                if (OperatingSystem.IsLinux()) AddLinuxSerialHelp(connection);
                 connection.Children.Add(Text(L.T("Po připojení kabelu obnov seznam portů a začni znovu poslouchat. Časomíra musí odeslat konfiguraci."), palette.Muted));
             }
         }
@@ -1530,10 +1532,22 @@ internal sealed partial class MainWindow : Window
             frames => Post(() => liveSession.Receive(frames)),
             error => Post(() => liveSession.Disconnect(L.T("Připojení selhalo. Zkontroluj port, kabel a oprávnění. ") + error.Message +
                 (OperatingSystem.IsLinux() && error is UnauthorizedAccessException
-                    ? "\n\n" + L.T("Linux: Přístup k portu byl odmítnut nebo je port obsazený. Na Debianu/Ubuntu ověř skupinu dialout (id), případně spusť sudo usermod -aG dialout \"$USER\" a úplně se odhlas a znovu přihlas. FireTime nespouštěj přes sudo.") : string.Empty))),
+                    ? "\n\n" + L.T("Linux: Ověř oprávnění k portu nebo zda není obsazený.") : string.Empty))),
             cancellation.Token);
         _ = ObserveListenerAsync(listenerTask, generation, callbacks);
         Refresh();
+    }
+
+    private void AddLinuxSerialHelp(StackPanel panel)
+    {
+        const string url = "https://github.com/pataho/FireTime/blob/main/docs/installation.md#debian-and-ubuntu-amd64";
+        panel.Children.Add(Button(L.T("Návod pro sériové porty na Linuxu"), async () =>
+        {
+            bool opened;
+            try { opened = await Launcher.LaunchUriAsync(new Uri(url)); }
+            catch (Exception) { opened = false; }
+            if (!opened && !closing) panel.Children.Add(CopyText(url, palette.Muted));
+        }));
     }
 
     private async Task ObserveListenerAsync(Task worker, int generation, SerialCallbackQueue callbacks)
