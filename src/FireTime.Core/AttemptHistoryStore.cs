@@ -3,6 +3,7 @@
 // Additional terms under GPLv3 section 7: see ADDITIONAL_TERMS.md.
 
 using System.Text.Json;
+using System.Globalization;
 
 namespace FireTime.Core;
 
@@ -92,12 +93,19 @@ public sealed class AttemptHistoryStore
 {
     private sealed record LegacyArchive(int SchemaVersion, CompletedAttempt[] Attempts);
     private readonly string path;
+    private readonly TimeProvider clock;
     private bool writeBlocked;
+    private const int DailyBackupCount = 7;
 
-    public AttemptHistoryStore(string? filePath = null) =>
+    public AttemptHistoryStore(string? filePath = null, TimeProvider? clock = null)
+    {
         path = filePath ?? Path.Combine(Path.GetDirectoryName(new AppPreferenceStore().FilePath)!, "results.json");
+        this.clock = clock ?? TimeProvider.System;
+    }
 
     public string FilePath => path;
+    public string BackupFilePath => path + ".bak";
+    public string BackupDirectoryPath => path + ".backups";
 
     public HistoryArchive Load(out string? error)
     {
@@ -105,22 +113,7 @@ public sealed class AttemptHistoryStore
         try
         {
             using var stream = File.OpenRead(path);
-            using var document = JsonDocument.Parse(stream);
-            if (document.RootElement.ValueKind != JsonValueKind.Object ||
-                !document.RootElement.TryGetProperty("SchemaVersion", out var version) ||
-                version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schema))
-                throw new JsonException("Invalid or unsupported results archive.");
-            if (schema == 1)
-            {
-                var old = document.RootElement.Deserialize<LegacyArchive>();
-                if (old?.Attempts is null || !Valid(old.Attempts))
-                    throw new JsonException("Invalid legacy results archive.");
-                return HistoryArchive.Empty(old.Attempts);
-            }
-            var archive = document.RootElement.Deserialize<HistoryArchive>();
-            if (archive is null || schema is not (2 or 3 or 4) || !ValidArchive(archive with { SchemaVersion = 4 }))
-                throw new JsonException("Invalid or unsupported results archive.");
-            return archive with { SchemaVersion = 4 };
+            return ReadArchive(stream);
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -134,6 +127,26 @@ public sealed class AttemptHistoryStore
             error = ex.Message;
             return HistoryArchive.Empty();
         }
+    }
+
+    private static HistoryArchive ReadArchive(Stream stream)
+    {
+        using var document = JsonDocument.Parse(stream);
+        if (document.RootElement.ValueKind != JsonValueKind.Object ||
+            !document.RootElement.TryGetProperty("SchemaVersion", out var version) ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schema))
+            throw new JsonException("Invalid or unsupported results archive.");
+        if (schema == 1)
+        {
+            var old = document.RootElement.Deserialize<LegacyArchive>();
+            if (old?.Attempts is null || !Valid(old.Attempts))
+                throw new JsonException("Invalid legacy results archive.");
+            return HistoryArchive.Empty(old.Attempts);
+        }
+        var archive = document.RootElement.Deserialize<HistoryArchive>();
+        if (archive is null || schema is not (2 or 3 or 4) || !ValidArchive(archive with { SchemaVersion = 4 }))
+            throw new JsonException("Invalid or unsupported results archive.");
+        return archive with { SchemaVersion = 4 };
     }
 
     private static bool Valid(IReadOnlyList<CompletedAttempt> attempts)
@@ -207,7 +220,11 @@ public sealed class AttemptHistoryStore
                 JsonSerializer.Serialize(stream, archive);
                 stream.Flush(flushToDisk: true);
             }
+            // Preserve a validated recovery point before replacing current results.
+            // If backup or primary write fails, do not report the new snapshot as durable.
+            SaveBackups(full, temp);
             File.Move(temp, full, overwrite: true);
+            PruneDailyBackups();
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or ArgumentException)
@@ -221,5 +238,69 @@ public sealed class AttemptHistoryStore
                 try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
+
+    private void SaveBackups(string full, string candidate)
+    {
+        FileStream source;
+        bool previousExists = true;
+        try { source = File.OpenRead(full); }
+        catch (FileNotFoundException)
+        {
+            previousExists = false;
+            source = File.OpenRead(candidate);
+        }
+        using (source)
+        {
+            // Never replace a good recovery point from invalid on-disk data.
+            _ = ReadArchive(source);
+            Directory.CreateDirectory(BackupDirectoryPath);
+            string daily = Path.Combine(BackupDirectoryPath,
+                clock.GetUtcNow().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".json");
+            if (!File.Exists(daily)) CopyBackup(source, daily, overwrite: false);
+            if (previousExists || !File.Exists(BackupFilePath))
+                CopyBackup(source, BackupFilePath, overwrite: previousExists);
+        }
+    }
+
+    private static void CopyBackup(Stream source, string destination, bool overwrite)
+    {
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        bool created = false;
+        try
+        {
+            source.Position = 0;
+            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                source.CopyTo(output);
+                output.Flush(flushToDisk: true);
+            }
+            File.Move(temporary, destination, overwrite);
+            created = false;
+        }
+        finally
+        {
+            if (created)
+                try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    private void PruneDailyBackups()
+    {
+        // Retention cleanup is best effort after primary commit; never misreport a
+        // successful save or delete unrelated files placed in the directory.
+        try
+        {
+            foreach (string older in Directory.EnumerateFiles(BackupDirectoryPath, "*.json")
+                .Where(file => DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(file),
+                    "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+                .OrderByDescending(file => Path.GetFileName(file), StringComparer.Ordinal)
+                .Skip(DailyBackupCount))
+                File.Delete(older);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
 }
 

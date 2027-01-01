@@ -21,7 +21,12 @@ public static class ExportDestination
             return protectedPaths.All(path =>
             {
                 string protectedFull = Path.GetFullPath(path);
-                return !comparer.Equals(full, protectedFull) && !comparer.Equals(resolved, ResolvePath(protectedFull));
+                string protectedResolved = ResolvePath(protectedFull);
+                if (comparer.Equals(full, protectedFull) || comparer.Equals(resolved, protectedResolved)) return false;
+                if (!Directory.Exists(protectedFull)) return true;
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                string prefix = Path.TrimEndingDirectorySeparator(protectedResolved) + Path.DirectorySeparatorChar;
+                return !resolved.StartsWith(prefix, comparison);
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)

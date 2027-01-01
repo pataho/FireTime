@@ -71,7 +71,7 @@ internal sealed partial class MainWindow
             });
             if (file is null) return;
             string? destination = file.TryGetLocalPath();
-            if (destination is null || !ExportDestination.IsAllowed(destination, extension, preferenceStore.FilePath, historyStore.FilePath))
+            if (destination is null || !ExportDestination.IsAllowed(destination, extension, preferenceStore.FilePath, historyStore.FilePath, historyStore.BackupFilePath, historyStore.BackupDirectoryPath))
             {
                 SetExportStatus(origin, L.T("Vyber místní soubor se správnou příponou mimo soubory nastavení a výsledků aplikace."), true);
                 return;
@@ -80,7 +80,7 @@ internal sealed partial class MainWindow
             {
                 using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true), bufferSize: 1024, leaveOpen: true);
                 writer.Write(content);
-            }, preferenceStore.FilePath, historyStore.FilePath));
+            }, preferenceStore.FilePath, historyStore.FilePath, historyStore.BackupFilePath, historyStore.BackupDirectoryPath));
             SetExportStatus(origin, L.T("Export uložen."));
             ClearExportSuccessOnNavigation(page);
         }

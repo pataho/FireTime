@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "firetime.core": {
+        "type": "Project",
+        "dependencies": {
+          "FireTime.Protocol": "[1.0.0, )"
+        }
+      },
+      "firetime.protocol": {
+        "type": "Project"
+      }
+    },
+    "net10.0/linux-x64": {},
+    "net10.0/win-x64": {}
+  }
+}

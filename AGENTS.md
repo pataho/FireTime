@@ -4,7 +4,7 @@
 
 ## Branching and release workflow
 
-- Use `development/<release>` as the integration branch for each release (currently `development/beta2`). All feature, fix, documentation, test and release-preparation PRs for that release must target its development branch, never `main` directly.
+- Use `development/<release>` as the integration branch for each release (currently `development/rc1`). All feature, fix, documentation, test and release-preparation PRs for that release must target its development branch, never `main` directly.
 - Keep `main`, `development/*` and `release/*` protected against deletion; delete completed unprotected source branches automatically after merging their PRs.
 - Base new release-scoped feature branches on the corresponding development branch. Integrate and validate all approved release changes, including version metadata and publication workflow, in that development branch before opening the final release PR.
 - Keep `main` at the last approved release. Only the final release PR from the corresponding development branch may merge release changes into `main`, after required CI checks pass and the owner explicitly approves the release. Do not merge individual feature branches or separate release-preparation branches into `main`.
@@ -23,9 +23,9 @@
 - Verify resize, keyboard accessibility, light/dark theme, 100–200% scaling, 4K and multiple monitors; do not assume one desktop or DPI.
 - Add regression cases for every newly verified protocol message, with exact bytes and expected values. Test on Windows and each supported Linux distribution before claiming hardware compatibility.
 - Do not commit proprietary EXEs, extracted assemblies, personal email, raw captures with personal data or credentials. Only include sanitized protocol examples.
-- Release plan: versioned self-contained Win x64 installer and universal Debian/Ubuntu amd64 .deb; CI build/test before packaging. Use scoped permissions, pin application dependencies, use explicit major tags for official GitHub Actions and avoid undocumented release changes.
+- Release plan: versioned self-contained Win x64 installer and universal Debian/Ubuntu amd64 .deb; CI build/test before packaging. Use scoped permissions, pin application dependencies, pin official GitHub Actions to reviewed full commit SHAs with readable version comments and avoid undocumented release changes.
 - Update docs and test evidence in the same change; explicitly mark unverified work. Do not introduce a public license or publish releases without owner agreement.
 
 - FireTime's original material is licensed under GPL-3.0-only with the section 7 terms in ADDITIONAL_TERMS.md. Preserve SPDX notices and original project attribution; do not modify the license or additional terms without owner agreement.
-- Preserve third-party license/notice documents verbatim and separately from FireTime's own license. Review new NuGet dependency identities and versions in the resolved publish graph; regenerate the notice inventory before packaging or publishing.
+- Preserve third-party license/notice documents verbatim and separately from FireTime's own license. Commit NuGet lock files for all projects and both supported runtime identifiers, restore in locked mode in CI, and explicitly refresh/review the graph with dependency changes. Keep the SDK pinned in global.json; the Windows single-file publish uses separate lock files for its SDK-managed tooling. Refresh those locks as well when packages or SDK change. Review new NuGet dependency identities and versions in the resolved publish graph; regenerate the notice inventory before packaging or publishing.
 
