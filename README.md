@@ -54,7 +54,7 @@ FireTime is a cross-platform desktop companion for fire sport timing systems. It
 | Partial independent-lane results on explicit reset, confirmed individual attempt deletion, mode-aware virtual displays | 0.2.0-beta.1 |
 | Ordered serial shutdown, protected data and export destinations | 0.2.0-beta.1 |
 
-FireTime saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for hardware pre-releases. CSV export includes only captured completed lanes (including those in partial attempts), with multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. External integrations remain planned.
+FireTime saves local appearance, language, preferred serial port, update channel and last window placement. CI also builds a Windows installer and a single Debian/Ubuntu package for hardware pre-releases. CSV export includes only captured completed lanes (including those in partial attempts), with multi-mode results, mode and rank columns, recorded device model and optional editable team/attempt labels. RC.1 appends a Czech attempt-status column (complete or partial); ranks refer only to captured lanes. External integrations remain planned.
 
 ## 🚀 Getting started
 

@@ -270,6 +270,8 @@ public sealed class UiText
             ["Ukázkový pokus"] = "Demo attempt",
             ["Uložená verze časomíry není podporována. Vyber dostupnou verzi."] = "The saved timer version is unsupported. Select an available version.",
             ["Uložený port {0} není dostupný."] = "Saved port {0} is unavailable.",
+            ["Ukládám výsledky…"] = "Saving results…",
+            ["Časomíra se stále odpojuje. Počkej na uvolnění portu; pokud ovladač nereaguje, odpoj USB adaptér."] = "Still disconnecting. Wait for the port to be released; if the driver is unresponsive, unplug the USB adapter.",
             ["Uložit"] = "Save",
             ["Upravit označení"] = "Edit label",
             ["Upravit označení pokusu"] = "Edit attempt label",

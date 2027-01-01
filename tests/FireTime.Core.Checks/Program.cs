@@ -395,10 +395,10 @@ finally
 // CSV keeps authoritative millisecond precision and clearly marks simulation.
 var exported = new CompletedAttempt(7, 2, 4073, 6808, DateTimeOffset.UnixEpoch);
 var resultCsv = SessionExports.ResultsCsv([exported], false);
-Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;;\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
-Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;;\r\n"), "CSV simulation source");
+Check(resultCsv.EndsWith("7;2;1970-01-01T00:00:00.0000000+00:00;4,073;6,808;6,808;Časomíra;OneAttack;1;;;Dokončený\r\n", StringComparison.Ordinal), "Czech CSV result and timestamp");
+Check(SessionExports.ResultsCsv([exported], true).Contains(";Simulace;OneAttack;1;;;Dokončený\r\n"), "CSV simulation source");
 Check(SessionExports.ResultsCsv([], false).Split("\r\n").Length == 2, "Empty CSV contains headers only");
-Check(resultCsv.StartsWith("Pokus;Dráha;") && resultCsv.Contains("Označení;Model časomíry\r\n") &&
+Check(resultCsv.StartsWith("Pokus;Dráha;") && resultCsv.Contains("Označení;Model časomíry;Stav pokusu\r\n") &&
     exported.DeviceProfileId is null && exported.DeviceModel is null, "Legacy result model remains unknown");
 // The six demonstration scenarios advance on monotonic test time, not the serial transport.
 var demoClock = new ManualClock();
@@ -686,6 +686,9 @@ try
         mixedArchive.Active.Attempts[1].DeviceProfileId == TimingDeviceProfiles.Lv470Id && mixedArchive.Active.Attempts[1].DeviceModel == "LV 4.70",
         "Mixed-mode archive round trip");
     var partial = multiArchiveAttempt with { LaneResults = [multiArchiveAttempt.LaneResults![0]], IsPartial = true };
+    var partialCsv = SessionExports.ResultsCsv([partial], false);
+    Check(partialCsv.Split("\r\n", StringSplitOptions.RemoveEmptyEntries).Length == 2 &&
+        partialCsv.EndsWith(";Neúplný\r\n", StringComparison.Ordinal), "Partial CSV marks captured lane without inventing missing results");
     Check(store.TrySave(initialArchive.WithAttempts([partial]), out _) &&
         store.Load(out archiveError).Active.Attempts.Single().IsPartial && archiveError is null,
         "Partial attempt survives restart");

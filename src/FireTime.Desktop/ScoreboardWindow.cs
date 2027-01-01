@@ -245,7 +245,7 @@ internal sealed class ScoreboardWindow : Window
             if (fixedLane is int lane)
             {
                 var captured = session.GetLaneMeasurement(lane).RelayMilliseconds;
-                rows.Add((L.F($"DRÁHA {lane}"), captured, timing, captured.HasValue));
+                rows.Add((L.F($"DRÁHA {lane}"), captured, timing, session.IsRelayResult(lane)));
             }
             else
             {
@@ -253,7 +253,7 @@ internal sealed class ScoreboardWindow : Window
                     rows.Add((L.T("PRŮBĚŽNÝ ČAS"), null, timing, false));
                 foreach (var result in session.LaneMeasurements.Where(lane => lane.RelayMilliseconds.HasValue)
                     .OrderBy(lane => lane.RelayMilliseconds).ThenBy(lane => lane.Lane))
-                    rows.Add((L.F($"DRÁHA {result.Lane}"), result.RelayMilliseconds, default, true));
+                    rows.Add((L.F($"DRÁHA {result.Lane}"), result.RelayMilliseconds, default, session.IsRelayResult(result.Lane)));
                 if (rows.Count == 0) rows.Add((L.T("ČAS"), null, default, false));
             }
         }

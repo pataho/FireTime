@@ -42,7 +42,7 @@ internal static class Presentation
         ? (ms / 1000m).ToString("0.000", L.Current.Culture)
         : "—";
 
-    public static string Estimate(int milliseconds) => (milliseconds / 1000m).ToString("0.00", L.Current.Culture);
+    public static string Estimate(int milliseconds) => Math.Min(milliseconds / 1000m, 999.99m).ToString("0.00", L.Current.Culture);
 
     public static string Countdown(int seconds) => $"{seconds / 60}:{seconds % 60:00}";
 

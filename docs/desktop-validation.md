@@ -214,3 +214,11 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 - Normal selectors size to their content and align left instead of filling the page. The Results session selector instead uses a stable 480 × 38 logical-pixel closed size (fits the supported minimum window width); long selected names are ellipsized, with full text on hover and wrapped in the popup. Verify no selector resize when switching between short and long session names, including the minimum window width and high DPI. The compact page selector keeps its previous width.
 - Automated headless checks cover the header version, selector palette, alignment, bounds and basic selection; these do not establish native popup visual acceptance.
 - CI checks upgrades from checksum-pinned published Beta.1 packages. No history schema or timing changes are intended. Prior Beta.1 acceptance and open limitations remain unchanged.
+
+
+## RC.1 audit regression additions (pending candidate CI)
+
+- Headless CZ/EN estimate ceiling, retaining 999.999 s exact capture; conflicting relay results lose final highlighting on fixed-lane and all-lanes scoreboards, valid completion and recall restore it.
+- Fake delayed serial stop: status is visible, reopening is refused while the old worker owns the port, and all accepted captures are persisted before disconnect.
+- CSV partial status and omission of missing lanes; injected export-write failure preserves prior bytes; normal replacement succeeds.
+- Headless archive performance checks explicitly join the background checkpoint when measuring save-to-disk completion and verify persisted results. These are not new physical tests. Long-duration competition test, physical Linux upgrade and Windows signing remain deferred by the maintainer.

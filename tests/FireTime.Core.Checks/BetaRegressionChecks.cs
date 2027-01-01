@@ -51,6 +51,22 @@ internal static class BetaRegressionChecks
             "Reject own files and nonlocal export");
         Check(ExportDestination.IsAllowed(Path.Combine(directory, "export.csv"), "csv", settings, results),
             "Allow a new local CSV export");
+        string export = Path.Combine(directory, "export.csv");
+        File.WriteAllText(export, "previous export");
+        try
+        {
+            ExportDestination.WriteAtomically(export, "csv", stream =>
+            {
+                stream.WriteByte(42);
+                throw new IOException("Injected write failure");
+            }, settings, results);
+            throw new InvalidOperationException("Export should fail");
+        }
+        catch (IOException) { }
+        Check(File.ReadAllText(export) == "previous export" &&
+            !Directory.EnumerateFiles(directory, ".firetime-export-*.tmp").Any(), "Failed export preserves prior file and cleans temporary data");
+        ExportDestination.WriteAtomically(export, "csv", stream => stream.WriteByte(65), settings, results);
+        Check(File.ReadAllText(export) == "A", "Successful atomic export replaces full content");
         string reservedCsv = Path.Combine(directory, "protected.csv");
         Check(!ExportDestination.IsAllowed(Path.Combine(directory, ".", "protected.csv"), "csv", reservedCsv, results),
             "Reject equivalent protected path with matching extension");

@@ -82,3 +82,10 @@ CI compiles the standard preview artifacts and the installers after regression c
 ## Local result sessions
 
 The application stores the active competition/training and past nonempty sessions in the same local `results.json` file. Beta.1 reads result schemas 1–3 and writes schema 4 on successful save, preserving earlier history. Schema 4 adds explicit partial-attempt status and preserves deleted attempt numbers; missing lanes are not stored as times. Earlier records without device metadata remain unknown. Older builds may not read the newer schema; retain a backup before upgrading or downgrading. Individual grouped attempts can be deleted from active and archived results only after confirmation; a failed write preserves the original record. Clearing current history preserves previous archived sessions; deleting a selected archived session requires confirmation and leaves other sessions unchanged; CSV exports remain independent of this archive.
+
+
+### RC.1 result and export behavior
+
+Automatic live captures use a single background archive writer. The saving indicator remains visible until the current snapshot has been committed; new captures coalesce into the next snapshot. Normal disconnect and close wait for pending writes. A forced process termination before the saving indicator disappears may lose not-yet-committed captures; do not terminate FireTime during saving. Confirmed edits still commit before modifying history.
+
+CSV retains all previous columns in order and appends `Stav pokusu` (`Dokončený` or `Neúplný`). Ranks compare only exported captured lanes, never missing lanes. Consumers requiring an exact column count must accept the extra final column. CSV/TXT exports write and flush a temporary local file before replacing the destination; a failed write preserves the previous export.

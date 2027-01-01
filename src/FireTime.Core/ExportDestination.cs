@@ -30,6 +30,32 @@ public static class ExportDestination
         }
     }
 
+    public static void WriteAtomically(string destination, string extension, Action<Stream> write, params string[] protectedPaths)
+    {
+        if (!IsAllowed(destination, extension, protectedPaths)) throw new IOException("Invalid export destination.");
+        string full = ResolvePath(destination);
+        string temporary = Path.Combine(Path.GetDirectoryName(full)!, ".firetime-export-" + Guid.NewGuid().ToString("N") + ".tmp");
+        bool created = false;
+        try
+        {
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                created = true;
+                write(stream);
+                stream.Flush(flushToDisk: true);
+            }
+            if (!IsAllowed(destination, extension, protectedPaths) ||
+                !string.Equals(full, ResolvePath(destination), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                throw new IOException("Export destination changed.");
+            File.Move(temporary, full, overwrite: true);
+        }
+        finally
+        {
+            if (created)
+                try { File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
     private static string ResolvePath(string path)
     {
         string full = Path.GetFullPath(path);
