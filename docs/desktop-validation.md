@@ -211,5 +211,6 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 
 - #69: check navigation and About display the same actual version (0.2.0-beta.2 on this build, without commit metadata in the header). Check both languages and compact layout.
 - #70: inspect every dropdown in both themes, including archive names, COM ports, timer profile, simulation modes, display monitor/labels, new session type, language, update channel and compact page selector. Verify keyboard focus, selection, escape, scrolling, popup size and alignment with long names, narrow windows and high DPI on Windows and Linux.
-- Automated headless checks cover the header version, selector palette, bounds and basic selection; these do not establish native popup visual acceptance.
+- Normal selectors size to their content and align left instead of filling the page; verify the Results session selector with short and long archive names and narrow windows. The compact page selector keeps its previous width.
+- Automated headless checks cover the header version, selector palette, alignment, bounds and basic selection; these do not establish native popup visual acceptance.
 - CI checks upgrades from checksum-pinned published Beta.1 packages. No history schema or timing changes are intended. Prior Beta.1 acceptance and open limitations remain unchanged.
