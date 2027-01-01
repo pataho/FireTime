@@ -43,7 +43,7 @@ jobs:
           fi
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: '10.0.x'
+          global-json-file: global.json
       - name: Restore reviewed NuGet dependency graph
         shell: bash
         run: |
@@ -51,7 +51,7 @@ jobs:
             test -s "$(dirname "$project")/packages.lock.json"
             dotnet restore "$project" --locked-mode
           done < <(find src tests -name '*.csproj' -print0 | sort -z)
-          git diff --exit-code -- ':(glob)**/packages.lock.json'
+          git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
       - run: dotnet build tests/FireTime.Protocol.Checks/FireTime.Protocol.Checks.csproj --configuration Release
       - run: dotnet run --project tests/FireTime.Protocol.Checks/FireTime.Protocol.Checks.csproj --configuration Release --no-build
       - run: dotnet build tests/FireTime.Core.Checks/FireTime.Core.Checks.csproj --configuration Release
@@ -104,6 +104,8 @@ jobs:
           $audit = Join-Path $PWD 'artifacts/bundle-audit'
           dotnet publish src/FireTime.Desktop/FireTime.Desktop.csproj --configuration Release --runtime win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" "-p:PublishTrimmed=false" "-p:DebugType=embedded" "-p:FireTimeBundleAuditDir=$audit" --output artifacts/FireTime-singlefile
           if ($LASTEXITCODE -ne 0) { throw 'Single-file publish failed' }
+          git diff --exit-code -- ':(glob)**/packages.lock.json' ':(glob)**/packages.singlefile.lock.json'
+          if ($LASTEXITCODE -ne 0) { throw 'Publish changed dependency locks' }
           $publish = 'artifacts/FireTime-singlefile'
           # Third-party native PDBs are debug symbols, not required runtime files.
           # FireTime's own managed symbols are embedded by DebugType=embedded.

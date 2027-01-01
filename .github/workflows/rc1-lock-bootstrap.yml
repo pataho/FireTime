@@ -1,0 +1,36 @@
+name: Generate Windows single-file dependency locks
+on:
+  push:
+    branches: [fix/rc1-release-hardening]
+    paths: [.github/workflows/rc1-lock-bootstrap.yml]
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        env:
+          GIT_DEFAULT_HASH: sha256
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+      - name: Restore Windows single-file graph
+        shell: bash
+        run: |
+          dotnet restore src/FireTime.Desktop/FireTime.Desktop.csproj --runtime win-x64 -p:Configuration=Release -p:SelfContained=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded -p:RestoreLockedMode=false --use-lock-file --force-evaluate
+      - name: Emit exact generated lock files
+        shell: bash
+        run: |
+          python - <<'PYLOCK'
+          import base64, pathlib
+          locks = sorted(pathlib.Path('src').glob('**/packages.singlefile.lock.json'))
+          assert len(locks) == 4, locks
+          for p in locks:
+              data = base64.b64encode(p.read_bytes()).decode()
+              for i in range(0, len(data), 1000):
+                  print(f'LOCK:{p.as_posix()}:{i//1000}:{data[i:i+1000]}')
+          PYLOCK

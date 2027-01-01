@@ -16,6 +16,8 @@
     <!-- Lock both supported publish graphs on every restore. -->
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Single-file publishing adds SDK-managed ILLink tooling to the restore graph. -->
+    <NuGetLockFilePath Condition="'$(PublishSingleFile)' == 'true'">$(MSBuildProjectDirectory)/packages.singlefile.lock.json</NuGetLockFilePath>
     <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
     <!-- SDK SourceLink currently rejects this repository's SHA-256 revision IDs.
          Keep CI revision metadata without automatic GitHub source URL generation. -->
