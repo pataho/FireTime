@@ -221,6 +221,7 @@ public sealed class UiText
             ["Průběžný čas"] = "Running time",
             ["Přehled"] = "Dashboard",
             ["Připojení selhalo. Zkontroluj port, kabel a oprávnění. "] = "Connection failed. Check the port, cable and permissions. ",
+            ["Linux: Přístup k portu byl odmítnut nebo je port obsazený. Na Debianu/Ubuntu ověř skupinu dialout (id), případně spusť sudo usermod -aG dialout \"$USER\" a úplně se odhlas a znovu přihlas. FireTime nespouštěj přes sudo."] = "Linux: Access to the port was denied or the port is busy. On Debian/Ubuntu, check dialout membership (id); if needed, run sudo usermod -aG dialout \"$USER\" and fully log out and back in. Do not run FireTime with sudo.",
             ["Připojení časomíry"] = "Timer connection",
             ["Připraven"] = "Ready",
             ["Připraveno"] = "Ready",
