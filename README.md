@@ -125,6 +125,10 @@ dotnet run --project tests/FireTime.Core.Checks
 
 GitHub Actions runs build and regression checks on Windows and Linux, plus package lifecycle checks in Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS containers.
 
+## Security and supply chain
+
+CI checks locked NuGet dependencies, pull request dependency changes and workflow security. CycloneDX inventories and Grype reports cover Windows/Linux flat publish payloads and Windows single-file bundle inputs. Scan execution must succeed before future release provenance and publication; vulnerability findings remain report-only pending review. Existing 0.2.0 downloads retain SHA256 verification and are not retroactively attested. See [security maintenance](docs/security.md) and [private vulnerability reporting](SECURITY.md).
+
 ## 📚 Documentation
 
 | Resource | Description |
