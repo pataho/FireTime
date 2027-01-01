@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FireTime.Core;
@@ -120,6 +121,8 @@ internal static class Program
         Check(Equals(picker.Resources["ComboBoxDropDownBackground"], palette.Surface), "Dropdown palette");
         Check(Equals(picker.Resources["ComboBoxItemForegroundSelected"], palette.Accent), "Selected item palette");
         Check(picker.ItemTemplate is not null, "Long names wrap");
+        Check(picker.HorizontalAlignment == HorizontalAlignment.Left &&
+            picker.HorizontalContentAlignment == HorizontalAlignment.Left, "Dropdown sizes to content and aligns left");
         picker.SelectedIndex = 29;
         Check(Equals(picker.SelectedItem, "Session 30"), "Dropdown selection");
         var compact = ControlDesign.StyleComboBox(new ComboBox { MaxDropDownHeight = 200, Width = 76 }, palette, compact: true);
@@ -560,7 +563,11 @@ internal static class Program
 
             ComboBox SessionPicker() => window.GetVisualDescendants().OfType<ComboBox>()
                 .First(c => Visible(c) && c.ItemsSource?.Cast<object>().Any(item => item.ToString()?.Contains("Paging archive", StringComparison.Ordinal) == true) == true);
-            SessionPicker().SelectedIndex = 1;
+            var sessionPicker = SessionPicker();
+            Check(sessionPicker.HorizontalAlignment == HorizontalAlignment.Left &&
+                sessionPicker.HorizontalContentAlignment == HorizontalAlignment.Left,
+                "Results session selector remains left-aligned and content-sized");
+            sessionPicker.SelectedIndex = 1;
             Pump();
             CheckPage(archived.Length, 0, "Paging-archived");
             Click(window, L.F($"Stránka {40} z {40}"));

@@ -64,8 +64,9 @@ internal static class ControlDesign
             picker.MinHeight = 38;
             picker.Padding = new Thickness(12, 8, 2, 8);
             picker.MaxDropDownHeight = 280;
-            picker.HorizontalAlignment = HorizontalAlignment.Stretch;
-            picker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            // Size to the content instead of filling the surrounding panel.
+            picker.HorizontalAlignment = HorizontalAlignment.Left;
+            picker.HorizontalContentAlignment = HorizontalAlignment.Left;
         }
 
         var resources = picker.Resources;
@@ -120,7 +121,7 @@ internal static class ControlDesign
         if (!compact)
             picker.ItemTemplate = new FuncDataTemplate<string>((value, _) => new TextBlock
             {
-                Text = value, TextWrapping = TextWrapping.Wrap, MaxWidth = 420
+                Text = value, TextAlignment = TextAlignment.Left, TextWrapping = TextWrapping.Wrap, MaxWidth = 420
             });
         return picker;
     }
