@@ -184,10 +184,10 @@ jobs:
           if ((Get-FileHash -Algorithm SHA256 $legacy).Hash -ne 'CDD573ABEE03E31AF0B1A2836B64E49FCE497A7BF184E32DA2676F5A3EA7F9C5') {
             throw 'Legacy installer checksum mismatch'
           }
-          $previous = Join-Path $env:RUNNER_TEMP 'FireTime-beta2-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.2/FireTime-0.2.0-beta.2-win-x64-setup.exe' -OutFile $previous
-          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '43BE3C2308BCBA7058C139F27DCFD32CCC192C9C7AC78297F6961248F997DC25') {
-            throw 'Beta.2 installer checksum mismatch'
+          $previous = Join-Path $env:RUNNER_TEMP 'FireTime-rc1-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/pataho/FireTime/releases/download/v0.2.0-rc.1/FireTime-0.2.0-rc.1-win-x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash -Algorithm SHA256 $previous).Hash -ne '65D1DE3B73B381D21D5EFA9390A27A527652F794F459DD6128F8DDFABA86AC0B') {
+            throw 'RC.1 installer checksum mismatch'
           }
           & packaging/windows/smoke-test.ps1 -Installer $installer -LegacyInstaller $legacy -PreviousInstaller $previous
       - name: Build Debian and Ubuntu package
@@ -201,8 +201,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p artifacts/previous
-          curl --fail --location --retry 3 --output artifacts/previous/FireTime-0.2.0-beta.2-linux-amd64.deb 'https://github.com/pataho/FireTime/releases/download/v0.2.0-beta.2/FireTime-0.2.0-beta.2-linux-amd64.deb'
-          echo 'aae4aa8e24397c3a33f542b5f5bb1151f2af5711062ac5b070e9e03745d3a017  artifacts/previous/FireTime-0.2.0-beta.2-linux-amd64.deb' | sha256sum -c -
+          curl --fail --location --retry 3 --output artifacts/previous/FireTime-0.2.0-rc.1-linux-amd64.deb 'https://github.com/pataho/FireTime/releases/download/v0.2.0-rc.1/FireTime-0.2.0-rc.1-linux-amd64.deb'
+          echo '7c8b9a384d4f7f41811dbb568a36f20d373dd80556004ec512c706de44ce311b  artifacts/previous/FireTime-0.2.0-rc.1-linux-amd64.deb' | sha256sum -c -
           failed=0
           for image in debian:12-slim debian:13-slim ubuntu:22.04 ubuntu:24.04 ubuntu:26.04; do
             echo "::group::Package lifecycle on $image"
@@ -222,7 +222,7 @@ jobs:
           path: artifacts/installers/
           if-no-files-found: error
 
-  # Build and verify the exact five rc.1 release assets on every candidate CI run.
+  # Build and verify the exact five stable release assets on every candidate CI run.
   release-assets:
     needs: checks
     runs-on: ubuntu-latest
@@ -239,29 +239,29 @@ jobs:
           set -euo pipefail
           test -f release-input/FireTime-preview-windows-latest/FireTime.exe
           test -f release-input/FireTime-preview-ubuntu-latest/FireTime
-          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-rc.1-win-x64-setup.exe
-          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-rc.1-linux-amd64.deb
+          test -f release-input/FireTime-installer-windows-latest/FireTime-0.2.0-win-x64-setup.exe
+          test -f release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-linux-amd64.deb
           mkdir -p release
-          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-rc.1-win-x64.zip .)
+          (cd release-input/FireTime-preview-windows-latest && zip -qr ../../release/FireTime-0.2.0-win-x64.zip .)
           chmod +x release-input/FireTime-preview-ubuntu-latest/FireTime
-          tar -czf release/FireTime-0.2.0-rc.1-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
-          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-rc.1-win-x64-setup.exe release/
-          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-rc.1-linux-amd64.deb release/
+          tar -czf release/FireTime-0.2.0-linux-x64.tar.gz -C release-input/FireTime-preview-ubuntu-latest .
+          cp release-input/FireTime-installer-windows-latest/FireTime-0.2.0-win-x64-setup.exe release/
+          cp release-input/FireTime-installer-ubuntu-latest/FireTime-0.2.0-linux-amd64.deb release/
           (cd release && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: FireTime-release-v0.2.0-rc.1
+          name: FireTime-release-v0.2.0
           path: release/
           if-no-files-found: error
 
-  # Only an explicitly approved final merge to main may publish rc.1.
-  release-0-2-rc-1:
+  # Only an explicitly approved final merge to main may publish stable.
+  release-0-2-0:
     needs: [checks, release-assets]
     if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0-rc.1')
+      github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release: v0.2.0')
     runs-on: ubuntu-latest
     concurrency:
-      group: release-v0.2.0-rc.1
+      group: release-v0.2.0
       cancel-in-progress: false
     permissions:
       contents: write
@@ -269,48 +269,45 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: FireTime-release-v0.2.0-rc.1
+          name: FireTime-release-v0.2.0
           path: release
-      - name: Publish approved release candidate
+      - name: Publish approved stable release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           set -euo pipefail
-          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0-rc.1' ]]; then
+          if [[ "${HEAD_MESSAGE%%$'\n'*}" != 'release: v0.2.0' ]]; then
             echo "::error::Release commit title must match exactly."
             exit 1
           fi
-          if gh release view v0.2.0-rc.1 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0-rc.1" >/dev/null 2>&1; then
+          if gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v0.2.0" >/dev/null 2>&1; then
             echo "::error::Release or tag already exists; refusing to overwrite it."
             exit 1
           fi
           (cd release && sha256sum -c SHA256SUMS.txt)
           cat > release-notes.md <<'EOF'
-          FireTime 0.2.0 RC.1 is a release candidate focused on reliability, recovery and release hardening.
+          FireTime 0.2.0 — first stable hardware release, based on the maintainer-accepted RC.1 without functional changes.
 
-          ## What's new
-          - Short Linux serial-port access/busy diagnostics with a link to actionable installation guidance.
-          - Preserve accepted serial captures when stopping or closing; guard conflicting relay results and the display estimate ceiling without altering captured timer values.
-          - Explicit complete/partial status in CSV; atomic export protects existing files and application data.
-          - Automatic validated local recovery copies: previous archive and up to seven dated daily recovery points, with documented manual restoration.
-          - Locked NuGet dependencies for portable builds and Windows single-file publishing, pinned SDK and GitHub Actions, Windows/Linux regression and package checks.
+          ## Highlights
+          - Six LV 4.70 timing modes, live dashboard, independent fullscreen scoreboards, Czech and English, light and dark themes.
+          - Durable competition and training history, editable attempt labels, partial independent-lane results, CSV export and validated local recovery copies.
+          - Receive-only serial communication, manual resynchronization, Linux permission guidance and protected archive/export writes.
+          - Locked dependencies, Windows/Linux regression checks and package lifecycle tests.
 
-          ## Download and upgrade
-          Windows x64 setup EXE or portable ZIP; Linux x64 portable TAR.GZ or Debian/Ubuntu amd64 DEB.
-          The four self-contained downloads and SHA256SUMS.txt are attached below. Windows packages are unsigned.
-          Back up settings and results separately before upgrading or downgrading. History schema 4 is unchanged since Beta.1; local recovery copies do not protect against disk loss.
-          CI tests upgrades from checksum-pinned published Beta.2 packages.
+          ## Downloads and upgrade
+          Windows x64 setup EXE or portable ZIP; Linux x64 portable TAR.GZ or Debian/Ubuntu amd64 DEB. SHA256SUMS.txt accompanies all four packages. Windows packages are unsigned; SmartScreen may warn.
+          Back up results separately before upgrading. History schema 4 is unchanged. CI tests upgrades from checksum-pinned published RC.1 packages.
 
           ## Validation and limitations
-          The maintainer previously completed focused physical regression tests, Windows install/upgrade/uninstall, Linux install/uninstall and normal-user serial access. All six modes were physically exercised on LV 4.70. RC-specific recovery and timing changes are covered by automated checks; no new physical retest is claimed. Long-duration physical testing awaits the first competition, native Linux upgrade and Windows signing are deferred. Mixed-DPI/monitor combinations and peripheral protocol/LED behavior remain open. Only LV 4.70 is supported in receive-only mode; the physical timer remains authoritative. See [#20](https://github.com/pataho/FireTime/issues/20), [#39](https://github.com/pataho/FireTime/issues/39), and [#4](https://github.com/pataho/FireTime/issues/4). This is a pre-release, not timing certification.
+          All six modes and focused physical regressions were previously accepted; the maintainer reported RC.1 working correctly. Only LV 4.70 is supported; the physical timer remains authoritative. Long-duration competition testing, native Linux upgrade testing, signing, mixed-DPI combinations and peripheral LED/protocol research remain deferred or unverified. Local recovery copies are not off-device backups.
 
           ## Resources
-          - [Changelog](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/CHANGELOG.md)
-          - [Installation guide](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/docs/installation.md)
-          - [Roadmap](https://github.com/pataho/FireTime/blob/v0.2.0-rc.1/docs/roadmap.md)
+          - [Installation and recovery](https://github.com/pataho/FireTime/blob/v0.2.0/docs/installation.md)
+          - [Changelog](https://github.com/pataho/FireTime/blob/v0.2.0/CHANGELOG.md)
+          - [Roadmap](https://github.com/pataho/FireTime/blob/v0.2.0/docs/roadmap.md)
           - [Report an issue](https://github.com/pataho/FireTime/issues)
-          - [Full comparison](https://github.com/pataho/FireTime/compare/v0.2.0-beta.2...v0.2.0-rc.1)
+          - [Changes since RC.1](https://github.com/pataho/FireTime/compare/v0.2.0-rc.1...v0.2.0)
           EOF
-          gh release create v0.2.0-rc.1 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "FireTime 0.2.0-rc.1" --notes-file release-notes.md
+          gh release create v0.2.0 release/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "FireTime 0.2.0" --notes-file release-notes.md

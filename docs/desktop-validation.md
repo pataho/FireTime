@@ -1,6 +1,6 @@
 # Desktop hardware alpha validation
 
-Target version: 0.2.0-rc.1 (release candidate); baseline hardware tested on 0.2.0-alpha.6; target device LV 4.70. Receive-only hardware beta, partial hands-on validation. Do not treat it as a stable release.
+Target version: 0.2.0 stable; target device LV 4.70. Historical checklists below retain their original evidence and pending scenarios.
 
 ## Automated checks (Windows and Linux)
 - Build the Desktop project and run both standalone regression projects (README commands).
@@ -235,3 +235,7 @@ Maintainer explicitly accepted the remaining Beta.1 limitations on 2026-12-31. D
 - [PR #76](https://github.com/pataho/FireTime/pull/76) passed integrated Windows/Linux checks; [PR #78 CI](https://github.com/pataho/FireTime/actions/runs/53166394560) passed both OS checks and release-asset generation, including backup failure and retention regressions and locked single-file publication. Manual local recovery on real competition data is not claimed.
 - Long-duration physical test deferred until first competition; native Linux upgrade and Windows signing deferred beyond stable. Mixed DPI/monitor disconnect, peripheral LED/protocol research and additional hardware remain unverified. Only a separate stable approval may establish stable release.
 - Final release candidate CI must verify exact RC.1 version, package upgrade from published Beta.2, four downloads and checksums before publishing.
+
+## Stable acceptance — 2027-01-01
+
+Maintainer reported RC.1 working correctly and requested stable preparation. No functional changes are intended. Prior physical and native desktop acceptance stands; final automated CI checks upgrade from published RC.1. Long-duration competition testing, native Linux upgrade, signing and unverified peripheral/display scenarios remain deferred. No new physical test is claimed.

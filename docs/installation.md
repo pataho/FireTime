@@ -1,6 +1,6 @@
 # Installation and complete removal
 
-FireTime builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved pre-releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). This guide covers the RC.1 candidate; obtain the latest published pre-release from Releases. Packages are currently unsigned; Windows SmartScreen may warn.
+FireTime builds self-contained Windows x64 and Debian/Ubuntu amd64 packages. The .NET SDK/runtime does not need to be installed separately. Approved releases include installers, portable archives and SHA256SUMS.txt on the [releases page](https://github.com/pataho/FireTime/releases). This guide covers stable 0.2.0; obtain published builds from Releases. Packages are currently unsigned; Windows SmartScreen may warn.
 
 ## License notices
 
@@ -36,7 +36,7 @@ The same `.deb` targets Debian 12 and 13, and Ubuntu 22.04, 24.04 and 26.04 LTS.
 Download the `.deb` from the release page and install it (substitute the filename for the version you downloaded):
 
 ```bash
-sudo apt install ./FireTime-0.2.0-rc.1-linux-amd64.deb
+sudo apt install ./FireTime-0.2.0-linux-amd64.deb
 ```
 
 APT resolves desktop and native .NET dependencies. Launch FireTime from the application menu or run `firetime`. Serial permissions may require membership in the `dialout` group; the package does not change account permissions.
@@ -77,7 +77,7 @@ Plain apt remove/purge removes the package, launcher and desktop integration, bu
 
 ## Validation
 
-CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover upgrade from the checksum-verified published alpha.3 installer, clean installation, the root executable and shortcut layout, native library extraction and noninteractive runtime smoke checks, reinstallation without changing settings, and uninstall preserving result archives and user exports while removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. The owner confirmed alpha.4 Windows single-file installation, application operation and physical timer communication. Integrated alpha.5 CI also passed (run 52719376604). Beta.1 CI checked upgrades from Alpha.6. Beta.2 CI checks upgrades from the checksum-pinned published Beta.1 Windows installer and Linux DEB, preserving settings and results. RC.1 CI checks upgrades from checksum-pinned Beta.2 packages. The maintainer confirmed native Windows installation/upgrade/uninstall and Linux installation/uninstallation with normal-user serial access on prior builds. Native Linux upgrades and Windows code signing remain deferred; exact OS/DPI matrix and RC-specific physical acceptance are not implied. See [desktop validation](desktop-validation.md).
+CI compiles the standard preview artifacts and the installers after regression checks. Windows tests cover upgrade from the checksum-verified published alpha.3 installer, clean installation, the root executable and shortcut layout, native library extraction and noninteractive runtime smoke checks, reinstallation without changing settings, and uninstall preserving result archives and user exports while removing the application and settings. Debian 12/13 and Ubuntu 22.04/24.04/26.04 LTS container tests exercise dependency installation, package reinstallation, default and custom XDG cleanup, idempotent cleanup and package purge. The owner confirmed alpha.4 Windows single-file installation, application operation and physical timer communication. Integrated alpha.5 CI also passed (run 52719376604). Beta.1 CI checked upgrades from Alpha.6. Beta.2 CI checks upgrades from the checksum-pinned published Beta.1 Windows installer and Linux DEB, preserving settings and results. RC.1 CI checks upgrades from checksum-pinned Beta.2 packages. Stable CI checks upgrades from checksum-pinned RC.1 packages. The maintainer confirmed native Windows installation/upgrade/uninstall and Linux installation/uninstallation with normal-user serial access on prior builds. Native Linux upgrades and Windows code signing remain deferred; exact OS/DPI matrix and RC-specific physical acceptance are not implied. See [desktop validation](desktop-validation.md).
 
 ## Local result sessions
 

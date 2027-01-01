@@ -4,7 +4,7 @@
 
 ## Branching and release workflow
 
-- Use `development/<release>` as the integration branch for each release (currently `development/rc1`). All feature, fix, documentation, test and release-preparation PRs for that release must target its development branch, never `main` directly.
+- Use `development/<release>` as the integration branch for each release (currently `development/stable`). All feature, fix, documentation, test and release-preparation PRs for that release must target its development branch, never `main` directly.
 - Keep `main`, `development/*` and `release/*` protected against deletion; delete completed unprotected source branches automatically after merging their PRs.
 - Base new release-scoped feature branches on the corresponding development branch. Integrate and validate all approved release changes, including version metadata and publication workflow, in that development branch before opening the final release PR.
 - Keep `main` at the last approved release. Only the final release PR from the corresponding development branch may merge release changes into `main`, after required CI checks pass and the owner explicitly approves the release. Do not merge individual feature branches or separate release-preparation branches into `main`.
